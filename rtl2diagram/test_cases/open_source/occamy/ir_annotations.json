@@ -1,0 +1,291 @@
+{
+  "schema_version": "2.0",
+  "raw_digest": "sha256:c78151c6f115544f36fee04121776c070923b5a530f1f778a77be14f9096a297",
+  "expand_modules": [
+    "u_merge",
+    "u_select"
+  ],
+  "module_defaults": {
+    "spi_host_byte_merge": {
+      "category": "io",
+      "role": "RX merge"
+    },
+    "spi_host_byte_select": {
+      "category": "io",
+      "role": "TX select"
+    },
+    "spi_host_fsm": {
+      "category": "control",
+      "role": "Sequencer"
+    },
+    "spi_host_shift_register": {
+      "category": "compute",
+      "role": "Shifter"
+    },
+    "prim_packer_fifo__I8_O20": {
+      "category": "storage",
+      "role": "Byte packer"
+    },
+    "prim_packer_fifo__I24_O9": {
+      "category": "storage",
+      "role": "Byte packer"
+    }
+  },
+  "instance_overrides": {
+    "u_shift_reg": {
+      "category": "compute",
+      "role": "Serial shift"
+    }
+  },
+  "groups": [
+    {
+      "id": "gspi_host_core",
+      "label": "Byte adapters",
+      "scope": "spi_host_core",
+      "members": [
+        "u_merge",
+        "u_select"
+      ]
+    }
+  ],
+  "global_signals": [
+    {
+      "net": "clk_i",
+      "scope": "spi_host_core",
+      "kind": "clock",
+      "edge_ids": [
+        "spi_host_core::e1",
+        "spi_host_core::e2",
+        "spi_host_core::e3",
+        "spi_host_core::e4"
+      ]
+    },
+    {
+      "net": "rst_ni",
+      "scope": "spi_host_core",
+      "kind": "reset",
+      "edge_ids": [
+        "spi_host_core::e14",
+        "spi_host_core::e15",
+        "spi_host_core::e16",
+        "spi_host_core::e17"
+      ]
+    },
+    {
+      "net": "sw_rst_i",
+      "scope": "spi_host_core",
+      "kind": "reset",
+      "edge_ids": [
+        "spi_host_core::e33",
+        "spi_host_core::e34",
+        "spi_host_core::e35",
+        "spi_host_core::e36"
+      ]
+    },
+    {
+      "net": "clk_i",
+      "scope": "spi_host_byte_merge",
+      "kind": "clock",
+      "edge_ids": [
+        "spi_host_byte_merge::e5"
+      ]
+    },
+    {
+      "net": "rst_ni",
+      "scope": "spi_host_byte_merge",
+      "kind": "reset",
+      "edge_ids": [
+        "spi_host_byte_merge::e8"
+      ]
+    },
+    {
+      "net": "clk_i",
+      "scope": "spi_host_byte_select",
+      "kind": "clock",
+      "edge_ids": [
+        "spi_host_byte_select::e6"
+      ]
+    },
+    {
+      "net": "rst_ni",
+      "scope": "spi_host_byte_select",
+      "kind": "reset",
+      "edge_ids": [
+        "spi_host_byte_select::e9"
+      ]
+    }
+  ],
+  "bus_groups": [
+    {
+      "id": "bus0",
+      "scope": "spi_host_core",
+      "label": "Control",
+      "style": "bus",
+      "edge_ids": [
+        "spi_host_core::e0",
+        "spi_host_core::e7",
+        "spi_host_core::e9",
+        "spi_host_core::e23",
+        "spi_host_core::e27",
+        "spi_host_core::e28",
+        "spi_host_core::e43"
+      ]
+    },
+    {
+      "id": "bus1",
+      "scope": "spi_host_core",
+      "label": "Control",
+      "style": "bus",
+      "edge_ids": [
+        "spi_host_core::e5",
+        "spi_host_core::e11",
+        "spi_host_core::e12",
+        "spi_host_core::e26",
+        "spi_host_core::e31",
+        "spi_host_core::e32",
+        "spi_host_core::e46"
+      ]
+    },
+    {
+      "id": "bus2",
+      "scope": "spi_host_core",
+      "label": "Control",
+      "style": "bus",
+      "edge_ids": [
+        "spi_host_core::e6",
+        "spi_host_core::e8",
+        "spi_host_core::e10"
+      ]
+    },
+    {
+      "id": "bus3",
+      "scope": "spi_host_core",
+      "label": "Control",
+      "style": "bus",
+      "edge_ids": [
+        "spi_host_core::e13",
+        "spi_host_core::e47"
+      ]
+    },
+    {
+      "id": "bus4",
+      "scope": "spi_host_core",
+      "label": "RX",
+      "style": "bus",
+      "edge_ids": [
+        "spi_host_core::e18",
+        "spi_host_core::e24"
+      ]
+    },
+    {
+      "id": "bus5",
+      "scope": "spi_host_core",
+      "label": "RX",
+      "style": "bus",
+      "edge_ids": [
+        "spi_host_core::e19",
+        "spi_host_core::e20",
+        "spi_host_core::e25"
+      ]
+    },
+    {
+      "id": "bus6",
+      "scope": "spi_host_core",
+      "label": "TX",
+      "style": "bus",
+      "edge_ids": [
+        "spi_host_core::e37",
+        "spi_host_core::e38",
+        "spi_host_core::e44"
+      ]
+    },
+    {
+      "id": "bus7",
+      "scope": "spi_host_core",
+      "label": "TX",
+      "style": "bus",
+      "edge_ids": [
+        "spi_host_core::e39",
+        "spi_host_core::e45"
+      ]
+    },
+    {
+      "id": "bus8",
+      "scope": "spi_host_core",
+      "label": "TX",
+      "style": "bus",
+      "edge_ids": [
+        "spi_host_core::e40",
+        "spi_host_core::e42"
+      ]
+    },
+    {
+      "id": "bus9",
+      "scope": "spi_host_byte_merge",
+      "label": "RX",
+      "style": "bus",
+      "edge_ids": [
+        "spi_host_byte_merge::e0",
+        "spi_host_byte_merge::e4",
+        "spi_host_byte_merge::e6",
+        "spi_host_byte_merge::e10"
+      ]
+    },
+    {
+      "id": "bus10",
+      "scope": "spi_host_byte_merge",
+      "label": "RX",
+      "style": "bus",
+      "edge_ids": [
+        "spi_host_byte_merge::e1",
+        "spi_host_byte_merge::e2",
+        "spi_host_byte_merge::e9",
+        "spi_host_byte_merge::e11"
+      ]
+    },
+    {
+      "id": "bus11",
+      "scope": "spi_host_byte_merge",
+      "label": "Fill",
+      "style": "bus",
+      "edge_ids": [
+        "spi_host_byte_merge::e3",
+        "spi_host_byte_merge::e7"
+      ]
+    },
+    {
+      "id": "bus12",
+      "scope": "spi_host_byte_select",
+      "label": "TX",
+      "style": "bus",
+      "edge_ids": [
+        "spi_host_byte_select::e0",
+        "spi_host_byte_select::e4",
+        "spi_host_byte_select::e5",
+        "spi_host_byte_select::e10"
+      ]
+    },
+    {
+      "id": "bus13",
+      "scope": "spi_host_byte_select",
+      "label": "TX",
+      "style": "bus",
+      "edge_ids": [
+        "spi_host_byte_select::e1",
+        "spi_host_byte_select::e7",
+        "spi_host_byte_select::e8",
+        "spi_host_byte_select::e11"
+      ]
+    },
+    {
+      "id": "bus14",
+      "scope": "spi_host_byte_select",
+      "label": "Ack",
+      "style": "bus",
+      "edge_ids": [
+        "spi_host_byte_select::e2",
+        "spi_host_byte_select::e3"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,621 @@
+#!/usr/bin/env python3
+"""基于 `verilator --json-only` 的确定性 Verilog/SystemVerilog 解析脚本，输出 ir_raw.json。
+
+核心职责：
+1. 调用本机 `verilator --json-only` 获取编译器级 AST，确保端口位宽、方向、参数与例化关系准确。
+2. 跳过空接端口，区分 input / output / inout，处理切片（SEL）、拼接（CONCAT）与简单连续赋值（ASSIGNW）。
+3. 为每个模块生成独立的单层连接视图（scopes），天然支撑并排放大钻取（Side-by-Side Zoom-In）。
+4. 计算规范化 SHA-256 摘要 raw_digest，供后续 ir_annotations.json 与 verify_diagram.py 做防篡改校验。
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from collections import defaultdict
+from pathlib import Path
+from typing import Any
+
+HDL_EXTENSIONS = {".v", ".sv"}
+
+
+def collect_files(inputs: list[str]) -> list[Path]:
+    """收集输入路径下的所有 .v / .sv 文件。"""
+    files: list[Path] = []
+    for raw in inputs:
+        p = Path(raw)
+        if not p.exists():
+            raise FileNotFoundError(f"输入路径不存在：{p}")
+        if p.is_file():
+            files.append(p.resolve())
+        else:
+            files.extend(sorted(f.resolve() for f in p.rglob("*") if f.suffix.lower() in HDL_EXTENSIONS))
+    if not files:
+        raise ValueError("未在输入路径中找到任何 .v 或 .sv 文件。")
+    return files
+
+
+def get_verilator_version(verilator_bin: str) -> str:
+    """获取本机 Verilator 版本字符串。"""
+    proc = subprocess.run([verilator_bin, "--version"], capture_output=True, text=True, check=False)
+    if proc.returncode != 0:
+        raise RuntimeError(f"无法执行 {verilator_bin} --version：{proc.stderr.strip()}")
+    return proc.stdout.strip().splitlines()[0] if proc.stdout.strip() else "unknown"
+
+
+def run_verilator_json(
+    files: list[Path], top_override: str | None, verilator_bin: str, incdirs=(), defines=()
+) -> dict[str, Any]:
+    """调用 verilator --json-only 并返回解析后的 JSON AST。"""
+    with tempfile.TemporaryDirectory(prefix="rtl2diagram_") as tmpdir:
+        out_json = Path(tmpdir) / "ast.json"
+        cmd = [
+            verilator_bin,
+            "--json-only",
+            "--Mdir",
+            str(Path(tmpdir) / "obj_dir"),
+            "--json-only-output",
+            str(out_json),
+            "-Wno-fatal",
+            "-Wno-lint",
+        ]
+        if top_override:
+            cmd.extend(["--top-module", top_override])
+        cmd.extend(f"-I{path}" for path in incdirs)
+        cmd.extend(f"-D{macro}" for macro in defines)
+        cmd.extend(str(f) for f in files)
+
+        proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        if proc.returncode != 0 or not out_json.exists():
+            err_msg = (proc.stderr or proc.stdout).strip()
+            location = re.search(r"^%Error[^:]*: (.+?):(\d+):(\d+):", err_msg, re.MULTILINE)
+            detail = ""
+            if location:
+                path, line, column = location.groups()
+                detail = f"，请检查 {path} 第 {line} 行第 {column} 列"
+            if "syntax error" in err_msg:
+                detail += "（语法错误）"
+            elif "Cannot find include file" in err_msg:
+                detail += "（缺少头文件，请使用 -I 指定目录）"
+            elif top_override and "top module" in err_msg:
+                detail += f"（无法找到顶层模块 {top_override}）"
+            raise RuntimeError(f"Verilator 解析失败（退出码 {proc.returncode}）{detail}。")
+
+        return json.loads(out_json.read_text(encoding="utf-8"))
+
+
+def build_type_map(ast: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """从 miscsp 的 TYPETABLE 中建立 dtype addr -> 类型信息映射。"""
+    type_map: dict[str, dict[str, Any]] = {}
+    for item in ast.get("miscsp", []):
+        if item.get("type") == "TYPETABLE":
+            for t in item.get("typesp", []):
+                addr = t.get("addr")
+                if addr:
+                    type_map[addr] = t
+    return type_map
+
+
+def resolve_width(
+    dtype_addr: str | None, type_map: dict[str, dict[str, Any]]
+) -> tuple[int | None, str | None]:
+    """根据 dtypep 地址解析精确位宽与范围字符串（例如 8, '7:0'）。"""
+    if not dtype_addr or dtype_addr not in type_map:
+        return 1, None
+    t = type_map[dtype_addr]
+    rng = t.get("range")
+    if isinstance(rng, str) and ":" in rng:
+        parts = rng.split(":", 1)
+        try:
+            hi = int(parts[0].strip())
+            lo = int(parts[1].strip())
+            return abs(hi - lo) + 1, rng
+        except ValueError:
+            return None, rng
+    if t.get("type") == "BASICDTYPE":
+        return 1, None
+    # 处理打包/非打包数组等复合类型，向下追踪 subDTypep
+    sub = t.get("subDTypep")
+    if sub:
+        sub_bits, sub_rng = resolve_width(sub, type_map)
+        return sub_bits, rng or sub_rng
+    return None, rng
+
+
+def extract_expr_refs(node: Any) -> tuple[list[str], str]:
+    """递归提取表达式节点中引用的线网名列表与简要表达式文本。"""
+    if isinstance(node, list):
+        refs: list[str] = []
+        texts: list[str] = []
+        for item in node:
+            r, t = extract_expr_refs(item)
+            refs.extend(r)
+            if t:
+                texts.append(t)
+        return list(dict.fromkeys(refs)), ", ".join(texts)
+
+    if not isinstance(node, dict):
+        return [], ""
+
+    ntype = node.get("type", "")
+    if ntype == "VARREF":
+        name = node.get("name", "")
+        return ([name] if name else []), name
+
+    if ntype == "CONST":
+        return [], str(node.get("name", ""))
+
+    if ntype == "SEL":
+        from_refs, from_txt = extract_expr_refs(node.get("fromp", []))
+        lsb_refs, lsb_txt = extract_expr_refs(node.get("lsbp", []))
+        w_refs, w_txt = extract_expr_refs(node.get("widthp", []))
+        expr_txt = f"{from_txt}[{lsb_txt}+:{w_txt}]" if from_txt else ""
+        return list(dict.fromkeys(from_refs + lsb_refs + w_refs)), expr_txt
+
+    if ntype == "CONCAT":
+        l_refs, l_txt = extract_expr_refs(node.get("lhsp", []))
+        r_refs, r_txt = extract_expr_refs(node.get("rhsp", []))
+        return list(dict.fromkeys(l_refs + r_refs)), f"{{{l_txt}, {r_txt}}}"
+
+    # 通用子节点遍历
+    refs = []
+    texts = []
+    for k, v in node.items():
+        if k.endswith("p") and isinstance(v, (list, dict)):
+            r, t = extract_expr_refs(v)
+            refs.extend(r)
+            if t:
+                texts.append(t)
+    return list(dict.fromkeys(refs)), " ".join(texts)
+
+
+def normalize_direction(raw_dir: str | None) -> str:
+    """规范化 Verilator 端口方向字段。"""
+    mapping = {
+        "INPUT": "input",
+        "OUTPUT": "output",
+        "INOUT": "inout",
+    }
+    return mapping.get((raw_dir or "").upper(), "unknown")
+
+
+def derive_scope(
+    mod_data: dict[str, Any], modules_by_name: dict[str, dict[str, Any]], warnings: list[str]
+) -> dict[str, Any]:
+    """为单个模块生成确定性的单层节点与有向/双向边列表。"""
+    mod_name = mod_data["name"]
+    nodes = [mod_name] + [inst["instance_name"] for inst in mod_data["instances"]]
+
+    # 线网 -> 驱动端列表 / 负载端列表 / 双向端列表
+    drivers: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    sinks: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    bidirs: dict[str, list[dict[str, Any]]] = defaultdict(list)
+
+    # 1. 顶层（当前作用域）端口作为外部边界端点
+    for p in mod_data["ports"]:
+        net = p["name"]
+        ep = {
+            "instance": mod_name,
+            "port": p["name"],
+            "module": mod_name,
+            "kind": "boundary",
+            "width_bits": p["width_bits"],
+        }
+        if p["direction"] == "input":
+            drivers[net].append(ep)
+        elif p["direction"] == "output":
+            sinks[net].append(ep)
+        elif p["direction"] == "inout":
+            bidirs[net].append(ep)
+
+    # 2. 处理简单连续赋值（assign lhs = rhs）的线网别名传播
+    assign_aliases: dict[str, list[str]] = defaultdict(list)
+    for asg in mod_data.get("assigns", []):
+        lhs = asg["lhs"]
+        for rhs in asg["rhs_refs"]:
+            if lhs and rhs and lhs != rhs:
+                assign_aliases[lhs].append(rhs)
+
+    # 3. 子模块实例端口绑定
+    for inst in mod_data["instances"]:
+        for pin in inst["pins"]:
+            if pin["kind"] == "unconnected" or not pin["refs"]:
+                continue
+            ep = {
+                "instance": inst["instance_name"],
+                "port": pin["port"],
+                "module": inst["module_type"],
+                "kind": "instance",
+                "width_bits": pin["width_bits"],
+            }
+            pdir = pin["direction"]
+            for ref in pin["refs"]:
+                if pdir == "output":
+                    drivers[ref].append(ep)
+                elif pdir == "input":
+                    sinks[ref].append(ep)
+                elif pdir == "inout":
+                    bidirs[ref].append(ep)
+                else:
+                    warnings.append(
+                        f"作用域 '{mod_name}' 中实例 '{inst['instance_name']}' 的端口 '{pin['port']}' 方向未知，已跳过以避免生成假边。"
+                    )
+
+    # 双向焊盘是传播边界，读回来自焊盘本身，不把三态输出回灌为新的内部驱动。
+    # 一条组合赋值可依赖多个端口，这些依赖并非多个独立电气驱动。
+    for net, endpoints in drivers.items():
+        if len(endpoints) > 1:
+            warnings.append(
+                f"作用域 '{mod_name}' 中线网 '{net}' 存在多驱动端（{len(endpoints)} 个），请检查 RTL。"
+            )
+    # 不动点传播支持多级别名链条。
+    changed = True
+    while changed:
+        changed = False
+        for lhs, rhs_list in assign_aliases.items():
+            for rhs in rhs_list:
+                for drv in bidirs.get(rhs) or drivers.get(rhs, []):
+                    if drv not in drivers[lhs]:
+                        drivers[lhs].append(drv)
+                        changed = True
+
+    edges: list[dict[str, Any]] = []
+    edge_idx = 0
+    all_nets = sorted(set(drivers.keys()) | set(sinks.keys()) | set(bidirs.keys()))
+
+    for net in all_nets:
+        net_drivers = drivers.get(net, [])
+        net_sinks = sinks.get(net, [])
+        net_bidirs = bidirs.get(net, [])
+
+        # 双向端口对单向负载供数，也可接收单向驱动。两个双向端点只在下方配对一次。
+        for src in net_drivers + net_bidirs:
+            for dst in net_sinks + net_bidirs:
+                if src in net_bidirs and dst in net_bidirs:
+                    continue
+                if src["instance"] == dst["instance"] and src["port"] == dst["port"]:
+                    continue
+                width_bits = src["width_bits"] if src["width_bits"] is not None else dst["width_bits"]
+                edges.append(
+                    {
+                        "id": f"{mod_name}::e{edge_idx}",
+                        "net": net,
+                        "width_bits": width_bits,
+                        "from": {
+                            "instance": src["instance"],
+                            "port": src["port"],
+                            "module": src["module"],
+                            "kind": src["kind"],
+                        },
+                        "to": {
+                            "instance": dst["instance"],
+                            "port": dst["port"],
+                            "module": dst["module"],
+                            "kind": dst["kind"],
+                        },
+                        "direction": "directed",
+                        "kind": "point_to_point" if len(net_sinks) == 1 else "fanout",
+                    }
+                )
+                edge_idx += 1
+
+        # 双向边：inout 端点两两连接，不伪造单向流
+        if len(net_bidirs) >= 2:
+            for i in range(len(net_bidirs)):
+                for j in range(i + 1, len(net_bidirs)):
+                    a, b = net_bidirs[i], net_bidirs[j]
+                    edges.append(
+                        {
+                            "id": f"{mod_name}::e{edge_idx}",
+                            "net": net,
+                            "width_bits": a["width_bits"] or b["width_bits"],
+                            "from": {
+                                "instance": a["instance"],
+                                "port": a["port"],
+                                "module": a["module"],
+                                "kind": a["kind"],
+                            },
+                            "to": {
+                                "instance": b["instance"],
+                                "port": b["port"],
+                                "module": b["module"],
+                                "kind": b["kind"],
+                            },
+                            "direction": "bidirectional",
+                            "kind": "inout",
+                        }
+                    )
+                    edge_idx += 1
+
+    return {
+        "module": mod_name,
+        "nodes": nodes,
+        "edges": edges,
+        "assigns": mod_data.get("assigns", []),
+    }
+
+
+def compute_canonical_digest(payload: dict[str, Any]) -> str:
+    """仅计算四项必需结构字段的摘要，排除工具版本、路径和解析警告。"""
+    structure = {key: payload[key] for key in ("schema_version", "top_module", "modules", "scopes")}
+    canonical = json.dumps(structure, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(
+        "utf-8"
+    )
+    return "sha256:" + hashlib.sha256(canonical).hexdigest()
+
+
+def build_ir_raw(
+    inputs: list[str],
+    top_override: str | None = None,
+    verilator_bin: str = "verilator",
+    incdirs=(),
+    defines=(),
+) -> dict[str, Any]:
+    """执行完整解析流程并返回 ir_raw 字典。"""
+    if shutil.which(verilator_bin) is None:
+        raise RuntimeError(f"未找到 Verilator 可执行文件：{verilator_bin}")
+
+    files = list(dict.fromkeys(collect_files(inputs)))
+    # 显式目录优先，随后按稳定顺序搜索源文件和头文件目录。
+    search = [Path(d).resolve() for d in incdirs]
+    for directory in search:
+        if not directory.is_dir():
+            raise ValueError(f"包含目录不存在：{directory}")
+    search.extend(f.parent for f in files)
+    for directory in map(Path, inputs):
+        if directory.is_dir():
+            search.extend(
+                sorted(
+                    p.parent.resolve() for p in directory.rglob("*") if p.suffix.lower() in {".vh", ".svh"}
+                )
+            )
+    root = Path(os.path.commonpath([f.parent for f in files]))
+    verilator_ver = get_verilator_version(verilator_bin)
+    ast = run_verilator_json(files, top_override, verilator_bin, dict.fromkeys(search), defines)
+    type_map = build_type_map(ast)
+    warnings: list[str] = []
+
+    raw_modules = [m for m in ast.get("modulesp", []) if m.get("type") != "PACKAGE"]
+    if not raw_modules:
+        raise RuntimeError("Verilator AST 中未找到任何模块。")
+
+    # 先建立 addr -> 模块名与端口方向映射
+    mod_addr_to_name: dict[str, str] = {}
+    port_by_addr = {}
+    mod_port_info: dict[str, dict[str, dict[str, Any]]] = {}
+
+    for m in raw_modules:
+        m_name = m.get("name", "")
+        if m.get("addr"):
+            mod_addr_to_name[m["addr"]] = m_name
+        p_info: dict[str, dict[str, Any]] = {}
+        for st in m.get("stmtsp", []):
+            if st.get("type") == "VAR" and st.get("direction") in ("INPUT", "OUTPUT", "INOUT"):
+                w_bits, rng = resolve_width(st.get("dtypep"), type_map)
+                if st.get("addr"):
+                    port_by_addr[st["addr"]] = st["name"]
+                p_info[st["name"]] = {
+                    "direction": normalize_direction(st.get("direction")),
+                    "width_bits": w_bits,
+                    "range": rng,
+                }
+        mod_port_info[m_name] = p_info
+
+    modules_by_origin = {m["name"]: m.get("origName", m["name"]) for m in raw_modules}
+    modules_by_name: dict[str, dict[str, Any]] = {}
+    top_candidates: list[str] = []
+
+    for m in raw_modules:
+        m_name = m.get("name", "")
+        level = m.get("level")
+        if level == 1:
+            top_candidates.append(m_name)
+
+        parameters: list[dict[str, Any]] = []
+        ports: list[dict[str, Any]] = []
+        instances: list[dict[str, Any]] = []
+        assigns: list[dict[str, Any]] = []
+
+        for st in m.get("stmtsp", []):
+            stype = st.get("type")
+            if stype == "VAR":
+                w_bits, rng = resolve_width(st.get("dtypep"), type_map)
+                if st.get("isParam"):
+                    parameters.append(
+                        {
+                            "name": st.get("name", ""),
+                            "width_bits": w_bits,
+                            "range": rng,
+                        }
+                    )
+                elif st.get("direction") in ("INPUT", "OUTPUT", "INOUT"):
+                    ports.append(
+                        {
+                            "name": st.get("name", ""),
+                            "direction": normalize_direction(st.get("direction")),
+                            "width_bits": w_bits,
+                            "range": rng,
+                            "var_type": st.get("varType", "WIRE"),
+                        }
+                    )
+            elif stype == "CELL":
+                sub_mod_name = mod_addr_to_name.get(st.get("modp", ""), st.get("modName", "unknown"))
+                sub_ports = mod_port_info.get(sub_mod_name, {})
+                pins: list[dict[str, Any]] = []
+                for pin in st.get("pinsp", []):
+                    # 位置实参在 AST 中名为 __pinNumberN，按形参地址恢复声明名。
+                    port_name = port_by_addr.get(pin.get("modVarp"), pin.get("name", ""))
+                    exprp = pin.get("exprp", [])
+                    sp = sub_ports.get(port_name, {})
+                    pdir = sp.get("direction", "unknown")
+                    w_bits = sp.get("width_bits")
+                    if not exprp:
+                        pins.append(
+                            {
+                                "port": port_name,
+                                "direction": pdir,
+                                "kind": "unconnected",
+                                "refs": [],
+                                "raw_expr": "",
+                                "width_bits": w_bits,
+                            }
+                        )
+                        continue
+                    refs, raw_expr = extract_expr_refs(exprp)
+                    kind = (
+                        "net" if len(refs) == 1 and raw_expr == refs[0] else ("expr" if refs else "const")
+                    )
+                    pins.append(
+                        {
+                            "port": port_name,
+                            "direction": pdir,
+                            "kind": kind,
+                            "refs": refs,
+                            "raw_expr": raw_expr,
+                            "width_bits": w_bits,
+                        }
+                    )
+                instances.append(
+                    {
+                        "instance_name": st.get("name", ""),
+                        "module_type": sub_mod_name,
+                        "orig_module_type": modules_by_origin.get(sub_mod_name, sub_mod_name),
+                        "loc": st.get("loc", ""),
+                        "pins": pins,
+                    }
+                )
+            elif stype == "ASSIGNW":
+                lhs_refs, _ = extract_expr_refs(st.get("lhsp", []))
+                rhs_refs, _ = extract_expr_refs(st.get("rhsp", []))
+                if len(lhs_refs) == 1 and rhs_refs:
+                    assigns.append({"lhs": lhs_refs[0], "rhs_refs": rhs_refs})
+            elif stype == "ALWAYS" and st.get("keyword") == "cont_assign":
+                for sub_st in st.get("stmtsp", []):
+                    if sub_st.get("type") in ("ASSIGNW", "ASSIGN"):
+                        lhs_refs, _ = extract_expr_refs(sub_st.get("lhsp", []))
+                        rhs_refs, _ = extract_expr_refs(sub_st.get("rhsp", []))
+                        if len(lhs_refs) == 1 and rhs_refs:
+                            assigns.append({"lhs": lhs_refs[0], "rhs_refs": rhs_refs})
+
+        modules_by_name[m_name] = {
+            "name": m_name,
+            "orig_name": m.get("origName", m_name),
+            "level": level,
+            "loc": m.get("loc", ""),
+            "parameters": parameters,
+            "ports": ports,
+            "instances": instances,
+            "assigns": assigns,
+        }
+
+    # 顶层模块校验
+    if top_override:
+        if top_override not in modules_by_name:
+            raise ValueError(f"指定的顶层模块 '{top_override}' 不存在于解析结果中。")
+        top_module = top_override
+    else:
+        if len(top_candidates) == 1:
+            top_module = top_candidates[0]
+        elif len(top_candidates) > 1:
+            raise ValueError(f"检测到多个候选顶层模块 {top_candidates}，请使用 --top 显式指定。")
+        else:
+            top_module = next(iter(modules_by_name.keys()))
+
+    # 为顶层以及所有包含子实例的模块生成单层 scope
+    scopes: dict[str, dict[str, Any]] = {}
+    for m_name, m_data in modules_by_name.items():
+        if m_name == top_module or m_data["instances"]:
+            scopes[m_name] = derive_scope(m_data, modules_by_name, warnings)
+
+    # 移除 modules 中冗余的 assigns（已归入 scopes）
+    clean_modules = {
+        k: {mk: mv for mk, mv in v.items() if mk != "assigns"} for k, v in modules_by_name.items()
+    }
+
+    ir_raw: dict[str, Any] = {
+        "schema_version": "2.0",
+        "parser": {
+            "frontend": "verilator --json-only",
+            "version": verilator_ver,
+        },
+        "source_files": [f.relative_to(root).as_posix() for f in files],
+        "top_module": top_module,
+        "modules": clean_modules,
+        "scopes": scopes,
+        "parse_warnings": warnings,
+    }
+    ir_raw["raw_digest"] = compute_canonical_digest(ir_raw)
+    return ir_raw
+
+
+def main(argv: list[str] | None = None) -> int:
+    class Parser(argparse.ArgumentParser):
+        def format_help(self):
+            return super().format_help().replace("usage:", "用法：", 1)
+
+        def error(self, message):
+            self.exit(2, "参数无效，请使用 --help 查看用法。\n")
+
+    parser = Parser(
+        add_help=False,
+        usage="%(prog)s [选项] 源码路径 ...",
+        description="基于 verilator --json-only 解析 Verilog/SystemVerilog 并生成 ir_raw.json",
+    )
+    parser._positionals.title = "输入"
+    parser._optionals.title = "选项"
+    parser.add_argument("-h", "--help", action="help", help="显示帮助并退出")
+    parser.add_argument(
+        "-I", "--incdir", action="append", default=[], metavar="目录", help="额外头文件搜索路径，可重复"
+    )
+    parser.add_argument(
+        "-D", "--define", action="append", default=[], metavar="宏名[=值]", help="预处理宏定义，可重复"
+    )
+    parser.add_argument("inputs", metavar="路径", nargs="+", help="一个或多个 .v/.sv 文件或目录")
+    parser.add_argument(
+        "-o", "--output", default="ir_raw.json", metavar="文件", help="输出 JSON 路径（默认：ir_raw.json）"
+    )
+    parser.add_argument("--top", default=None, metavar="模块", help="显式指定顶层模块名")
+    parser.add_argument(
+        "--verilator",
+        default="verilator",
+        metavar="路径",
+        help="Verilator 可执行文件路径（默认：verilator）",
+    )
+    args = parser.parse_args(argv)
+
+    try:
+        ir_raw = build_ir_raw(
+            args.inputs,
+            top_override=args.top,
+            verilator_bin=args.verilator,
+            incdirs=args.incdir,
+            defines=args.define,
+        )
+    except Exception as exc:
+        print(f"错误：{exc}", file=sys.stderr)
+        return 1
+
+    out_path = Path(args.output)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(ir_raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    top_edges = len(ir_raw["scopes"].get(ir_raw["top_module"], {}).get("edges", []))
+    print(
+        f"已解析 {len(ir_raw['modules'])} 个模块、{len(ir_raw['scopes'])} 个作用域，"
+        f"顶层模块={ir_raw['top_module']}（顶层边数={top_edges}），"
+        f"摘要={ir_raw['raw_digest'][:19]}...。输出：{out_path}"
+    )
+    for w in ir_raw["parse_warnings"]:
+        print(f"警告：{w}", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
