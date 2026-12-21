@@ -1,11 +1,7 @@
 #!/usr/bin/env python3
 """基于 `verilator --json-only` 的确定性 Verilog/SystemVerilog 解析脚本，输出 ir_raw.json。
 
-核心职责：
-1. 调用本机 `verilator --json-only` 获取编译器级 AST，确保端口位宽、方向、参数与例化关系准确。
-2. 跳过空接端口，区分 input / output / inout，处理切片（SEL）、拼接（CONCAT）与简单连续赋值（ASSIGNW）。
-3. 为每个模块生成独立的单层连接视图（scopes），天然支撑并排放大钻取（Side-by-Side Zoom-In）。
-4. 计算规范化 SHA-256 摘要 raw_digest，供后续 ir_annotations.json 与 verify_diagram.py 做防篡改校验。
+默认保留完整结构与旧版摘要，--brief 提供架构概览。
 """
 
 from __future__ import annotations
@@ -19,7 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -36,7 +32,13 @@ def collect_files(inputs: list[str]) -> list[Path]:
         if p.is_file():
             files.append(p.resolve())
         else:
-            files.extend(sorted(f.resolve() for f in p.rglob("*") if f.suffix.lower() in HDL_EXTENSIONS))
+            files.extend(
+                sorted(
+                    f.resolve()
+                    for f in p.rglob("*")
+                    if f.suffix.lower() in HDL_EXTENSIONS
+                )
+            )
     if not files:
         raise ValueError("未在输入路径中找到任何 .v 或 .sv 文件。")
     return files
@@ -44,14 +46,20 @@ def collect_files(inputs: list[str]) -> list[Path]:
 
 def get_verilator_version(verilator_bin: str) -> str:
     """获取本机 Verilator 版本字符串。"""
-    proc = subprocess.run([verilator_bin, "--version"], capture_output=True, text=True, check=False)
+    proc = subprocess.run(
+        [verilator_bin, "--version"], capture_output=True, text=True, check=False
+    )
     if proc.returncode != 0:
         raise RuntimeError(f"无法执行 {verilator_bin} --version：{proc.stderr.strip()}")
     return proc.stdout.strip().splitlines()[0] if proc.stdout.strip() else "unknown"
 
 
 def run_verilator_json(
-    files: list[Path], top_override: str | None, verilator_bin: str, incdirs=(), defines=()
+    files: list[Path],
+    top_override: str | None,
+    verilator_bin: str,
+    incdirs=(),
+    defines=(),
 ) -> dict[str, Any]:
     """调用 verilator --json-only 并返回解析后的 JSON AST。"""
     with tempfile.TemporaryDirectory(prefix="rtl2diagram_") as tmpdir:
@@ -75,7 +83,9 @@ def run_verilator_json(
         proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
         if proc.returncode != 0 or not out_json.exists():
             err_msg = (proc.stderr or proc.stdout).strip()
-            location = re.search(r"^%Error[^:]*: (.+?):(\d+):(\d+):", err_msg, re.MULTILINE)
+            location = re.search(
+                r"^%Error[^:]*: (.+?):(\d+):(\d+):", err_msg, re.MULTILINE
+            )
             detail = ""
             if location:
                 path, line, column = location.groups()
@@ -86,7 +96,9 @@ def run_verilator_json(
                 detail += "（缺少头文件，请使用 -I 指定目录）"
             elif top_override and "top module" in err_msg:
                 detail += f"（无法找到顶层模块 {top_override}）"
-            raise RuntimeError(f"Verilator 解析失败（退出码 {proc.returncode}）{detail}。")
+            raise RuntimeError(
+                f"Verilator 解析失败（退出码 {proc.returncode}）{detail}。"
+            )
 
         return json.loads(out_json.read_text(encoding="utf-8"))
 
@@ -187,7 +199,9 @@ def normalize_direction(raw_dir: str | None) -> str:
 
 
 def derive_scope(
-    mod_data: dict[str, Any], modules_by_name: dict[str, dict[str, Any]], warnings: list[str]
+    mod_data: dict[str, Any],
+    modules_by_name: dict[str, dict[str, Any]],
+    warnings: list[str],
 ) -> dict[str, Any]:
     """为单个模块生成确定性的单层节点与有向/双向边列表。"""
     mod_name = mod_data["name"]
@@ -282,7 +296,11 @@ def derive_scope(
                     continue
                 if src["instance"] == dst["instance"] and src["port"] == dst["port"]:
                     continue
-                width_bits = src["width_bits"] if src["width_bits"] is not None else dst["width_bits"]
+                width_bits = (
+                    src["width_bits"]
+                    if src["width_bits"] is not None
+                    else dst["width_bits"]
+                )
                 edges.append(
                     {
                         "id": f"{mod_name}::e{edge_idx}",
@@ -344,10 +362,13 @@ def derive_scope(
 
 def compute_canonical_digest(payload: dict[str, Any]) -> str:
     """仅计算四项必需结构字段的摘要，排除工具版本、路径和解析警告。"""
-    structure = {key: payload[key] for key in ("schema_version", "top_module", "modules", "scopes")}
-    canonical = json.dumps(structure, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(
-        "utf-8"
-    )
+    structure = {
+        key: payload[key]
+        for key in ("schema_version", "top_module", "modules", "scopes")
+    }
+    canonical = json.dumps(
+        structure, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
     return "sha256:" + hashlib.sha256(canonical).hexdigest()
 
 
@@ -373,12 +394,16 @@ def build_ir_raw(
         if directory.is_dir():
             search.extend(
                 sorted(
-                    p.parent.resolve() for p in directory.rglob("*") if p.suffix.lower() in {".vh", ".svh"}
+                    p.parent.resolve()
+                    for p in directory.rglob("*")
+                    if p.suffix.lower() in {".vh", ".svh"}
                 )
             )
     root = Path(os.path.commonpath([f.parent for f in files]))
     verilator_ver = get_verilator_version(verilator_bin)
-    ast = run_verilator_json(files, top_override, verilator_bin, dict.fromkeys(search), defines)
+    ast = run_verilator_json(
+        files, top_override, verilator_bin, dict.fromkeys(search), defines
+    )
     type_map = build_type_map(ast)
     warnings: list[str] = []
 
@@ -397,7 +422,11 @@ def build_ir_raw(
             mod_addr_to_name[m["addr"]] = m_name
         p_info: dict[str, dict[str, Any]] = {}
         for st in m.get("stmtsp", []):
-            if st.get("type") == "VAR" and st.get("direction") in ("INPUT", "OUTPUT", "INOUT"):
+            if st.get("type") == "VAR" and st.get("direction") in (
+                "INPUT",
+                "OUTPUT",
+                "INOUT",
+            ):
                 w_bits, rng = resolve_width(st.get("dtypep"), type_map)
                 if st.get("addr"):
                     port_by_addr[st["addr"]] = st["name"]
@@ -446,12 +475,16 @@ def build_ir_raw(
                         }
                     )
             elif stype == "CELL":
-                sub_mod_name = mod_addr_to_name.get(st.get("modp", ""), st.get("modName", "unknown"))
+                sub_mod_name = mod_addr_to_name.get(
+                    st.get("modp", ""), st.get("modName", "unknown")
+                )
                 sub_ports = mod_port_info.get(sub_mod_name, {})
                 pins: list[dict[str, Any]] = []
                 for pin in st.get("pinsp", []):
                     # 位置实参在 AST 中名为 __pinNumberN，按形参地址恢复声明名。
-                    port_name = port_by_addr.get(pin.get("modVarp"), pin.get("name", ""))
+                    port_name = port_by_addr.get(
+                        pin.get("modVarp"), pin.get("name", "")
+                    )
                     exprp = pin.get("exprp", [])
                     sp = sub_ports.get(port_name, {})
                     pdir = sp.get("direction", "unknown")
@@ -470,7 +503,9 @@ def build_ir_raw(
                         continue
                     refs, raw_expr = extract_expr_refs(exprp)
                     kind = (
-                        "net" if len(refs) == 1 and raw_expr == refs[0] else ("expr" if refs else "const")
+                        "net"
+                        if len(refs) == 1 and raw_expr == refs[0]
+                        else ("expr" if refs else "const")
                     )
                     pins.append(
                         {
@@ -486,7 +521,9 @@ def build_ir_raw(
                     {
                         "instance_name": st.get("name", ""),
                         "module_type": sub_mod_name,
-                        "orig_module_type": modules_by_origin.get(sub_mod_name, sub_mod_name),
+                        "orig_module_type": modules_by_origin.get(
+                            sub_mod_name, sub_mod_name
+                        ),
                         "loc": st.get("loc", ""),
                         "pins": pins,
                     }
@@ -524,7 +561,9 @@ def build_ir_raw(
         if len(top_candidates) == 1:
             top_module = top_candidates[0]
         elif len(top_candidates) > 1:
-            raise ValueError(f"检测到多个候选顶层模块 {top_candidates}，请使用 --top 显式指定。")
+            raise ValueError(
+                f"检测到多个候选顶层模块 {top_candidates}，请使用 --top 显式指定。"
+            )
         else:
             top_module = next(iter(modules_by_name.keys()))
 
@@ -536,7 +575,8 @@ def build_ir_raw(
 
     # 移除 modules 中冗余的 assigns（已归入 scopes）
     clean_modules = {
-        k: {mk: mv for mk, mv in v.items() if mk != "assigns"} for k, v in modules_by_name.items()
+        k: {mk: mv for mk, mv in v.items() if mk != "assigns"}
+        for k, v in modules_by_name.items()
     }
 
     ir_raw: dict[str, Any] = {
@@ -553,6 +593,120 @@ def build_ir_raw(
     }
     ir_raw["raw_digest"] = compute_canonical_digest(ir_raw)
     return ir_raw
+
+
+def brief(raw):
+    modules, connections, hints = {}, {}, []
+    clocks = set()
+    clock_pattern = re.compile(
+        r"(?:^|_)(?:clk|clock|rst|reset)n?(?:_n)?(?:_n?[io])?$", re.I
+    )
+    for name, mod in raw["modules"].items():
+        ports = defaultdict(list)
+        for port in mod["ports"]:
+            ports[port["direction"]].append(port)
+            if clock_pattern.search(port["name"]):
+                clocks.add(port["name"])
+        groups = {}
+        for direction, items in ports.items():
+            items.sort(key=lambda p: p["width_bits"] or 0, reverse=True)
+            groups[direction] = {
+                "count": len(items),
+                "examples": {p["name"]: p["width_bits"] for p in items[:4]},
+            }
+        children = Counter(i["orig_module_type"] for i in mod["instances"])
+        modules[name] = {
+            "type": mod["orig_name"],
+            "ports": groups,
+            "parameters": [p["name"] for p in mod["parameters"]],
+            "children": dict(children),
+        }
+        for child, count in children.items():
+            if count > 1:
+                hints.append(f"{name}: {child} ×{count}")
+
+    def endpoint(pin):
+        if pin["kind"] == "boundary":
+            return "boundary"
+        return modules.get(pin["module"], {}).get("type", pin["module"])
+
+    for scope, data in raw["scopes"].items():
+        pairs = defaultdict(dict)
+        sinks = defaultdict(set)
+        for edge in data["edges"]:
+            src, dst = endpoint(edge["from"]), endpoint(edge["to"])
+            nets = pairs[src, dst, edge["direction"]]
+            net = edge["net"]
+            nets[net] = max(nets.get(net, 0), edge["width_bits"] or 0)
+            if clock_pattern.search(net):
+                clocks.add(net)
+            else:
+                sinks[net].add(edge["to"]["instance"])
+        connections[scope] = []
+        for (src, dst, direction), nets in pairs.items():
+            examples = sorted(nets, key=lambda n: (n in clocks, -nets[n]))[:3]
+            connections[scope].append(
+                {
+                    "from": src,
+                    "to": dst,
+                    "direction": direction,
+                    "signal_count": len(nets),
+                    "examples": {n: nets[n] or None for n in examples},
+                }
+            )
+        for net in sorted(sinks, key=lambda n: -len(sinks[n]))[:3]:
+            if len(sinks[net]) >= 4:
+                hints.append(f"{scope}: {net} → {len(sinks[net])} 个目标")
+    if clocks:
+        hints.append("可能省略的时钟/复位信号：" + ", ".join(sorted(clocks)[:12]))
+    return {
+        "top_module": raw["top_module"],
+        "module_count": len(modules),
+        "scope_count": len(connections),
+        "parse_warnings": raw["parse_warnings"],
+        "modules": modules,
+        "connections_summary": connections,
+        "hints": hints,
+    }
+
+
+def markdown(data):
+    def examples(items):
+        return ", ".join(f"{k}[{w or '?'}]" for k, w in items.items())
+
+    lines = [
+        f"# {data['top_module']}",
+        "",
+        f"{data['module_count']} 个模块，{data['scope_count']} 个作用域。方括号表示位宽，连接按同组线网名去重。",
+        "",
+        "## 模块",
+        "",
+    ]
+    for name, mod in data["modules"].items():
+        parts = [f"`{name}`"]
+        if mod["parameters"]:
+            parts.append("参数 " + ", ".join(mod["parameters"]))
+        for direction, group in mod["ports"].items():
+            parts.append(
+                f"{direction} ×{group['count']} ({examples(group['examples'])})"
+            )
+        if mod["children"]:
+            parts.append(
+                "子模块 " + ", ".join(f"{k} ×{v}" for k, v in mod["children"].items())
+            )
+        lines.append("- " + " · ".join(parts))
+    for scope, groups in data["connections_summary"].items():
+        lines.extend(["", f"## {scope} 连接", ""])
+        for group in groups:
+            arrow = "→" if group["direction"] == "directed" else "↔"
+            lines.append(
+                f"- {group['from']} {arrow} {group['to']} ({group['signal_count']}) · "
+                + examples(group["examples"])
+            )
+    for title, key in [("提示", "hints"), ("解析警告", "parse_warnings")]:
+        if data[key]:
+            lines.extend(["", "## " + title, ""] + ["- " + w for w in data[key]])
+    return "\n".join(lines) + "\n"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -572,23 +726,44 @@ def main(argv: list[str] | None = None) -> int:
     parser._optionals.title = "选项"
     parser.add_argument("-h", "--help", action="help", help="显示帮助并退出")
     parser.add_argument(
-        "-I", "--incdir", action="append", default=[], metavar="目录", help="额外头文件搜索路径，可重复"
+        "-I",
+        "--incdir",
+        action="append",
+        default=[],
+        metavar="目录",
+        help="额外头文件搜索路径，可重复",
     )
     parser.add_argument(
-        "-D", "--define", action="append", default=[], metavar="宏名[=值]", help="预处理宏定义，可重复"
+        "-D",
+        "--define",
+        action="append",
+        default=[],
+        metavar="宏名[=值]",
+        help="预处理宏定义，可重复",
     )
-    parser.add_argument("inputs", metavar="路径", nargs="+", help="一个或多个 .v/.sv 文件或目录")
     parser.add_argument(
-        "-o", "--output", default="ir_raw.json", metavar="文件", help="输出 JSON 路径（默认：ir_raw.json）"
+        "inputs", metavar="路径", nargs="+", help="一个或多个 .v/.sv 文件或目录"
     )
-    parser.add_argument("--top", default=None, metavar="模块", help="显式指定顶层模块名")
+    parser.add_argument(
+        "-o",
+        "--output",
+        metavar="文件",
+        help="完整模式默认 ir_raw.json，概览默认标准输出",
+    )
+    parser.add_argument(
+        "--top", default=None, metavar="模块", help="显式指定顶层模块名"
+    )
     parser.add_argument(
         "--verilator",
         default="verilator",
         metavar="路径",
         help="Verilator 可执行文件路径（默认：verilator）",
     )
+    parser.add_argument("--brief", action="store_true", help="按模块类型汇总端口与连接")
+    parser.add_argument("--format", choices=["json", "md"], help="概览格式，默认 JSON")
     args = parser.parse_args(argv)
+    if args.format == "md" and not args.brief:
+        parser.error("Markdown 需要 --brief")
 
     try:
         ir_raw = build_ir_raw(
@@ -602,9 +777,30 @@ def main(argv: list[str] | None = None) -> int:
         print(f"错误：{exc}", file=sys.stderr)
         return 1
 
-    out_path = Path(args.output)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(ir_raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    try:
+        if args.brief:
+            data = brief(ir_raw)
+            fmt = args.format or (
+                "md" if (args.output or "").lower().endswith(".md") else "json"
+            )
+            content = (
+                markdown(data)
+                if fmt == "md"
+                else json.dumps(data, ensure_ascii=False) + "\n"
+            )
+            if not args.output:
+                sys.stdout.write(content)
+                return 0
+        else:
+            content = json.dumps(ir_raw, indent=2, ensure_ascii=False) + "\n"
+        out_path = Path(args.output or "ir_raw.json")
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(content, encoding="utf-8")
+    except OSError as exc:
+        print(f"错误：{exc}", file=sys.stderr)
+        return 1
+    if args.brief:
+        return 0
 
     top_edges = len(ir_raw["scopes"].get(ir_raw["top_module"], {}).get("edges", []))
     print(

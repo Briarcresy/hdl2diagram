@@ -1,0 +1,349 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="822" viewBox="0 0 1440 822" font-family="Arial, Liberation Sans, sans-serif">
+<title>Vortex GPU, RV32 default configuration</title>
+<desc>One cluster contains a single socket with split L1 caches and one SIMT core. Four warps of four threads share a single issue path. Both outer caches are bypassed.</desc>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<g id="device">
+<rect x="24" y="24" width="260" height="732" rx="10" fill="#f3f7fb" stroke="#96aabe" stroke-width="1.5"/>
+<path d="M24 79 h260" fill="none" stroke="#96aabe" stroke-width="1.3" stroke-linejoin="round"/>
+<text x="43" y="59.82" font-size="23" font-weight="700" fill="#132c41" text-anchor="start">Vortex GPU</text>
+<text x="265" y="58.1" font-size="15" font-weight="700" fill="#40576b" text-anchor="end">RV32</text>
+<rect x="45" y="102" width="218" height="68" rx="5" fill="#efeaf8" stroke="#796198" stroke-width="1.55"/>
+<text x="154" y="129.12" font-size="18" font-weight="700" fill="#132c41" text-anchor="middle">Host Interface</text>
+<text x="154" y="153.93" font-size="14.5" font-weight="400" fill="#40576b" text-anchor="middle">DCR access and launch</text>
+<path d="M154 170 L154 224" fill="none" stroke="#785185" stroke-width="1.9" stroke-linejoin="round" stroke-dasharray="6 4"/>
+<path d="M154 224 L149.14 215 L158.86 215 Z" fill="#785185"/>
+<rect x="45" y="224" width="218" height="76" rx="5" fill="#ffead7" stroke="#af6331" stroke-width="1.55"/>
+<text x="154" y="254.12" font-size="18" font-weight="700" fill="#132c41" text-anchor="middle">Kernel Manager</text>
+<text x="154" y="279.93" font-size="14.5" font-weight="400" fill="#40576b" text-anchor="middle">Thread block dispatch</text>
+<path d="M154 300 L154 358" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M154 358 L149.14 349 L158.86 349 Z" fill="#243f55"/>
+<text x="214" y="332.93" font-size="14.5" font-weight="400" fill="#40576b" text-anchor="middle">Launch</text>
+<path d="M65 170 V187 Q65 193 59 193 H42 Q34 193 34 201 V322 Q34 330 42 330 H59 Q65 330 65 336 V358" fill="none" stroke="#785185" stroke-width="1.9" stroke-linejoin="round" stroke-dasharray="6 4"/>
+<path d="M65 358 L60.14 349 L69.86 349 Z" fill="#785185"/>
+<rect x="45" y="358" width="218" height="100" rx="6" fill="#fff2d1" stroke="#ad6a17" stroke-width="2"/>
+<text x="154" y="388.46" font-size="19" font-weight="700" fill="#132c41" text-anchor="middle">Compute Cluster</text>
+<rect x="63" y="404" width="182" height="36" rx="4" fill="#ffffff" stroke="#c39145" stroke-width="1.25"/>
+<text x="154" y="427.44" font-size="16" font-weight="700" fill="#132c41" text-anchor="middle">1 socket</text>
+<path d="M154 458 L154 529" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M154 529 L149.14 520 L158.86 520 Z" fill="#243f55"/>
+<path d="M154 458 L158.86 467 L149.14 467 Z" fill="#243f55"/>
+<rect x="45" y="529" width="218" height="77" rx="5" fill="#e8eef4" stroke="#526c80" stroke-width="1.55"/>
+<text x="154" y="560.12" font-size="18" font-weight="700" fill="#132c41" text-anchor="middle">Memory Fabric</text>
+<text x="154" y="585.93" font-size="14.5" font-weight="400" fill="#40576b" text-anchor="middle">L3 cache bypassed</text>
+<path d="M94 606 L94 676" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M94 676 L89.14 667 L98.86 667 Z" fill="#243f55"/>
+<path d="M94 606 L98.86 615 L89.14 615 Z" fill="#243f55"/>
+<path d="M214 606 L214 676" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M214 676 L209.14 667 L218.86 667 Z" fill="#243f55"/>
+<path d="M214 606 L218.86 615 L209.14 615 Z" fill="#243f55"/>
+<text x="154" y="645.76" font-size="14" font-weight="400" fill="#40576b" text-anchor="middle">512 b each</text>
+<rect x="45" y="676" width="218" height="58" rx="5" fill="#efeaf8" stroke="#796198" stroke-width="1.55"/>
+<text x="154" y="711.12" font-size="18" font-weight="700" fill="#132c41" text-anchor="middle">External Memory</text>
+</g>
+<g id="cluster">
+<rect x="330" y="24" width="318" height="732" rx="10" fill="#fffaf0" stroke="#c6a06c" stroke-width="1.5"/>
+<path d="M330 79 h318" fill="none" stroke="#c6a06c" stroke-width="1.3" stroke-linejoin="round"/>
+<text x="349" y="59.82" font-size="23" font-weight="700" fill="#132c41" text-anchor="start">Compute Cluster</text>
+<text x="629" y="58.1" font-size="15" font-weight="700" fill="#40576b" text-anchor="end">×1</text>
+<path d="M285 254.313 L329 32 V748 L285 549.866 Z" fill="#fcf2dc" stroke="none" stroke-width="0" stroke-linejoin="round"/>
+<path d="M263 363 L330 32" fill="none" stroke="#ad6a17" stroke-width="1.65" stroke-linejoin="round" stroke-dasharray="6 4"/>
+<circle cx="263" cy="363" r="3" fill="#ad6a17"/>
+<path d="M263 453 L330 748" fill="none" stroke="#ad6a17" stroke-width="1.65" stroke-linejoin="round" stroke-dasharray="6 4"/>
+<circle cx="263" cy="453" r="3" fill="#ad6a17"/>
+<rect x="346" y="98" width="286" height="459" rx="7" fill="#ffffff" stroke="#b8a384" stroke-width="1.4"/>
+<text x="364" y="128.46" font-size="19" font-weight="700" fill="#132c41" text-anchor="start">Socket</text>
+<text x="616" y="127.1" font-size="15" font-weight="700" fill="#40576b" text-anchor="end">×1</text>
+<rect x="361" y="147" width="256" height="169" rx="5" fill="#e1f0fc" stroke="#386d99" stroke-width="2"/>
+<text x="489" y="177.8" font-size="20" font-weight="700" fill="#132c41" text-anchor="middle">SIMT Core</text>
+<text x="390" y="208.59" font-size="13.5" font-weight="700" fill="#305577" text-anchor="middle">W0</text>
+<rect x="409" y="196" width="15" height="16" rx="2" fill="#5287b5" stroke="#386d99" stroke-width="1.1"/>
+<rect x="428" y="196" width="15" height="16" rx="2" fill="#5287b5" stroke="#386d99" stroke-width="1.1"/>
+<rect x="447" y="196" width="15" height="16" rx="2" fill="#5287b5" stroke="#386d99" stroke-width="1.1"/>
+<rect x="466" y="196" width="15" height="16" rx="2" fill="#5287b5" stroke="#386d99" stroke-width="1.1"/>
+<text x="390" y="231.59" font-size="13.5" font-weight="700" fill="#305577" text-anchor="middle">W1</text>
+<rect x="409" y="219" width="15" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.1"/>
+<rect x="428" y="219" width="15" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.1"/>
+<rect x="447" y="219" width="15" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.1"/>
+<rect x="466" y="219" width="15" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.1"/>
+<text x="390" y="254.59" font-size="13.5" font-weight="700" fill="#305577" text-anchor="middle">W2</text>
+<rect x="409" y="242" width="15" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.1"/>
+<rect x="428" y="242" width="15" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.1"/>
+<rect x="447" y="242" width="15" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.1"/>
+<rect x="466" y="242" width="15" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.1"/>
+<text x="390" y="277.59" font-size="13.5" font-weight="700" fill="#305577" text-anchor="middle">W3</text>
+<rect x="409" y="265" width="15" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.1"/>
+<rect x="428" y="265" width="15" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.1"/>
+<rect x="447" y="265" width="15" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.1"/>
+<rect x="466" y="265" width="15" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.1"/>
+<text x="544" y="220.44" font-size="16" font-weight="700" fill="#132c41" text-anchor="middle">4 warps</text>
+<text x="544" y="243.44" font-size="16" font-weight="700" fill="#40576b" text-anchor="middle">×</text>
+<text x="544" y="266.44" font-size="16" font-weight="700" fill="#132c41" text-anchor="middle">4 threads</text>
+<circle cx="422" cy="316" r="12" fill="#116b63"/>
+<text x="422" y="321.1" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">I</text>
+<path d="M422 328 L422 364" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M422 364 L417.14 355 L426.86 355 Z" fill="#243f55"/>
+<path d="M422 328 L426.86 337 L417.14 337 Z" fill="#243f55"/>
+<rect x="361" y="364" width="122" height="100" rx="5" fill="#e1f4e9" stroke="#39806b" stroke-width="1.55"/>
+<text x="422" y="390.78" font-size="17" font-weight="700" fill="#132c41" text-anchor="middle">L1 I-Cache</text>
+<text x="422" y="413.76" font-size="14" font-weight="400" fill="#40576b" text-anchor="middle">16 KiB, 4-way</text>
+<rect x="378.0" y="428" width="19.0" height="22" rx="1.3" fill="#fafffc" stroke="#116b63" stroke-width="1.1"/>
+<path d="M378.0 435.333 h19.0" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<path d="M378.0 442.667 h19.0" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<rect x="401.0" y="428" width="19.0" height="22" rx="1.3" fill="#fafffc" stroke="#116b63" stroke-width="1.1"/>
+<path d="M401.0 435.333 h19.0" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<path d="M401.0 442.667 h19.0" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<rect x="424.0" y="428" width="19.0" height="22" rx="1.3" fill="#fafffc" stroke="#116b63" stroke-width="1.1"/>
+<path d="M424.0 435.333 h19.0" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<path d="M424.0 442.667 h19.0" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<rect x="447.0" y="428" width="19.0" height="22" rx="1.3" fill="#fafffc" stroke="#116b63" stroke-width="1.1"/>
+<path d="M447.0 435.333 h19.0" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<path d="M447.0 442.667 h19.0" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<path d="M422 464 L422 497" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M422 497 L417.14 488 L426.86 488 Z" fill="#243f55"/>
+<path d="M422 464 L426.86 473 L417.14 473 Z" fill="#243f55"/>
+<circle cx="556" cy="316" r="12" fill="#116b63"/>
+<text x="556" y="321.1" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">D</text>
+<path d="M556 328 L556 364" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M556 364 L551.14 355 L560.86 355 Z" fill="#243f55"/>
+<path d="M556 328 L560.86 337 L551.14 337 Z" fill="#243f55"/>
+<rect x="495" y="364" width="122" height="100" rx="5" fill="#e1f4e9" stroke="#39806b" stroke-width="1.55"/>
+<text x="556" y="390.78" font-size="17" font-weight="700" fill="#132c41" text-anchor="middle">L1 D-Cache</text>
+<text x="556" y="413.76" font-size="14" font-weight="400" fill="#40576b" text-anchor="middle">16 KiB, 4-way</text>
+<rect x="512.0" y="428" width="19.0" height="22" rx="1.3" fill="#fafffc" stroke="#116b63" stroke-width="1.1"/>
+<path d="M512.0 435.333 h19.0" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<path d="M512.0 442.667 h19.0" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<rect x="535.0" y="428" width="19.0" height="22" rx="1.3" fill="#fafffc" stroke="#116b63" stroke-width="1.1"/>
+<path d="M535.0 435.333 h19.0" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<path d="M535.0 442.667 h19.0" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<rect x="558.0" y="428" width="19.0" height="22" rx="1.3" fill="#fafffc" stroke="#116b63" stroke-width="1.1"/>
+<path d="M558.0 435.333 h19.0" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<path d="M558.0 442.667 h19.0" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<rect x="581.0" y="428" width="19.0" height="22" rx="1.3" fill="#fafffc" stroke="#116b63" stroke-width="1.1"/>
+<path d="M581.0 435.333 h19.0" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<path d="M581.0 442.667 h19.0" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<path d="M556 464 L556 497" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M556 497 L551.14 488 L560.86 488 Z" fill="#243f55"/>
+<path d="M556 464 L560.86 473 L551.14 473 Z" fill="#243f55"/>
+<rect x="361" y="497" width="256" height="43" rx="5" fill="#e8eef4" stroke="#526c80" stroke-width="1.55"/>
+<text x="489" y="523.61" font-size="16.5" font-weight="700" fill="#132c41" text-anchor="middle">Socket Interconnect</text>
+<path d="M489 540 L489 602" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M489 602 L484.14 593 L493.86 593 Z" fill="#243f55"/>
+<path d="M489 540 L493.86 549 L484.14 549 Z" fill="#243f55"/>
+<rect x="361" y="602" width="256" height="70" rx="5" fill="#e8eef4" stroke="#526c80" stroke-width="1.55"/>
+<text x="489" y="630.78" font-size="17" font-weight="700" fill="#132c41" text-anchor="middle">Cluster Memory Path</text>
+<text x="489" y="654.93" font-size="14.5" font-weight="400" fill="#40576b" text-anchor="middle">L2 cache bypassed</text>
+<path d="M489 672 L489 709" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M489 709 L484.14 700 L493.86 700 Z" fill="#243f55"/>
+<path d="M489 672 L493.86 681 L484.14 681 Z" fill="#243f55"/>
+<rect x="393" y="709" width="192" height="34" rx="4" fill="#f5f7fa" stroke="#7d91a3" stroke-width="1.3"/>
+<text x="489" y="731.44" font-size="16" font-weight="700" fill="#40576b" text-anchor="middle">GPU memory fabric</text>
+</g>
+<g id="core">
+<rect x="694" y="24" width="722" height="732" rx="10" fill="#f3f8fd" stroke="#749cbe" stroke-width="1.5"/>
+<path d="M694 79 h722" fill="none" stroke="#749cbe" stroke-width="1.3" stroke-linejoin="round"/>
+<text x="713" y="59.82" font-size="23" font-weight="700" fill="#132c41" text-anchor="start">SIMT Core</text>
+<text x="1397" y="58.1" font-size="15" font-weight="700" fill="#40576b" text-anchor="end">1 core   /   4 warps   /   4 threads per warp</text>
+<path d="M649 102.13 L693 32 V748 L649 492.61 Z" fill="#e8f2fa" stroke="none" stroke-width="0" stroke-linejoin="round"/>
+<path d="M617 152 L694 32" fill="none" stroke="#386d99" stroke-width="1.65" stroke-linejoin="round" stroke-dasharray="6 4"/>
+<circle cx="617" cy="152" r="3" fill="#386d99"/>
+<path d="M617 311 L694 748" fill="none" stroke="#386d99" stroke-width="1.65" stroke-linejoin="round" stroke-dasharray="6 4"/>
+<circle cx="617" cy="311" r="3" fill="#386d99"/>
+<g id="front-end">
+<rect x="754" y="102" width="186" height="81" rx="5" fill="#ffead7" stroke="#af6331" stroke-width="1.55"/>
+<text x="847" y="132.12" font-size="18" font-weight="700" fill="#132c41" text-anchor="middle">Warp Scheduler</text>
+<text x="847" y="158.93" font-size="14.5" font-weight="400" fill="#40576b" text-anchor="middle">PC and thread mask</text>
+<path d="M940 142 L986 142" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M986 142 L977 146.86 L977 137.14 Z" fill="#243f55"/>
+<rect x="986" y="102" width="155" height="81" rx="5" fill="#e1f0fc" stroke="#386d99" stroke-width="1.55"/>
+<text x="1063.5" y="148.46" font-size="19" font-weight="700" fill="#132c41" text-anchor="middle">Fetch</text>
+<path d="M1141 142 L1187 142" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M1187 142 L1178 146.86 L1178 137.14 Z" fill="#243f55"/>
+<rect x="1187" y="102" width="181" height="81" rx="5" fill="#e1f0fc" stroke="#386d99" stroke-width="1.55"/>
+<text x="1277.5" y="148.46" font-size="19" font-weight="700" fill="#132c41" text-anchor="middle">Decode</text>
+<rect x="754" y="216" width="186" height="49" rx="5" fill="#ffead7" stroke="#af6331" stroke-width="1.55"/>
+<text x="847" y="245.44" font-size="16" font-weight="700" fill="#132c41" text-anchor="middle">8 barrier slots</text>
+<path d="M847 216 L847 183" fill="none" stroke="#785185" stroke-width="1.9" stroke-linejoin="round" stroke-dasharray="6 4"/>
+<path d="M847 183 L851.86 192 L842.14 192 Z" fill="#785185"/>
+<path d="M1064 183 L1064 216" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M1064 216 L1059.14 207 L1068.86 207 Z" fill="#243f55"/>
+<path d="M1064 183 L1068.86 192 L1059.14 192 Z" fill="#243f55"/>
+<rect x="960" y="216" width="196" height="49" rx="5" fill="#e1f4e9" stroke="#39806b" stroke-width="1.55"/>
+<text x="1058" y="235.44" font-size="16" font-weight="700" fill="#132c41" text-anchor="middle">L0 I-Cache</text>
+<text x="1058" y="255.76" font-size="14" font-weight="400" fill="#40576b" text-anchor="middle">32 lines</text>
+<path d="M1156 240 L1190 240" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M1190 240 L1181 244.86 L1181 235.14 Z" fill="#243f55"/>
+<path d="M1156 240 L1165 235.14 L1165 244.86 Z" fill="#243f55"/>
+<circle cx="1202" cy="240" r="12" fill="#116b63"/>
+<text x="1202" y="245.1" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">I</text>
+<path d="M1278 183 L1278 292" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M1278 292 L1273.14 283 L1282.86 283 Z" fill="#243f55"/>
+</g>
+<g id="issue">
+<rect x="1197" y="292" width="181" height="83" rx="5" fill="#d2eadc" stroke="#5f927c" stroke-width="1.25"/>
+<rect x="1192" y="297" width="181" height="83" rx="5" fill="#d2eadc" stroke="#5f927c" stroke-width="1.25"/>
+<rect x="1187" y="302" width="181" height="83" rx="5" fill="#e1f4e9" stroke="#39806b" stroke-width="1.55"/>
+<text x="1277.5" y="327.78" font-size="17" font-weight="700" fill="#132c41" text-anchor="middle">Warp Queues</text>
+<text x="1277.5" y="349.76" font-size="14" font-weight="400" fill="#40576b" text-anchor="middle">4 entries per warp</text>
+<rect x="1216" y="360" width="28" height="13" rx="1.5" fill="#f9fffb" stroke="#116b63" stroke-width="1"/>
+<rect x="1248" y="360" width="28" height="13" rx="1.5" fill="#f9fffb" stroke="#116b63" stroke-width="1"/>
+<rect x="1280" y="360" width="28" height="13" rx="1.5" fill="#f9fffb" stroke="#116b63" stroke-width="1"/>
+<rect x="1312" y="360" width="28" height="13" rx="1.5" fill="#f9fffb" stroke="#116b63" stroke-width="1"/>
+<path d="M1187 343 L1141 343" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M1141 343 L1150 338.14 L1150 347.86 Z" fill="#243f55"/>
+<rect x="986" y="302" width="155" height="83" rx="5" fill="#ffead7" stroke="#af6331" stroke-width="1.55"/>
+<text x="1063.5" y="335.78" font-size="17" font-weight="700" fill="#132c41" text-anchor="middle">Scoreboard</text>
+<text x="1063.5" y="361.93" font-size="14.5" font-weight="400" fill="#40576b" text-anchor="middle">Hazard checks</text>
+<path d="M986 343 L940 343" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M940 343 L949 338.14 L949 347.86 Z" fill="#243f55"/>
+<rect x="754" y="302" width="186" height="83" rx="5" fill="#e1f4e9" stroke="#39806b" stroke-width="1.55"/>
+<text x="847" y="327.78" font-size="17" font-weight="700" fill="#132c41" text-anchor="middle">Operand Collector</text>
+<text x="847" y="349.76" font-size="14" font-weight="400" fill="#40576b" text-anchor="middle">4 GPR banks</text>
+<rect x="792.0" y="358" width="24.5" height="16" rx="1.3" fill="#fafffc" stroke="#116b63" stroke-width="1.1"/>
+<path d="M792.0 363.333 h24.5" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<path d="M792.0 368.667 h24.5" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<rect x="820.5" y="358" width="24.5" height="16" rx="1.3" fill="#fafffc" stroke="#116b63" stroke-width="1.1"/>
+<path d="M820.5 363.333 h24.5" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<path d="M820.5 368.667 h24.5" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<rect x="849.0" y="358" width="24.5" height="16" rx="1.3" fill="#fafffc" stroke="#116b63" stroke-width="1.1"/>
+<path d="M849.0 363.333 h24.5" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<path d="M849.0 368.667 h24.5" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<rect x="877.5" y="358" width="24.5" height="16" rx="1.3" fill="#fafffc" stroke="#116b63" stroke-width="1.1"/>
+<path d="M877.5 363.333 h24.5" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<path d="M877.5 368.667 h24.5" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<path d="M847 385 L847 420" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M847 420 L842.14 411 L851.86 411 Z" fill="#243f55"/>
+<rect x="754" y="420" width="614" height="41" rx="5" fill="#e8eef4" stroke="#526c80" stroke-width="1.55"/>
+<text x="1061" y="445.95" font-size="17.5" font-weight="700" fill="#132c41" text-anchor="middle">Single-Issue Dispatch</text>
+</g>
+<g id="execute">
+<path d="M827 461 L827 494" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M827 494 L822.14 485 L831.86 485 Z" fill="#243f55"/>
+<rect x="754" y="494" width="146" height="87" rx="5" fill="#e1f0fc" stroke="#386d99" stroke-width="1.55"/>
+<text x="827" y="519.12" font-size="18" font-weight="700" fill="#132c41" text-anchor="middle">ALU</text>
+<text x="827" y="540.76" font-size="14" font-weight="400" fill="#40576b" text-anchor="middle">Branch and vote</text>
+<rect x="773" y="551" width="24" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.2"/>
+<path d="M778 559 h14" fill="none" stroke="#5287b5" stroke-width="2.3" stroke-linejoin="round"/>
+<rect x="801" y="551" width="24" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.2"/>
+<path d="M806 559 h14" fill="none" stroke="#5287b5" stroke-width="2.3" stroke-linejoin="round"/>
+<rect x="829" y="551" width="24" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.2"/>
+<path d="M834 559 h14" fill="none" stroke="#5287b5" stroke-width="2.3" stroke-linejoin="round"/>
+<rect x="857" y="551" width="24" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.2"/>
+<path d="M862 559 h14" fill="none" stroke="#5287b5" stroke-width="2.3" stroke-linejoin="round"/>
+<path d="M983 461 L983 494" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M983 494 L978.14 485 L987.86 485 Z" fill="#243f55"/>
+<rect x="910" y="494" width="146" height="87" rx="5" fill="#e1f0fc" stroke="#386d99" stroke-width="1.55"/>
+<text x="983" y="519.12" font-size="18" font-weight="700" fill="#132c41" text-anchor="middle">SFU</text>
+<text x="983" y="540.76" font-size="14" font-weight="400" fill="#40576b" text-anchor="middle">Warp control, CSR</text>
+<rect x="929" y="551" width="24" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.2"/>
+<path d="M934 559 h14" fill="none" stroke="#5287b5" stroke-width="2.3" stroke-linejoin="round"/>
+<rect x="957" y="551" width="24" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.2"/>
+<path d="M962 559 h14" fill="none" stroke="#5287b5" stroke-width="2.3" stroke-linejoin="round"/>
+<rect x="985" y="551" width="24" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.2"/>
+<path d="M990 559 h14" fill="none" stroke="#5287b5" stroke-width="2.3" stroke-linejoin="round"/>
+<rect x="1013" y="551" width="24" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.2"/>
+<path d="M1018 559 h14" fill="none" stroke="#5287b5" stroke-width="2.3" stroke-linejoin="round"/>
+<path d="M1139 461 L1139 494" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M1139 494 L1134.14 485 L1143.86 485 Z" fill="#243f55"/>
+<rect x="1066" y="494" width="146" height="87" rx="5" fill="#e1f0fc" stroke="#386d99" stroke-width="1.55"/>
+<text x="1139" y="519.12" font-size="18" font-weight="700" fill="#132c41" text-anchor="middle">FPU</text>
+<text x="1139" y="540.76" font-size="14" font-weight="400" fill="#40576b" text-anchor="middle">FP32 arithmetic</text>
+<rect x="1085" y="551" width="24" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.2"/>
+<path d="M1090 559 h14" fill="none" stroke="#5287b5" stroke-width="2.3" stroke-linejoin="round"/>
+<rect x="1113" y="551" width="24" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.2"/>
+<path d="M1118 559 h14" fill="none" stroke="#5287b5" stroke-width="2.3" stroke-linejoin="round"/>
+<rect x="1141" y="551" width="24" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.2"/>
+<path d="M1146 559 h14" fill="none" stroke="#5287b5" stroke-width="2.3" stroke-linejoin="round"/>
+<rect x="1169" y="551" width="24" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.2"/>
+<path d="M1174 559 h14" fill="none" stroke="#5287b5" stroke-width="2.3" stroke-linejoin="round"/>
+<path d="M1295 461 L1295 494" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M1295 494 L1290.14 485 L1299.86 485 Z" fill="#243f55"/>
+<rect x="1222" y="494" width="146" height="87" rx="5" fill="#e1f0fc" stroke="#386d99" stroke-width="1.55"/>
+<text x="1295" y="519.12" font-size="18" font-weight="700" fill="#132c41" text-anchor="middle">LSU</text>
+<text x="1295" y="540.76" font-size="14" font-weight="400" fill="#40576b" text-anchor="middle">Load and store</text>
+<rect x="1241" y="551" width="24" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.2"/>
+<path d="M1246 559 h14" fill="none" stroke="#5287b5" stroke-width="2.3" stroke-linejoin="round"/>
+<rect x="1269" y="551" width="24" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.2"/>
+<path d="M1274 559 h14" fill="none" stroke="#5287b5" stroke-width="2.3" stroke-linejoin="round"/>
+<rect x="1297" y="551" width="24" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.2"/>
+<path d="M1302 559 h14" fill="none" stroke="#5287b5" stroke-width="2.3" stroke-linejoin="round"/>
+<rect x="1325" y="551" width="24" height="16" rx="2" fill="#f9fcff" stroke="#386d99" stroke-width="1.2"/>
+<path d="M1330 559 h14" fill="none" stroke="#5287b5" stroke-width="2.3" stroke-linejoin="round"/>
+<rect x="754" y="615" width="493" height="44" rx="5" fill="#e8eef4" stroke="#526c80" stroke-width="1.55"/>
+<text x="1000" y="643.12" font-size="18" font-weight="700" fill="#132c41" text-anchor="middle">Commit and Writeback</text>
+<path d="M827 581 L827 615" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M827 615 L822.14 606 L831.86 606 Z" fill="#243f55"/>
+<path d="M983 581 L983 615" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M983 615 L978.14 606 L987.86 606 Z" fill="#243f55"/>
+<path d="M1139 581 L1139 615" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M1139 615 L1134.14 606 L1143.86 606 Z" fill="#243f55"/>
+<path d="M1235 581 L1235 615" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M1235 615 L1230.14 606 L1239.86 606 Z" fill="#243f55"/>
+<path d="M754 637 H740 Q732 637 732 629 V290 Q732 283 739 283 H1056 Q1064 283 1064 291 V302" fill="none" stroke="#243f55" stroke-width="2.1" stroke-linejoin="round"/>
+<path d="M1064 302 L1059.14 293 L1068.86 293 Z" fill="#243f55"/>
+<path d="M732 343 L754 343" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M754 343 L745 347.86 L745 338.14 Z" fill="#243f55"/>
+<circle cx="732" cy="343" r="3.4" fill="#243f55"/>
+<path d="M754 535 H721" fill="none" stroke="#f3f8fd" stroke-width="7" stroke-linejoin="round"/>
+<path d="M754 535 H721 Q713 535 713 527 V150 Q713 142 721 142 H754" fill="none" stroke="#785185" stroke-width="2" stroke-linejoin="round" stroke-dasharray="6 4"/>
+<path d="M754 142 L745 146.86 L745 137.14 Z" fill="#785185"/>
+</g>
+<g id="memory">
+<path d="M1326 581 L1326 615" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M1326 615 L1321.14 606 L1330.86 606 Z" fill="#243f55"/>
+<path d="M1326 581 L1330.86 590 L1321.14 590 Z" fill="#243f55"/>
+<rect x="1263" y="615" width="125" height="44" rx="5" fill="#e8eef4" stroke="#526c80" stroke-width="1.55"/>
+<text x="1325.5" y="641.76" font-size="14" font-weight="700" fill="#132c41" text-anchor="middle">Memory Switch</text>
+<path d="M1326 659 V670 Q1326 674 1322 674 H899 Q893 674 893 680 V694" fill="none" stroke="#243f55" stroke-width="2.15" stroke-linejoin="round"/>
+<path d="M1326 659 L1330.86 668 L1321.14 668 Z" fill="#243f55"/>
+<path d="M893 694 L888.14 685 L897.86 685 Z" fill="#243f55"/>
+<path d="M1213 674 V694" fill="none" stroke="#243f55" stroke-width="2.15" stroke-linejoin="round"/>
+<circle cx="1213" cy="674" r="3.3" fill="#243f55"/>
+<path d="M1213 694 L1208.14 685 L1217.86 685 Z" fill="#243f55"/>
+<rect x="803" y="694" width="180" height="43" rx="5" fill="#e1f4e9" stroke="#39806b" stroke-width="1.55"/>
+<text x="893" y="720.78" font-size="17" font-weight="700" fill="#132c41" text-anchor="middle">Coalescer</text>
+<path d="M766 715 L803 715" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M803 715 L794 719.86 L794 710.14 Z" fill="#243f55"/>
+<path d="M766 715 L775 710.14 L775 719.86 Z" fill="#243f55"/>
+<circle cx="754" cy="715" r="12" fill="#116b63"/>
+<text x="754" y="720.1" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">D</text>
+<rect x="1011" y="694" width="377" height="43" rx="5" fill="#e1f4e9" stroke="#39806b" stroke-width="1.55"/>
+<rect x="1025.0" y="705" width="15.5" height="21" rx="1.3" fill="#fafffc" stroke="#116b63" stroke-width="1.1"/>
+<path d="M1025.0 712 h15.5" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<path d="M1025.0 719 h15.5" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<rect x="1044.5" y="705" width="15.5" height="21" rx="1.3" fill="#fafffc" stroke="#116b63" stroke-width="1.1"/>
+<path d="M1044.5 712 h15.5" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<path d="M1044.5 719 h15.5" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<rect x="1064.0" y="705" width="15.5" height="21" rx="1.3" fill="#fafffc" stroke="#116b63" stroke-width="1.1"/>
+<path d="M1064.0 712 h15.5" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<path d="M1064.0 719 h15.5" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<rect x="1083.5" y="705" width="15.5" height="21" rx="1.3" fill="#fafffc" stroke="#116b63" stroke-width="1.1"/>
+<path d="M1083.5 712 h15.5" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<path d="M1083.5 719 h15.5" fill="none" stroke="#116b63" stroke-width="0.9" stroke-linejoin="round"/>
+<text x="1173" y="720.27" font-size="15.5" font-weight="700" fill="#132c41" text-anchor="middle">Shared Memory</text>
+<text x="1308" y="719.76" font-size="14" font-weight="400" fill="#40576b" text-anchor="middle">16 KiB, 4 banks</text>
+</g>
+</g>
+<g id="legend">
+<path d="M34 790 L72 790" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M72 790 L63 794.86 L63 785.14 Z" fill="#243f55"/>
+<text x="84" y="795.1" font-size="15" font-weight="400" fill="#40576b" text-anchor="start">Pipeline</text>
+<path d="M205 790 L245 790" fill="none" stroke="#243f55" stroke-width="2.45" stroke-linejoin="round"/>
+<path d="M245 790 L236 794.86 L236 785.14 Z" fill="#243f55"/>
+<path d="M205 790 L214 785.14 L214 794.86 Z" fill="#243f55"/>
+<text x="257" y="795.1" font-size="15" font-weight="400" fill="#40576b" text-anchor="start">Memory request / response</text>
+<path d="M493 790 L535 790" fill="none" stroke="#785185" stroke-width="1.9" stroke-linejoin="round" stroke-dasharray="6 4"/>
+<path d="M535 790 L526 794.86 L526 785.14 Z" fill="#785185"/>
+<text x="547" y="795.1" font-size="15" font-weight="400" fill="#40576b" text-anchor="start">Control</text>
+<circle cx="678" cy="790" r="12" fill="#116b63"/>
+<text x="678" y="795.1" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">I</text>
+<circle cx="708" cy="790" r="12" fill="#116b63"/>
+<text x="708" y="795.1" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">D</text>
+<text x="731" y="795.1" font-size="15" font-weight="400" fill="#40576b" text-anchor="start">Socket cache ports</text>
+<rect x="936" y="784" width="13" height="12" rx="1.5" fill="#e1f0fc" stroke="#386d99" stroke-width="1.15"/>
+<rect x="953" y="784" width="13" height="12" rx="1.5" fill="#e1f0fc" stroke="#386d99" stroke-width="1.15"/>
+<rect x="970" y="784" width="13" height="12" rx="1.5" fill="#e1f0fc" stroke="#386d99" stroke-width="1.15"/>
+<rect x="987" y="784" width="13" height="12" rx="1.5" fill="#e1f0fc" stroke="#386d99" stroke-width="1.15"/>
+<text x="1018" y="795.1" font-size="15" font-weight="400" fill="#40576b" text-anchor="start">Four SIMD lanes</text>
+<text x="1416" y="795.1" font-size="15" font-weight="700" fill="#40576b" text-anchor="end">Default configuration</text>
+</g>
+</svg>

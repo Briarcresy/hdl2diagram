@@ -8,6 +8,8 @@ python3 scripts/parse_verilog.py test_cases/edge -o /tmp/edge.json
 python3 scripts/parse_verilog.py test_cases/failure -o /tmp/failure.json
 ```
 
+下文的精确边数、标注和折叠统计供 v1 对照使用。旧版严格回归的复现步骤见 [legacy_v1](../../legacy_v1/README.md)。
+
 ## normal 多层计算流水线
 
 预期退出码 0。源码定义 6 个模块，共例化 6 次。节点统计包含作用域边界。
@@ -33,19 +35,7 @@ python3 scripts/parse_verilog.py test_cases/failure -o /tmp/failure.json
 
 第 2 行赋值缺少右值，预期 1 个语法错误，解析退出码 1，无有效作用域或边。
 
-另用正常用例生成基准图和旁表，预期校验返回 0。
-
-```sh
-python3 scripts/render_diagram.py --raw /tmp/normal.json -o /tmp/normal.svg --map /tmp/normal.map.json
-python3 scripts/verify_diagram.py --raw /tmp/normal.json --svg /tmp/normal.svg --map /tmp/normal.map.json
-```
-
-对副本每次只做一项修改，再用相应路径运行校验，均应返回 1。
-
-- 修改原始文件中的任一线网名，保留原摘要。
-- 删除旁表的一条边、重复一个原始边编号或将其换成 `top::fake`。
-- 在 SVG 根元素内加入 `<g id="node__fake"><rect width="5" height="5"/></g>`。
-- 用带隐藏时钟的标注重新渲染，移除图例中的时钟名，再带上 `--annotations` 校验。
+新回归用独立小样检查 XML、viewBox、重复 ID、外部引用、脚本、中文及实例名提示。旧版图文件篡改测试保存在 `legacy_v1/regression.py`。
 
 ## TinyRISCV 真实 SoC
 
@@ -60,19 +50,20 @@ python3 scripts/verify_diagram.py --raw /tmp/normal.json --svg /tmp/normal.svg -
 
 图中两域共 196 条原始边，38 条直画，121 条归入 31 束，37 条全局边计入图例。其余五域留在事实层，分别为 `jtag_top` 24 条、`id_ex` 65 条、`if_id` 15 条、`jtag_dm` 13 条、`jtag_driver` 10 条。
 
-在 `rtl2diagram/` 下复现并导出 220 DPI 预览。
+在 `rtl2diagram/` 下生成架构摘要。省略 `-o` 时概览写到标准输出，省略 `--brief` 时保留完整结构 JSON。
 
 ```sh
-case_dir=test_cases/open_source/tinyriscv
-out=/tmp/rtl2diagram-tinyriscv
-mkdir -p "$out"
-python3 scripts/parse_verilog.py --top tinyriscv_soc_top "$case_dir/rtl" -o "$out/ir_raw.json"
-python3 scripts/render_diagram.py --raw "$out/ir_raw.json" --annotations "$case_dir/ir_annotations.json" -o "$out/open_source_arch.svg" --map "$out/diagram_map.json"
-python3 scripts/verify_diagram.py --raw "$out/ir_raw.json" --annotations "$case_dir/ir_annotations.json" --map "$out/diagram_map.json" --svg "$out/open_source_arch.svg"
-inkscape --export-type=png --export-dpi=220 "$out/open_source_arch.svg"
+python3 scripts/parse_verilog.py --brief --top tinyriscv_soc_top test_cases/open_source/tinyriscv/rtl -o /tmp/tinyriscv.md
 ```
 
-标注绑定 `schema_version`、`top_module`、`modules` 和 `scopes` 的结构摘要。已验证 Verilator 5.050 和 5.054 可以复用同一份标注。工具版本、源文件路径与解析警告不参与计算。若结构摘要变化，须核对模块、作用域、线网和端点，依据新事实层重新标注。
+自行绘制 `arch.svg` 后检查并导出预览。`--strict` 可将警告升级为失败。可重复使用 `--crop x,y,w,h`，单位为整页 PNG 左上角起算的像素，局部图按 `arch_crop1.png` 等命名。
+
+```sh
+python3 scripts/svg_check.py --svg arch.svg --english-only --warn-instance-names --bbox-check
+python3 scripts/export_png.py --svg arch.svg -o /tmp/arch.png --dpi 220 --quadrants /tmp/parts
+```
+
+旧版标注绑定 `schema_version`、`top_module`、`modules` 和 `scopes` 的结构摘要。已验证 Verilator 5.050 和 5.054 可以复用同一份标注。工具版本、源文件路径与解析警告不参与计算。若结构摘要变化，须核对模块、作用域、线网和端点，依据新事实层重新标注。
 
 连续赋值按依赖关系建边。例如访存地址选择器的两个地址输入和选择信号均影响同一个输出端口，该端口在边界束中只计一次位宽。三态 GPIO 的发送依赖和读回分开表示。当前提取范围为实例端口及连续赋值依赖，不追踪过程块中的跨层级寄存器读取，故测试指示端口 `over`、`succ` 没有画线。
 
@@ -82,7 +73,7 @@ inkscape --export-type=png --export-dpi=220 "$out/open_source_arch.svg"
 python3 test_cases/regression.py
 ```
 
-脚本在临时目录中检查基础用例、展开视图、宏与包含目录、TinyRISCV 和篡改拒绝。它还逐段检查 SVG 业务连线是否正交、是否穿过实例框或共用轨道，并检查英文字符和临时目录清理情况。返回 0 表示所有正例和预期失败都符合要求。
+脚本在临时目录中检查五个有效设计的 JSON 和 Markdown 摘要、语法错误退出码、SVG 诊断、PNG 导出、重叠象限与临时文件清理。需要 Verilator 和 Inkscape，或用 rsvg-convert 加 Pillow 替代 Inkscape（跳过几何检查）。
 
 ## NVDLA 和 Occamy 子系统
 
@@ -98,11 +89,45 @@ for name in nvdla occamy; do
     src=test_cases/open_source/$name
     top=HLS_fp17_add
     if [ "$name" = occamy ]; then top=spi_host_core; fi
-    out=$(mktemp -d)
-    python3 scripts/parse_verilog.py --top "$top" -I "$src" "$src" -o "$out/ir_raw.json"
-    python3 scripts/render_diagram.py --raw "$out/ir_raw.json" --annotations "$src/ir_annotations.json" --map "$out/map.json" -o "$out/design.svg"
-    python3 scripts/verify_diagram.py --raw "$out/ir_raw.json" --annotations "$src/ir_annotations.json" --map "$out/map.json" --svg "$out/design.svg"
+    python3 scripts/parse_verilog.py --brief --format md --top "$top" -I "$src" "$src" -o "/tmp/$name.md"
 done
 ```
 
-本次也检查了 [XiangShan](https://github.com/OpenXiangShan/XiangShan/tree/111107722fb71aede19ef2195212f5605a296b2f)（无 .v 或 .sv）、[Vortex](https://github.com/vortexgpgpu/vortex/tree/41d086d6bf0b4588ef5efb9b5893a59e836b2b9a)（VX_define.vh 引用未随源码提交的 VX_config.vh）和 [MAGIA](https://github.com/pulp-platform/magia/tree/d6791c97c13ed61fbbfef6801a2ebc18cbfff1a8)（网格顶层依赖多个系统包和 NoC）。本次未对这三项运行解析。
+[XiangShan](https://github.com/OpenXiangShan/XiangShan/tree/111107722fb71aede19ef2195212f5605a296b2f) 在该提交下没有 .v 或 .sv，未运行解析。
+
+## Vortex GPU 和 MAGIA tile 处理器
+
+在 `rtl2diagram/` 下运行以下独立检查。按顺序先传入包定义，再传入源码目录。脚本会去重并自动收集头文件目录，两组都无需额外 `-I`。以下用例有已知解析警告，未加入快速回归。
+
+```sh
+v=test_cases/open_source/vortex/hw
+m=test_cases/open_source/magia
+for fmt in md json; do
+    python3 scripts/parse_verilog.py --brief --format "$fmt" --top Vortex -D VX_CFG_XLEN=32 -D VX_CFG_XLEN_32 "$v/rtl/VX_gpu_pkg.sv" "$v/rtl/fpu/VX_fpu_pkg.sv" "$v" -o "/tmp/vortex_brief.$fmt"
+    python3 scripts/parse_verilog.py --brief --format "$fmt" --top magia_cv32e40px_wrap "$m/cv32e40px/rtl/include" "$m" -o "/tmp/magia_brief.$fmt"
+done
+```
+
+Verilator 5.054 实测四次退出码均为 0。模块数按参数特化后统计，文件数包括许可文本。
+
+| 顶层 | 文件数 | 模块 / 作用域 | Markdown 字节 / 行 | JSON 字节 / 行 | parse_warnings |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Vortex | 200 | 595 / 119 | 197097 / 1763 | 305648 / 1 | 245 |
+| magia_cv32e40px_wrap | 35 | 26 / 10 | 15699 / 159 | 25636 / 1 | 1 |
+
+### Vortex
+
+[vortexgpgpu/vortex](https://github.com/vortexgpgpu/vortex/tree/41d086d6bf0b4588ef5efb9b5893a59e836b2b9a) 固定在 `41d086d6bf0b4588ef5efb9b5893a59e836b2b9a`，附 [Apache-2.0](open_source/vortex/LICENSE)。直接解析 `VX_core` 时 Verilator 拒绝顶层接口端口，因此使用上游 `Vortex` 连接这些接口。按 Verilator 实际加载的文件保留默认配置的集群、socket、核心、缓存和配套逻辑。245 条警告均为端口方向未知，涉及 `kmu_bus_if`、`core_bus_if` 等接口。解析器跳过这些端口，绘制互联时应回查 RTL。
+
+本机运行上游 `configure` 提示系统不受支持，故按其默认 XLEN=32、无 profile 的生成逻辑，在上游仓库根目录直接执行以下命令。将生成的两个头文件放入样例的 `hw/`，解析宏参照 `hw/unittest/common.mk`。
+
+```sh
+XLEN=32 python3 ci/gen_config.py --config VX_config.toml --output /tmp/VX_config.vh --format verilog
+XLEN=32 python3 ci/gen_config.py --config VX_types.toml --output /tmp/VX_types.vh --format verilog --resolved
+```
+
+### MAGIA
+
+[pulp-platform/magia](https://github.com/pulp-platform/magia/tree/d6791c97c13ed61fbbfef6801a2ebc18cbfff1a8) 固定在 `d6791c97c13ed61fbbfef6801a2ebc18cbfff1a8`，附 [SHL-0.51](open_source/magia/LICENSE.SHL) 和 [Apache-2.0](open_source/magia/LICENSE.APACHE)。完整网格和 tile 需要 FlooNoC、Spatz、RedMulE、iDMA 等依赖，因此选取 `hw/tile/magia_cv32e40px_wrap.sv`，覆盖原子访存控制、处理器流水线和 OBI 接口。该用例不覆盖网格路由。
+
+唯一引入的外部依赖为 Bender.lock 锁定的 [FondazioneChipsIT/cv32e40px](https://github.com/FondazioneChipsIT/cv32e40px/tree/5253012fbf9d09e5d18e7cf516f2bedc73382a13) 提交 `5253012fbf9d09e5d18e7cf516f2bedc73382a13`，附 [SHL-0.51](open_source/magia/cv32e40px/LICENSE)。采用默认参数，无额外 `-D`。按 Bender 的非 ASIC RTL 选项使用触发器寄存器堆和仅供仿真的时钟门控模型。默认 FPU 关闭，省略依赖 fpnew 的浮点包装模块及可选 tracer。唯一警告为 `cv32e40px_core.x_mem_result_o` 有三个驱动端。源码分别连接 `.err`、`.rdata` 和 `.id`，解析器按结构体名合并，不能据此判定同一位存在驱动冲突。

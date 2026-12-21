@@ -1,31 +1,76 @@
-# 总线识别与全局信号隐藏
+# 互联与总线概念化视觉习语（Bus & Interconnect Idioms）
 
-先按作用域和接口前缀区分连接，再核对端口及方向。名称只提供线索。每个 `bus_groups` 条目必须有相同的 `scope`、`from.instance`、`to.instance` 和方向。不同实例对、不同接口或不同通道分开处理。双向边和无法确认用途的边保留直画。
+在 RTL 代码中，一个简单的片上读写接口或流式握手通道往往由五到二十几根独立的 `wire` / `logic` 端口组成。如果在架构图上逐根绘制这些底层协议信号，画布瞬间就会被平行细线淹没。
 
-## 全局信号
+出版级硬件架构图遵循 **“画协议语义与事务流向，不画底层握手信号清单”** 的原则。本指南总结六种高频硬件互联结构的标准化视觉习语。
 
-将 `clk*`、`rst*`、`reset*`、`cke`、`en` 视为候选。确认其向多个负载分发公共时钟、复位或使能后，才可隐藏。局部写使能、门控命令和协议握手保留可见，避免丢失控制依赖。
+---
 
-按 `scope` 和原始 `net` 分别填写 `global_signals`，记录用途 `kind` 和全部对应的 `edge_ids`。按不同的目标实例与端口组合统计扇出负载，在图例逐网列出。不同域的同名信号分别计数。
+## 一、六大互联与总线视觉习语
 
-## 常见接口
+### 1. 流式握手通道（Valid/Ready & Decoupled Streaming Channels）
+- **典型 RTL 形态**：AXI-Stream（`tdata` / `tvalid` / `tready` / `tlast`）、OpenTitan 解耦流（`data` / `be` / `valid` / `ready`）、Catapult HLS 资源通道（`*_rsc_z` / `*_rsc_vz` / `*_rsc_lz`）。
+- **视觉习语**：
+  - **单箭头顺流表达**：将整组正向载荷（Data / Byte-Enable / Last）连同正向 `valid` 与反向 `ready` 握手，**统一抽象为一条指向有效数据流动方向的实线箭头**，在箭头旁标注概念名称与有效载荷位宽，例如 `Operand A (17b)`、`TX Word Stream (32b + 4b BE)`、`uOP`。
+  - **默认隐藏 `valid/ready` 细线**：硬件工程师默认流式箭头自带反压握手，无需为每个通道额外画一条反向 `ready` 细线。**唯一例外**：当你的图专门旨在剖析“全局流水线暂停控制器（Stall Controller）”或“信用流控环（Credit Return）”时，才单独用纤细虚线画出反向 `Stall` / `Credit` 控制路径。
+  - **内嵌解耦 FIFO 微图元**：若两个模块通过弹性握手队列解耦（如 HybridDNN 中的 `Hndshk FIFOs`），可直接在连接通道中部串入一个小巧的分格 `FIFO` 图标。
 
-| 接口 | 可折叠的同向信号 | 反向信号处理 |
-|---|---|---|
-| Valid-Ready | 发送端的 `valid`、`data` 及同向附加字段 | 接收端的 `ready` 反向直画，严禁与正向信号合并进同一个 `bus_group` |
-| AXI / AXI-Lite | AW 写地址、W 写数据、AR 读地址从主端到从端，B 写响应、R 读数据从从端到主端。五个通道各自折叠载荷与本通道的 `VALID` | 每个通道的 `READY` 相对本通道载荷反向，单独画出 |
-| APB | 主端的 `PADDR`、`PWRITE`、`PWDATA`、`PSEL`、`PENABLE` | 从端的 `PRDATA`、`PREADY`、`PSLVERR` 可另成返回束 |
-| Wishbone | 主端的 `ADR`、写数据、`WE`、`SEL`、`CYC`、`STB` | 从端的读数据、`ACK`、`ERR`、`STALL` 可另成返回束 |
-| 自定义接口 | 同一事务的数据、掩码和同向控制可成束 | 应答与背压按实际端点另画，不能凭名称推断方向 |
+---
 
-例如，若 `u_src` 向 `u_dst` 发送 `data` 和 `valid`，仅把这两条边的原始 ID 写入总线。由 `u_dst` 返回的 `ready` 不填入该组。即使两组信号都从主端发出，也不能把 AXI 的 AW 和 W 合并。
+### 2. 主从内存映射总线（AXI / AXI-Lite / TileLink / APB / Wishbone / RIB）
+- **典型 RTL 形态**：AXI4 五通道（`AW` / `W` / `B` / `AR` / `R`，数十根信号）、TileLink（`A` 请求通道 + `D` 响应通道）、APB / Wishbone、TinyRISCV RIB（`addr` + `wdata` + `rdata` + `req` + `we`）。
+- **视觉习语（依视图层级二选一）**：
+  - **画法 A：紧凑双向事务通道（适合 SoC 总览与子系统框图）**
+    - 用一条加粗双端实线箭头（`2.0px–2.6px`）或像 OpenTitan 那样清爽的空心宽双向块箭头连接主设备（Master / Host）与互联矩阵/从设备（Slave / Device），配位宽斜杠或协议短签，如 `AXI4 (128b)`、`TL-UL`、`DBB (64b)`。
+    - 也可借鉴 MemPool 的优雅约定：用**单向彩色粗箭头仅指示请求（Request）发起方向**，并在图例底部用一行小字注明 *"Arrows indicate request direction; responses return on the reverse path"*，使高密度网络瞬间清爽一倍。
+  - **画法 B：请求与读回双轨分离（适合微架构数据流解剖）**
+    - 当需要强调取指/访存的请求与数据返回路径不对称，或读回数据直接喂给下游计算单元时（如 CPU 取指 `PC Addr -> I-Cache -> Instruction -> Decode`，或 Ara2 的 `req / resp` 交互），绘制**一对平行的正反向实线箭头**，分别简明标注 `Instr Req` / `Instruction (32b)` 或 `Mem Req` / `Read Data`。
 
-## 边级守恒
+---
 
-逐个作用域核对 `ir_raw.json` 中的每条边 ID，恰好归入以下一类。
+### 3. 片上总线脊柱与交叉开关（Bus Spines & Crossbars / Xbars）
+- **典型 RTL 形态**：多主多从总线仲裁路由模块（如 `rib`、`axi_xbar`、`tlul_xbar`）、多通道对多存储体的并行交换网络（如 TCDM Interconnect、16×32 Banked Crossbar）。
+- **视觉习语**：
+  - **横贯或纵贯中心脊柱（Central Bus Spine）**：
+    - 绝不把总线模块画成与普通外设一样大的小方块（否则所有主从连线都会在它四周拧成麻花）！
+    - 将其拉长为一根**横跨或纵贯画布核心轴线的修长矩形条带**（如 `RIB Bus Matrix (4M x 6S)`、`TL-UL Crossbar`、`Memory Interface Block`），内部可点缀两条极淡的对角交叉细线暗示交换矩阵。将主设备整齐排在一侧，从设备与片上存储对齐排在另一侧，所有连接都化作**极短的垂直/水平直插箭头**。
+  - **多存储体交换阵列（Banked Xbar）**：
+    - 在连接 `N` 个计算通道与 `M` 个并行 SRAM Bank 时（如 SpAtten `Xbar 16x32`、Snitch `TCDM Interconnect`、Ara2 `xBar (PEs-banks)`），可画出标有 `Xbar N x M`（带蝴蝶结交叉微图标）的横向宽条带，上方或下方均匀对齐一排 `SRAM Bank 0 ... Bank M-1`（可用省略号折叠中间存储体），直观展现高并发无冲突访存架构。
 
-1. **直画**。未列入任何折叠或隐藏条目，在对应图中有唯一的 SVG 边图元组。
-2. **折叠**。仅出现于一个 `bus_groups[].edge_ids`，由该总线代表。
-3. **隐藏**。仅出现于一个 `global_signals[].edge_ids`，由图例说明。
+---
 
-先检查各列表内部及列表之间是否重复，再核对三类 ID 的并集是否等于原始边集合。禁止遗漏、重复、跨作用域借用或虚构 ID。总线自身的 ID 不能代替成员 ID。未展开的作用域留在原始文件中，不将内部边移入父图。
+### 4. 顶置/侧置共享主干（Shared Memory & Configuration Backbones）
+- **典型 RTL 形态**：片外 DRAM / HBM 多通道控制器向全芯片多个阶段供数，或全局配置寄存器总线（CSR / AXI-Lite / CSB）向各子引擎分发控制参数。
+- **视觉习语**：
+  - **边缘主干 + 正交支线（Backbone & Taps）**：借鉴 SCARF、STAR、3DGS 与 Headless NVDLA 的布局，将 `Off-Chip DRAM / HBM` 或 `Configuration Interface (CSB / AXI-Lite)` 放在画布**最顶部横梁或最左侧竖柱**位置；各流水级模块沿主干下方的垂直支线就近“挂接”读写数据或提取配置，彻底避免外存线与配置线横穿核心计算阵列。
+
+---
+
+### 5. 流水级联、广播扇出与多路汇聚（Cascades, Broadcast & Arbitration）
+- **典型 RTL 形态**：前级输出直连后级输入的多引擎流水线、单输入扇出至多路 PE 的权重/指令广播、多路请求经 MUX / Arbiter 汇聚至单一出口。
+- **视觉习语**：
+  - **短直箭头首尾级联**：将具有先后流水关系的模块按自然阅读方向（左→右或上→下）紧邻对齐，用短促有力的直箭头串联（如 NVDLA 右侧自上而下的 `Conv Core -> SDP -> PDP -> CDP`）。
+  - **分叉干线（T-Junction Bus）与梯形 MUX/Arbiter**：一对多广播时，从源端引出一根主干线，到达目标阵列边缘后再正交分叉出等距短支线（或经过一个扁平的 `Broadcast` 横条框）；多对一选择或仲裁时，汇入一个清晰的**等腰梯形 `MUX` / `Arbiter` 图元**再输出单线，绝不从单点放射出凌乱交错的扇形折线。
+
+---
+
+### 6. 片外物理接口与三态双向总线（External Pads & Tri-State / Serial Buses）
+- **典型 RTL 形态**：为适配综合规则，RTL 常把双向物理引脚拆成三组独立信号（如 GPIO 的 `io_in` + `reg_data` + `reg_ctrl`，Quad-SPI 的 `sd_i[3:0]` + `sd_o[3:0]` + `sd_en_o[3:0]`），或包含固定组合的芯片外设信号（`sck` / `csb` / `mosi` / `miso`、`TCK` / `TMS` / `TDI` / `TDO`、`tx` / `rx`）。
+- **视觉习语**：
+  - 在架构图外边缘，将这些拆散的底层输入/输出/使能信号**重新聚合成符合硬件标准的概念物理接口**，贴齐芯片/模块边界向外引出：
+    - 三态双向口画为一条干净的**双端实线箭头**（如 `GPIO[1:0]`、`SD[3:0]`）；
+    - 多线标准串行外设可聚合成单束接口（如 `Quad-SPI (SCK, CSB, SD[3:0])`、`JTAG`、`UART TX/RX`），或在重点解剖该外设控制器（如 `spi_host_core`）时画为整齐并排的 `SCK`（单向出）、`CSB`（单向出）与 `SD[3:0]`（双向）三条平行引脚。
+
+---
+
+## 二、常见硬件协议到视觉表达的速查表
+
+| 源码接口 / 信号群特征 | 推荐图面视觉表达 | 规范英文标注范例 | 应省略的底层细节 |
+|---|---|---|---|
+| `data` + `valid` + `ready`（+ `be` / `last`） | 单条顺数据流向实线箭头（可选串入 `FIFO` 微图标） | `Operand A (17b)`<br>`TX Stream (32b)` | 独立的 `valid`、`ready` 握手细线 |
+| AXI4 / AXI-Lite（`aw*`, `w*`, `b*`, `ar*`, `r*`） | 加粗双端总线箭头，或 `Req` / `Resp` 双平行箭头 | `AXI4 (128b)`<br>`AXI-Lite Config` | 五个子通道各自的 `valid/ready/id/prot/strb` |
+| TileLink（`tl_i` / `tl_o`，`a_*` / `d_*`） | 双端块状箭头或加粗双向实线，接入 `TL-UL Crossbar` 脊柱 | `TL-UL (32b)` | `a_opcode`, `a_mask`, `d_sink` 等字段明细 |
+| 自研主从总线（如 RIB `m*_addr/data/req/we`, `s*_*`） | 中心长条 `Bus Matrix` 脊柱 + 两侧短正交箭头（总览用双向，微架构可拆请求/读回） | `Instr Fetch (32b)`<br>`Data Access (32b)` | `m0_we_i`, `s3_addr_o` 等编号端口变量名 |
+| 配置与状态寄存器分发（CSR / RegBus / `cfg_*`） | 顶置/侧置配置横梁，或紫罗兰细虚线分发 | `Config / CSR` | 逐个控制位寄存器的零散连线 |
+| 流水线暂停 / 冲刷 / 中断（`stall`, `hold`, `flush`, `irq`） | 紫罗兰或深灰细虚线箭头（集中走底部或顶部控制轨） | `Stall / Flush`<br>`IRQ` | 与全局复位混杂的门控使能碎线 |
+| 三态与串行物理引脚（`sd_i/o/en`, `gpio`, `spi_*`, `jtag_*`） | 贴齐外框边缘的标准双向/单向引脚束 | `Quad-SPI (SCK, CSB, SD[3:0])`<br>`GPIO[1:0]` | 三态输出使能 `*_en_o` / `*_oe` 独立连线 |

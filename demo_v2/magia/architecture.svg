@@ -1,0 +1,352 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1450 865" width="1450" height="865">
+<defs>
+  <linearGradient id="grad-compute" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#F2F8FF"/>
+    <stop offset="100%" stop-color="#DCEBFA"/>
+  </linearGradient>
+  <linearGradient id="grad-storage" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#F2FAF0"/>
+    <stop offset="100%" stop-color="#D6EDD0"/>
+  </linearGradient>
+  <linearGradient id="grad-control" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#FFF7F2"/>
+    <stop offset="100%" stop-color="#FADEC9"/>
+  </linearGradient>
+  <linearGradient id="grad-io" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#F9F6FE"/>
+    <stop offset="100%" stop-color="#E7DFF8"/>
+  </linearGradient>
+  <linearGradient id="grad-guard" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="#FFFDF0"/>
+    <stop offset="100%" stop-color="#FDE68A"/>
+  </linearGradient>
+  <marker id="arr-dark" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto">
+    <path d="M 0.5 1.6 L 9 5 L 0.5 8.4 z" fill="#1E293B"/>
+  </marker>
+  <marker id="arr-fwd" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.6" markerHeight="5.6" orient="auto">
+    <path d="M 0.5 1.6 L 9 5 L 0.5 8.4 z" fill="#0E7490"/>
+  </marker>
+  <marker id="arr-ctrl" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+    <path d="M 0.5 1.6 L 9 5 L 0.5 8.4 z" fill="#7C3AED"/>
+  </marker>
+  <marker id="arr-ctrl-rev" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+    <path d="M 9.5 1.6 L 1 5 L 9.5 8.4 z" fill="#7C3AED"/>
+  </marker>
+  <marker id="arr-obi" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.0" markerHeight="6.0" orient="auto">
+    <path d="M 0.5 1.5 L 9 5 L 0.5 8.5 z" fill="#0F172A"/>
+  </marker>
+  <marker id="arr-guard" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.8" markerHeight="5.8" orient="auto">
+    <path d="M 0.5 1.6 L 9 5 L 0.5 8.4 z" fill="#B45309"/>
+  </marker>
+</defs>
+<rect x="0" y="0" width="1450" height="865" rx="0" fill="#FFFFFF"/>
+<rect x="162" y="16" width="1126" height="754" rx="12" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.5"/>
+<text x="182" y="40" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="14.5" font-weight="700" fill="#0F172A" text-anchor="start">MAGIA CV32E40PX Tile Wrapper</text>
+<text x="436" y="40" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="11.5" font-weight="500" fill="#475569" text-anchor="start">4-Stage In-Order RV32IMC Core + OBI Atomic In-Flight Guard</text>
+<rect x="174" y="52" width="1102" height="708" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.0" stroke-dasharray="6,4"/>
+<text x="1264" y="40" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10.5" font-weight="600" fill="#64748B" text-anchor="end">CV32E40PX Subsystem + Wrapper Logic</text>
+<rect x="190" y="67" width="216" height="86" rx="7" fill="#0F172A" fill-opacity="0.06"/>
+<rect x="188" y="64" width="216" height="86" rx="7" fill="url(#grad-control)" stroke="#A85D34" stroke-width="1.35"/>
+<text x="296" y="86" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="700" fill="#5C2D12" text-anchor="middle">Sleep &amp; Clock-Gating Unit</text>
+<text x="296" y="102" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.5" font-weight="500" fill="#7C4322" text-anchor="middle">Core Clock Gate &amp; WFI / PULP Sleep</text>
+<rect x="202" y="112" width="188" height="26" rx="4" fill="#FFFFFF" stroke="#C67D53" stroke-width="1.0"/>
+<text x="296" y="129" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.5" font-weight="600" fill="#5C2D12" text-anchor="middle">Monitors IF / Ctrl / LSU / APU Busy</text>
+<path d="M 26 92 L 185 92" fill="none" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-ctrl)"/>
+<text x="92" y="84" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10" font-weight="600" fill="#4C1D95" text-anchor="middle">Fetch Enable</text>
+<path d="M 188 122 L 26 122" fill="none" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-ctrl)"/>
+<text x="92" y="114" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10" font-weight="600" fill="#4C1D95" text-anchor="middle">Core Sleep</text>
+<rect x="432" y="67" width="560" height="86" rx="7" fill="#0F172A" fill-opacity="0.06"/>
+<rect x="430" y="64" width="560" height="86" rx="7" fill="url(#grad-storage)" stroke="#467A59" stroke-width="1.4"/>
+<text x="710" y="85" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="12.5" font-weight="700" fill="#14532D" text-anchor="middle">Control &amp; Status Registers (CSR File)</text>
+<text x="710" y="100" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.5" font-weight="500" fill="#166534" text-anchor="middle">Machine/User Privilege State, Trap Vectors, Performance Counters &amp; Debug Triggers</text>
+<rect x="444" y="110" width="168" height="28" rx="4" fill="#FFFFFF" stroke="#65A378" stroke-width="1.0"/>
+<text x="528" y="128" font-family="'JetBrains Mono', 'Fira Code', Consolas, 'Liberation Mono', monospace" font-size="9.5" font-weight="700" fill="#14532D" text-anchor="middle">MTVEC / MEPC / DEPC</text>
+<rect x="626" y="110" width="170" height="28" rx="4" fill="#FFFFFF" stroke="#65A378" stroke-width="1.0"/>
+<text x="711" y="128" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.5" font-weight="700" fill="#14532D" text-anchor="middle">MSTATUS / MIE / MIP / Cause</text>
+<rect x="810" y="110" width="166" height="28" rx="4" fill="#FFFFFF" stroke="#65A378" stroke-width="1.0"/>
+<text x="893" y="128" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.5" font-weight="700" fill="#14532D" text-anchor="middle">MHPM Counters &amp; FP CSRs</text>
+<rect x="1014" y="64" width="248" height="86" rx="7" fill="url(#grad-io)" stroke="#65528F" stroke-width="1.35" stroke-dasharray="5,3"/>
+<text x="1138" y="85" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="700" fill="#3B0764" text-anchor="middle">CORE-V-XIF Extension I/F</text>
+<text x="1138" y="101" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.5" font-weight="500" fill="#581C87" text-anchor="middle">Compressed / Issue / Mem / Result</text>
+<rect x="1028" y="111" width="220" height="27" rx="4" fill="#FFFFFF" stroke="#A78BFA" stroke-width="1.0" stroke-dasharray="3,2"/>
+<text x="1138" y="128" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.5" font-weight="600" fill="#6D28D9" text-anchor="middle">Optional (Tied-Off in MAGIA Wrap)</text>
+<path d="M 1262 107 L 1314 107" fill="none" stroke="#65528F" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4,3" marker-end="url(#arr-ctrl)"/>
+<rect x="1318" y="92" width="116" height="30" rx="5" fill="#F5F3FF" stroke="#8B5CF6" stroke-width="1.1" stroke-dasharray="3,2"/>
+<text x="1376" y="111" font-family="'JetBrains Mono', 'Fira Code', Consolas, 'Liberation Mono', monospace" font-size="9.5" font-weight="700" fill="#5B21B6" text-anchor="middle">XIF Tied-Off ('0)</text>
+<rect x="188" y="194" width="222" height="478" rx="9" fill="#FEF9EC" stroke="#E5D5B5" stroke-width="1.15"/>
+<text x="202" y="215" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="12.5" font-weight="700" fill="#0F172A" text-anchor="start">IF STAGE</text>
+<text x="202" y="230" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10" font-weight="500" fill="#475569" text-anchor="start">Fetch, Align &amp; RVC Expand</text>
+<line x1="198" y1="239" x2="400" y2="239" stroke="#E5D5B5" stroke-width="1"/>
+<rect x="442" y="194" width="294" height="478" rx="9" fill="#F3F7FC" stroke="#CBD5E1" stroke-width="1.15"/>
+<text x="456" y="215" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="12.5" font-weight="700" fill="#0F172A" text-anchor="start">ID STAGE</text>
+<text x="456" y="230" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10" font-weight="500" fill="#475569" text-anchor="start">Decode, Control &amp; 3R/2W RegFile</text>
+<line x1="452" y1="239" x2="726" y2="239" stroke="#CBD5E1" stroke-width="1"/>
+<rect x="768" y="194" width="256" height="478" rx="9" fill="#F1F9F5" stroke="#C2DFD0" stroke-width="1.15"/>
+<text x="782" y="215" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="12.5" font-weight="700" fill="#0F172A" text-anchor="start">EX STAGE</text>
+<text x="782" y="230" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10" font-weight="500" fill="#475569" text-anchor="start">ALU, MAC, APU &amp; LSU Issue</text>
+<line x1="778" y1="239" x2="1014" y2="239" stroke="#C2DFD0" stroke-width="1"/>
+<rect x="1056" y="194" width="206" height="478" rx="9" fill="#F7F5FC" stroke="#D8D0EC" stroke-width="1.15"/>
+<text x="1070" y="215" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="12.5" font-weight="700" fill="#0F172A" text-anchor="start">WB &amp; OBI GUARD</text>
+<text x="1070" y="230" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10" font-weight="500" fill="#475569" text-anchor="start">LSU Align &amp; Atomic Guard</text>
+<line x1="1066" y1="239" x2="1252" y2="239" stroke="#D8D0EC" stroke-width="1"/>
+<rect x="418" y="239" width="20" height="426" rx="5" fill="#0F172A" fill-opacity="0.06"/>
+<rect x="416" y="236" width="20" height="426" rx="5" fill="url(#grad-storage)" stroke="#467A59" stroke-width="1.3"/>
+<text x="426.0" y="254" font-family="'JetBrains Mono', 'Fira Code', Consolas, 'Liberation Mono', monospace" font-size="9.0" font-weight="700" fill="#275338" text-anchor="middle">IF</text>
+<text x="426.0" y="266" font-family="'JetBrains Mono', 'Fira Code', Consolas, 'Liberation Mono', monospace" font-size="9.0" font-weight="700" fill="#275338" text-anchor="middle">ID</text>
+<polygon points="420,656 426.0,649 432,656" fill="none" stroke="#467A59" stroke-width="1.1"/>
+<line x1="420" y1="290" x2="432" y2="290" stroke="#84B596" stroke-width="1.1"/>
+<line x1="420" y1="405" x2="432" y2="405" stroke="#84B596" stroke-width="1.1"/>
+<line x1="420" y1="515" x2="432" y2="515" stroke="#84B596" stroke-width="1.1"/>
+<line x1="420" y1="600" x2="432" y2="600" stroke="#84B596" stroke-width="1.1"/>
+<rect x="744" y="239" width="20" height="426" rx="5" fill="#0F172A" fill-opacity="0.06"/>
+<rect x="742" y="236" width="20" height="426" rx="5" fill="url(#grad-storage)" stroke="#467A59" stroke-width="1.3"/>
+<text x="752.0" y="254" font-family="'JetBrains Mono', 'Fira Code', Consolas, 'Liberation Mono', monospace" font-size="9.0" font-weight="700" fill="#275338" text-anchor="middle">ID</text>
+<text x="752.0" y="266" font-family="'JetBrains Mono', 'Fira Code', Consolas, 'Liberation Mono', monospace" font-size="9.0" font-weight="700" fill="#275338" text-anchor="middle">EX</text>
+<polygon points="746,656 752.0,649 758,656" fill="none" stroke="#467A59" stroke-width="1.1"/>
+<line x1="746" y1="290" x2="758" y2="290" stroke="#84B596" stroke-width="1.1"/>
+<line x1="746" y1="405" x2="758" y2="405" stroke="#84B596" stroke-width="1.1"/>
+<line x1="746" y1="515" x2="758" y2="515" stroke="#84B596" stroke-width="1.1"/>
+<line x1="746" y1="600" x2="758" y2="600" stroke="#84B596" stroke-width="1.1"/>
+<rect x="1032" y="239" width="20" height="426" rx="5" fill="#0F172A" fill-opacity="0.06"/>
+<rect x="1030" y="236" width="20" height="426" rx="5" fill="url(#grad-storage)" stroke="#467A59" stroke-width="1.3"/>
+<text x="1040.0" y="254" font-family="'JetBrains Mono', 'Fira Code', Consolas, 'Liberation Mono', monospace" font-size="9.0" font-weight="700" fill="#275338" text-anchor="middle">EX</text>
+<text x="1040.0" y="266" font-family="'JetBrains Mono', 'Fira Code', Consolas, 'Liberation Mono', monospace" font-size="9.0" font-weight="700" fill="#275338" text-anchor="middle">WB</text>
+<polygon points="1034,656 1040.0,649 1046,656" fill="none" stroke="#467A59" stroke-width="1.1"/>
+<line x1="1034" y1="290" x2="1046" y2="290" stroke="#84B596" stroke-width="1.1"/>
+<line x1="1034" y1="405" x2="1046" y2="405" stroke="#84B596" stroke-width="1.1"/>
+<line x1="1034" y1="515" x2="1046" y2="515" stroke="#84B596" stroke-width="1.1"/>
+<line x1="1034" y1="600" x2="1046" y2="600" stroke="#84B596" stroke-width="1.1"/>
+<rect x="204" y="251" width="194" height="92" rx="6" fill="#0F172A" fill-opacity="0.06"/>
+<rect x="202" y="248" width="194" height="92" rx="6" fill="url(#grad-compute)" stroke="#3B6E9C" stroke-width="1.35"/>
+<text x="280" y="269" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="11.5" font-weight="700" fill="#0F172A" text-anchor="middle">Next-PC &amp; Trap MUX</text>
+<text x="280" y="285" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.5" font-weight="500" fill="#334155" text-anchor="middle">Boot / Trap / MEPC / DEPC</text>
+<text x="280" y="300" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.5" font-weight="500" fill="#334155" text-anchor="middle">Jump / Branch / HWLoop</text>
+<polygon points="342,268 384,277 384,311 342,320" fill="#FFFFFF" stroke="#3B6E9C" stroke-width="1.35" stroke-linejoin="round"/>
+<text x="362.16" y="297.325" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.5" font-weight="700" fill="#1E293B" text-anchor="middle">PC</text>
+<text x="270" y="327" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.0" font-weight="600" fill="#1D4ED8" text-anchor="middle">32b Word-Aligned Target</text>
+<path d="M 26 282 L 199 282" fill="none" stroke="#0E7490" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-fwd)"/>
+<text x="92" y="271" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.5" font-weight="600" fill="#0E7490" text-anchor="middle">Boot / Halt / MTVEC</text>
+<text x="92" y="297" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.5" font-weight="500" fill="#334155" text-anchor="middle">Hart ID (32b)</text>
+<path d="M 488 150 L 488 172 L 299 172 L 299 245" fill="none" stroke="#0E7490" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-fwd)"/>
+<rect x="328.0" y="164.5" width="132" height="15" rx="7.5" fill="#ECFEFF" fill-opacity="0.95"/>
+<text x="394" y="175.22" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.2" font-weight="600" fill="#0E7490" text-anchor="middle">EPC &amp; Trap Base (32b)</text>
+<rect x="204" y="365" width="194" height="116" rx="6" fill="#0F172A" fill-opacity="0.06"/>
+<rect x="202" y="362" width="194" height="116" rx="6" fill="url(#grad-storage)" stroke="#467A59" stroke-width="1.4"/>
+<text x="299" y="384" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="700" fill="#14532D" text-anchor="middle">Prefetch Buffer</text>
+<text x="299" y="399" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.5" font-weight="500" fill="#166534" text-anchor="middle">Prefetch FSM &amp; Instr OBI Adapter</text>
+<rect x="230" y="411" width="58" height="17" rx="2" fill="#FFFFFF" stroke="#467A59" stroke-width="1.1"/>
+<line x1="244.5" y1="413" x2="244.5" y2="426" stroke="#467A59" stroke-width="0.95"/>
+<line x1="259.0" y1="413" x2="259.0" y2="426" stroke="#467A59" stroke-width="0.95"/>
+<line x1="273.5" y1="413" x2="273.5" y2="426" stroke="#467A59" stroke-width="0.95"/>
+<text x="337" y="423" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10" font-weight="700" fill="#14532D" text-anchor="middle">4-Entry FIFO</text>
+<rect x="214" y="437" width="170" height="29" rx="4" fill="#FFFFFF" stroke="#84B596" stroke-width="1.0"/>
+<text x="299" y="455" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.5" font-weight="600" fill="#1E293B" text-anchor="middle">Decoupled 32b Word Fetch</text>
+<path d="M 299 340 L 299 359" fill="none" stroke="#1E293B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-dark)"/>
+<rect x="14" y="382" width="134" height="78" rx="7" fill="#F1F5F9" stroke="#475569" stroke-width="1.3"/>
+<text x="81" y="404" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="11.5" font-weight="700" fill="#0F172A" text-anchor="middle">Instruction OBI</text>
+<text x="81" y="420" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.0" font-weight="500" fill="#334155" text-anchor="middle">Req / Gnt / Addr (32b)</text>
+<text x="81" y="434" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.0" font-weight="500" fill="#0E7490" text-anchor="middle">RValid / RData (32b)</text>
+<text x="81" y="449" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="8.8" font-weight="600" fill="#475569" text-anchor="middle">External Memory Bus</text>
+<path d="M 202 406 L 151 406" fill="none" stroke="#0F172A" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-obi)"/>
+<path d="M 148 436 L 199 436" fill="none" stroke="#0E7490" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-fwd)"/>
+<rect x="204" y="503" width="194" height="64" rx="6" fill="#0F172A" fill-opacity="0.06"/>
+<rect x="202" y="500" width="194" height="64" rx="6" fill="url(#grad-compute)" stroke="#3B6E9C" stroke-width="1.35"/>
+<text x="299" y="524" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="11.5" font-weight="700" fill="#0F172A" text-anchor="middle">Instruction Aligner</text>
+<text x="299" y="541" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.5" font-weight="500" fill="#334155" text-anchor="middle">16b/32b Parcel Align &amp; PC_IF</text>
+<path d="M 299 478 L 299 497" fill="none" stroke="#1E293B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-dark)"/>
+<rect x="204" y="589" width="194" height="68" rx="6" fill="#0F172A" fill-opacity="0.06"/>
+<rect x="202" y="586" width="194" height="68" rx="6" fill="url(#grad-compute)" stroke="#3B6E9C" stroke-width="1.35"/>
+<text x="299" y="611" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="11.5" font-weight="700" fill="#0F172A" text-anchor="middle">Compressed Decoder</text>
+<text x="299" y="628" font-family="'JetBrains Mono', 'Fira Code', Consolas, 'Liberation Mono', monospace" font-size="9.5" font-weight="600" fill="#1D4ED8" text-anchor="middle">RVC 16b -&gt; 32b Insn Expand</text>
+<path d="M 299 564 L 299 583" fill="none" stroke="#1E293B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-dark)"/>
+<path d="M 396 532 L 413 532" fill="none" stroke="#0E7490" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-fwd)"/>
+<path d="M 396 620 L 413 620" fill="none" stroke="#1E293B" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-dark)"/>
+<rect x="470" y="251" width="174" height="90" rx="6" fill="#0F172A" fill-opacity="0.06"/>
+<rect x="468" y="248" width="174" height="90" rx="6" fill="url(#grad-compute)" stroke="#3B6E9C" stroke-width="1.35"/>
+<text x="555" y="270" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="11.5" font-weight="700" fill="#0F172A" text-anchor="middle">Instruction Decoder</text>
+<text x="555" y="286" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10.5" font-weight="600" fill="#1E293B" text-anchor="middle">&amp; Immediate Generator</text>
+<text x="555" y="305" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.2" font-weight="500" fill="#334155" text-anchor="middle">RV32IMC + Opt. A / FPU / PULP</text>
+<text x="555" y="321" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.0" font-weight="500" fill="#475569" text-anchor="middle">Extracts I/S/B/U/J Immediates</text>
+<rect x="652" y="248" width="72" height="90" rx="6" fill="#FFFBEB" stroke="#B45309" stroke-width="1.2" stroke-dasharray="4,3"/>
+<text x="688" y="271" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10.5" font-weight="700" fill="#92400E" text-anchor="middle">HWLoop</text>
+<text x="688" y="286" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10" font-weight="600" fill="#92400E" text-anchor="middle">Regs (2x)</text>
+<text x="688" y="306" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.0" font-weight="600" fill="#B45309" text-anchor="middle">Optional</text>
+<text x="688" y="320" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.0" font-weight="500" fill="#B45309" text-anchor="middle">PULP ISA</text>
+<path d="M 606 153 L 606 245" fill="none" stroke="#7C3AED" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4,3" marker-start="url(#arr-ctrl-rev)" marker-end="url(#arr-ctrl)"/>
+<rect x="470" y="359" width="108" height="110" rx="6" fill="#0F172A" fill-opacity="0.06"/>
+<rect x="468" y="356" width="108" height="110" rx="6" fill="url(#grad-control)" stroke="#A85D34" stroke-width="1.35"/>
+<text x="522" y="378" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="11.5" font-weight="700" fill="#5C2D12" text-anchor="middle">Interrupt</text>
+<text x="522" y="394" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="11.5" font-weight="700" fill="#5C2D12" text-anchor="middle">Controller</text>
+<text x="522" y="414" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.3" font-weight="500" fill="#7C4322" text-anchor="middle">32-ch IRQ Mask</text>
+<text x="522" y="430" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.3" font-weight="500" fill="#7C4322" text-anchor="middle">&amp; Priority Arb</text>
+<text x="522" y="451" font-family="'JetBrains Mono', 'Fira Code', Consolas, 'Liberation Mono', monospace" font-size="8.8" font-weight="600" fill="#5C2D12" text-anchor="middle">IRQ Ack &amp; ID[4:0]</text>
+<rect x="594" y="359" width="132" height="110" rx="6" fill="#0F172A" fill-opacity="0.06"/>
+<rect x="592" y="356" width="132" height="110" rx="6" fill="url(#grad-control)" stroke="#A85D34" stroke-width="1.35"/>
+<text x="658" y="377" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="11.5" font-weight="700" fill="#5C2D12" text-anchor="middle">Main Pipeline</text>
+<text x="658" y="393" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="11.5" font-weight="700" fill="#5C2D12" text-anchor="middle">Controller FSM</text>
+<text x="658" y="412" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.3" font-weight="600" fill="#7C4322" text-anchor="middle">Stall / Flush / PC Set</text>
+<text x="658" y="427" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.3" font-weight="500" fill="#7C4322" text-anchor="middle">Fwd Select &amp; Hazard</text>
+<text x="658" y="442" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.3" font-weight="500" fill="#7C4322" text-anchor="middle">Single-Step &amp; Debug</text>
+<text x="658" y="457" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="8.8" font-weight="600" fill="#5C2D12" text-anchor="middle">Trap / Exception Ctrl</text>
+<path d="M 616 338 L 616 353" fill="none" stroke="#7C3AED" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-ctrl)"/>
+<path d="M 576 411 L 589 411" fill="none" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-ctrl)"/>
+<rect x="470" y="499" width="138" height="158" rx="6" fill="#0F172A" fill-opacity="0.06"/>
+<rect x="468" y="496" width="138" height="158" rx="6" fill="url(#grad-storage)" stroke="#467A59" stroke-width="1.4"/>
+<text x="537" y="518" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="700" fill="#14532D" text-anchor="middle">Register File</text>
+<text x="537" y="534" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.3" font-weight="600" fill="#166534" text-anchor="middle">32 x 32b GPRs (+Opt FP)</text>
+<rect x="483" y="545" width="108" height="7" rx="1.5" fill="#DCF0D5" stroke="#467A59" stroke-width="0.85"/>
+<rect x="483" y="555" width="108" height="7" rx="1.5" fill="#FFFFFF" stroke="#467A59" stroke-width="0.85"/>
+<rect x="483" y="565" width="108" height="7" rx="1.5" fill="#DCF0D5" stroke="#467A59" stroke-width="0.85"/>
+<rect x="483" y="575" width="108" height="7" rx="1.5" fill="#FFFFFF" stroke="#467A59" stroke-width="0.85"/>
+<rect x="478" y="594" width="118" height="48" rx="4" fill="#FFFFFF" stroke="#84B596" stroke-width="1.0"/>
+<text x="537" y="612" font-family="'JetBrains Mono', 'Fira Code', Consolas, 'Liberation Mono', monospace" font-size="9.3" font-weight="700" fill="#14532D" text-anchor="middle">3 Read: RA, RB, RC</text>
+<text x="537" y="629" font-family="'JetBrains Mono', 'Fira Code', Consolas, 'Liberation Mono', monospace" font-size="9.3" font-weight="700" fill="#0E7490" text-anchor="middle">2 Write: Port A &amp; B</text>
+<rect x="626" y="499" width="100" height="158" rx="6" fill="#0F172A" fill-opacity="0.06"/>
+<rect x="624" y="496" width="100" height="158" rx="6" fill="url(#grad-compute)" stroke="#3B6E9C" stroke-width="1.35"/>
+<text x="674" y="516" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="11" font-weight="700" fill="#0F172A" text-anchor="middle">Fwd &amp; Op</text>
+<text x="674" y="530" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="11" font-weight="700" fill="#0F172A" text-anchor="middle">MUXes</text>
+<polygon points="638,540 672,545 672,563 638,568" fill="#FFFFFF" stroke="#3B6E9C" stroke-width="1.35" stroke-linejoin="round"/>
+<text x="654.32" y="557.15" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.0" font-weight="700" fill="#1E293B" text-anchor="middle">A</text>
+<polygon points="638,573 672,578 672,596 638,601" fill="#FFFFFF" stroke="#3B6E9C" stroke-width="1.35" stroke-linejoin="round"/>
+<text x="654.32" y="590.15" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.0" font-weight="700" fill="#1E293B" text-anchor="middle">B</text>
+<polygon points="638,606 672,611 672,629 638,634" fill="#FFFFFF" stroke="#3B6E9C" stroke-width="1.35" stroke-linejoin="round"/>
+<text x="654.32" y="623.15" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.0" font-weight="700" fill="#1E293B" text-anchor="middle">C</text>
+<circle cx="697" cy="564" r="13" fill="#FFFFFF" stroke="#0E7490" stroke-width="1.4"/>
+<text x="697" y="567.85" font-family="'JetBrains Mono', 'Fira Code', Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" fill="#0F172A" text-anchor="middle">+</text>
+<text x="697" y="590" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="8.8" font-weight="600" fill="#0E7490" text-anchor="middle">Jump</text>
+<text x="674" y="646" font-family="'JetBrains Mono', 'Fira Code', Consolas, 'Liberation Mono', monospace" font-size="9.0" font-weight="700" fill="#1D4ED8" text-anchor="middle">3x 32b Ops</text>
+<path d="M 686 466 L 686 493" fill="none" stroke="#7C3AED" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3,2" marker-end="url(#arr-ctrl)"/>
+<path d="M 584 338 L 584 476 L 650 476 L 650 493" fill="none" stroke="#0E7490" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-fwd)"/>
+<path d="M 606 554 L 621 554" fill="none" stroke="#1E293B" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-dark)"/>
+<path d="M 606 587 L 621 587" fill="none" stroke="#1E293B" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-dark)"/>
+<path d="M 606 620 L 621 620" fill="none" stroke="#1E293B" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-dark)"/>
+<path d="M 724 554 L 739 554" fill="none" stroke="#1E293B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-dark)"/>
+<path d="M 724 587 L 739 587" fill="none" stroke="#1E293B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-dark)"/>
+<path d="M 724 620 L 739 620" fill="none" stroke="#1E293B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-dark)"/>
+<path d="M 436 293 L 465 293" fill="none" stroke="#1E293B" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-dark)"/>
+<path d="M 436 560 L 465 560" fill="none" stroke="#1E293B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-dark)"/>
+<rect x="14" y="542" width="134" height="62" rx="7" fill="#FEF1E8" stroke="#A85D34" stroke-width="1.25"/>
+<text x="81" y="563" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="11" font-weight="700" fill="#5C2D12" text-anchor="middle">Interrupts (IRQ)</text>
+<text x="81" y="579" font-family="'JetBrains Mono', 'Fira Code', Consolas, 'Liberation Mono', monospace" font-size="9.0" font-weight="500" fill="#7C4322" text-anchor="middle">IRQ[31:0] In</text>
+<text x="81" y="593" font-family="'JetBrains Mono', 'Fira Code', Consolas, 'Liberation Mono', monospace" font-size="9.0" font-weight="500" fill="#7C4322" text-anchor="middle">Ack &amp; ID[4:0] Out</text>
+<rect x="14" y="618" width="134" height="58" rx="7" fill="#F5F3FF" stroke="#6D28D9" stroke-width="1.25"/>
+<text x="81" y="639" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="11" font-weight="700" fill="#4C1D95" text-anchor="middle">Debug Interface</text>
+<text x="81" y="655" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.0" font-weight="500" fill="#5B21B6" text-anchor="middle">Debug Req / Halted</text>
+<text x="81" y="667" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="8.8" font-weight="500" fill="#5B21B6" text-anchor="middle">&amp; Running Status</text>
+<path d="M 148 573 L 179 573 L 179 682 L 449 682 L 449 411 L 465 411" fill="none" stroke="#B45309" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-guard)"/>
+<path d="M 148 647 L 171 647 L 171 694 L 457 694 L 457 486 L 622 486 L 622 469" fill="none" stroke="#7C3AED" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4,3" marker-end="url(#arr-ctrl)"/>
+<rect x="784" y="251" width="160" height="106" rx="6" fill="#0F172A" fill-opacity="0.06"/>
+<rect x="782" y="248" width="160" height="106" rx="6" fill="url(#grad-compute)" stroke="#3B6E9C" stroke-width="1.35"/>
+<text x="862" y="269" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="11.2" font-weight="700" fill="#0F172A" text-anchor="middle">32b Integer &amp; Vector ALU</text>
+<text x="862" y="284" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.0" font-weight="500" fill="#334155" text-anchor="middle">Arith / Logic / BitManip / Cmp</text>
+<circle cx="809" cy="317" r="16" fill="#FFFFFF" stroke="#3B6E9C" stroke-width="1.4"/>
+<text x="809" y="319.975" font-family="'JetBrains Mono', 'Fira Code', Consolas, 'Liberation Mono', monospace" font-size="8.5" font-weight="700" fill="#0F172A" text-anchor="middle">+/cmp</text>
+<rect x="833" y="297" width="100" height="22" rx="4" fill="#FFFFFF" stroke="#60A5FA" stroke-width="1.0"/>
+<text x="883" y="312" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="8.8" font-weight="600" fill="#1E3A8A" text-anchor="middle">PopCnt &amp; Find-First-1</text>
+<rect x="833" y="323" width="100" height="22" rx="4" fill="#FFFFFF" stroke="#60A5FA" stroke-width="1.0"/>
+<text x="883" y="338" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="8.8" font-weight="600" fill="#1E3A8A" text-anchor="middle">Multi-Cycle Divider</text>
+<rect x="784" y="371" width="160" height="78" rx="6" fill="#0F172A" fill-opacity="0.06"/>
+<rect x="782" y="368" width="160" height="78" rx="6" fill="url(#grad-compute)" stroke="#3B6E9C" stroke-width="1.35"/>
+<text x="862" y="389" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="11.2" font-weight="700" fill="#0F172A" text-anchor="middle">Multiplier / MAC Unit</text>
+<text x="862" y="405" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.0" font-weight="500" fill="#334155" text-anchor="middle">32b Mul, Subword &amp; Dot-Prod</text>
+<circle cx="834" cy="426" r="12" fill="#FFFFFF" stroke="#3B6E9C" stroke-width="1.4"/>
+<text x="834" y="429.675" font-family="'JetBrains Mono', 'Fira Code', Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="700" fill="#0F172A" text-anchor="middle">x</text>
+<path d="M 846 426 L 870 426" fill="none" stroke="#3B6E9C" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-dark)"/>
+<circle cx="885" cy="426" r="12" fill="#FFFFFF" stroke="#3B6E9C" stroke-width="1.4"/>
+<text x="885" y="429.675" font-family="'JetBrains Mono', 'Fira Code', Consolas, 'Liberation Mono', monospace" font-size="10.5" font-weight="700" fill="#0F172A" text-anchor="middle">+</text>
+<rect x="782" y="460" width="160" height="68" rx="6" fill="#FFFBEB" stroke="#B45309" stroke-width="1.25" stroke-dasharray="5,3"/>
+<text x="862" y="482" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10.8" font-weight="700" fill="#92400E" text-anchor="middle">APU Disp &amp; Optional CVFPU</text>
+<text x="862" y="498" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.0" font-weight="500" fill="#B45309" text-anchor="middle">Clock-Gated FP Wrapper (FPU=1)</text>
+<text x="862" y="513" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="8.8" font-weight="600" fill="#92400E" text-anchor="middle">1-Cycle / Multi-Cycle FP Lanes</text>
+<polygon points="964,260 1004,294 1004,478 964,512" fill="url(#grad-compute)" stroke="#0E7490" stroke-width="1.35" stroke-linejoin="round"/>
+<text x="983.2" y="389.5" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10" font-weight="700" fill="#1E293B" text-anchor="middle">EX</text>
+<text x="984" y="402" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.5" font-weight="700" fill="#0E7490" text-anchor="middle">MUX</text>
+<path d="M 893 150 L 893 172 L 946 172 L 946 276 L 961 276" fill="none" stroke="#0E7490" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-fwd)"/>
+<rect x="868.0" y="164.5" width="104" height="15" rx="7.5" fill="#ECFEFF" fill-opacity="0.95"/>
+<text x="920" y="175.22" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.2" font-weight="600" fill="#0E7490" text-anchor="middle">CSR RData (32b)</text>
+<path d="M 942 318 L 961 318" fill="none" stroke="#1E293B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-dark)"/>
+<path d="M 942 407 L 961 407" fill="none" stroke="#1E293B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-dark)"/>
+<path d="M 942 486 L 961 486" fill="none" stroke="#B45309" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4,3" marker-end="url(#arr-guard)"/>
+<path d="M 762 301 L 779 301" fill="none" stroke="#1E293B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-dark)"/>
+<path d="M 762 407 L 779 407" fill="none" stroke="#1E293B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-dark)"/>
+<path d="M 762 494 L 779 494" fill="none" stroke="#B45309" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4,3" marker-end="url(#arr-guard)"/>
+<path d="M 762 598 L 779 598" fill="none" stroke="#1E293B" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-dark)"/>
+<rect x="784" y="547" width="222" height="110" rx="6" fill="#0F172A" fill-opacity="0.06"/>
+<rect x="782" y="544" width="222" height="110" rx="6" fill="url(#grad-compute)" stroke="#3B6E9C" stroke-width="1.4"/>
+<text x="893" y="566" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="11.5" font-weight="700" fill="#0F172A" text-anchor="middle">Load-Store Unit (EX Issue)</text>
+<text x="893" y="582" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.0" font-weight="500" fill="#334155" text-anchor="middle">Addr Gen (OpA + OpB) &amp; Misaligned Split</text>
+<circle cx="810" cy="616" r="15" fill="#FFFFFF" stroke="#3B6E9C" stroke-width="1.4"/>
+<text x="810" y="619.85" font-family="'JetBrains Mono', 'Fira Code', Consolas, 'Liberation Mono', monospace" font-size="11" font-weight="700" fill="#0F172A" text-anchor="middle">+</text>
+<rect x="834" y="596" width="158" height="44" rx="4" fill="#FFFFFF" stroke="#60A5FA" stroke-width="1.0"/>
+<text x="913" y="614" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.0" font-weight="600" fill="#1E293B" text-anchor="middle">Byte-Enable [3:0] &amp; WData Align</text>
+<text x="913" y="630" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.0" font-weight="600" fill="#0E7490" text-anchor="middle">Data OBI Transaction Adapter</text>
+<path d="M 1004 598 L 1027 598" fill="none" stroke="#1E293B" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-dark)"/>
+<rect x="1072" y="255" width="180" height="114" rx="6" fill="#0F172A" fill-opacity="0.06"/>
+<rect x="1070" y="252" width="180" height="114" rx="6" fill="url(#grad-compute)" stroke="#3B6E9C" stroke-width="1.35"/>
+<text x="1160" y="274" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="700" fill="#0F172A" text-anchor="middle">WB Result MUX</text>
+<text x="1160" y="290" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10" font-weight="600" fill="#1D4ED8" text-anchor="middle">RegFile Write Port A</text>
+<polygon points="1138,300 1182,309 1182,343 1138,352" fill="#FFFFFF" stroke="#3B6E9C" stroke-width="1.35" stroke-linejoin="round"/>
+<text x="1159.12" y="329.325" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.5" font-weight="700" fill="#1E293B" text-anchor="middle">WB</text>
+<rect x="1072" y="399" width="180" height="116" rx="6" fill="#0F172A" fill-opacity="0.06"/>
+<rect x="1070" y="396" width="180" height="116" rx="6" fill="url(#grad-storage)" stroke="#467A59" stroke-width="1.35"/>
+<text x="1160" y="419" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="11.5" font-weight="700" fill="#14532D" text-anchor="middle">LSU (WB Align &amp; Ext)</text>
+<text x="1160" y="436" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.5" font-weight="500" fill="#166534" text-anchor="middle">Byte / Half Sign &amp; Zero Ext</text>
+<text x="1160" y="452" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.5" font-weight="500" fill="#166534" text-anchor="middle">Misaligned Word Reassembly</text>
+<rect x="1084" y="466" width="152" height="32" rx="4" fill="#FFFFFF" stroke="#84B596" stroke-width="1.0"/>
+<text x="1160" y="486" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.5" font-weight="700" fill="#14532D" text-anchor="middle">Max 2 In-Flight OBI Trans.</text>
+<path d="M 1160 396 L 1160 369" fill="none" stroke="#1E293B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-dark)"/>
+<path d="M 1050 326 L 1067 326" fill="none" stroke="#B45309" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4,3" marker-end="url(#arr-guard)"/>
+<rect x="1072" y="541" width="180" height="116" rx="7" fill="#0F172A" fill-opacity="0.06"/>
+<rect x="1070" y="538" width="180" height="116" rx="7" fill="url(#grad-guard)" stroke="#B45309" stroke-width="1.6"/>
+<text x="1160" y="560" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="11.5" font-weight="700" fill="#78350F" text-anchor="middle">MAGIA OBI Atomic Guard</text>
+<text x="1160" y="576" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.5" font-weight="600" fill="#92400E" text-anchor="middle">Wrapper Serialization Logic</text>
+<rect x="1082" y="586" width="156" height="26" rx="4" fill="#FFFFFF" stroke="#D97706" stroke-width="1.0"/>
+<text x="1160" y="603" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.2" font-weight="700" fill="#78350F" text-anchor="middle">2-Deep In-Flight Count [1:0]</text>
+<rect x="1082" y="618" width="156" height="26" rx="4" fill="#FFFFFF" stroke="#D97706" stroke-width="1.0"/>
+<text x="1160" y="635" font-family="'JetBrains Mono', 'Fira Code', Consolas, 'Liberation Mono', monospace" font-size="9.2" font-weight="700" fill="#B45309" text-anchor="middle">RV32A ATOP[5] Hold Gate</text>
+<path d="M 1050 598 L 1067 598" fill="none" stroke="#1E293B" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-dark)"/>
+<path d="M 1160 538 L 1160 515" fill="none" stroke="#0E7490" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-fwd)"/>
+<rect x="1304" y="545" width="132" height="102" rx="7" fill="#F1F5F9" stroke="#475569" stroke-width="1.35"/>
+<text x="1370" y="567" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="12" font-weight="700" fill="#0F172A" text-anchor="middle">Data OBI Bus</text>
+<text x="1370" y="584" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.0" font-weight="500" fill="#334155" text-anchor="middle">Req / Gnt / WE / BE[3:0]</text>
+<text x="1370" y="599" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.0" font-weight="500" fill="#334155" text-anchor="middle">Addr &amp; WData (32b)</text>
+<text x="1370" y="614" font-family="'JetBrains Mono', 'Fira Code', Consolas, 'Liberation Mono', monospace" font-size="9.0" font-weight="700" fill="#B45309" text-anchor="middle">RV32A ATOP[5:0]</text>
+<text x="1370" y="630" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.0" font-weight="600" fill="#0E7490" text-anchor="middle">RValid &amp; RData (32b)</text>
+<path d="M 1250 580 L 1301 580" fill="none" stroke="#0F172A" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-obi)"/>
+<path d="M 1304 618 L 1253 618" fill="none" stroke="#0E7490" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-fwd)"/>
+<path d="M 1004 386 L 1016 386 L 1016 710 L 556 710 L 556 657" fill="none" stroke="#0E7490" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-fwd)"/>
+<circle cx="662" cy="710" r="2.6" fill="#0E7490"/>
+<path d="M 662 710 L 662 657" fill="none" stroke="#0E7490" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-fwd)"/>
+<rect x="723.0" y="702.5" width="230" height="15" rx="7.5" fill="#ECFEFF" fill-opacity="0.95"/>
+<text x="838" y="713.22" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.2" font-weight="600" fill="#0E7490" text-anchor="middle">EX Forward &amp; RegFile Write Port B (32b)</text>
+<path d="M 1250 309 L 1266 309 L 1266 729 L 518 729 L 518 657" fill="none" stroke="#1E293B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-dark)"/>
+<circle cx="688" cy="729" r="2.6" fill="#1E293B"/>
+<path d="M 688 729 L 688 657" fill="none" stroke="#1E293B" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-dark)"/>
+<rect x="959.0" y="721.5" width="246" height="15" rx="7.5" fill="#FFFFFF" fill-opacity="0.95"/>
+<text x="1082" y="732.22" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.2" font-weight="600" fill="#1E293B" text-anchor="middle">LSU / WB Writeback &amp; Forward Port A (32b)</text>
+<path d="M 782 332 L 774 332 L 774 747 L 181 747 L 181 312 L 199 312" fill="none" stroke="#7C3AED" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5,3" marker-end="url(#arr-ctrl)"/>
+<rect x="232.0" y="739.5" width="260" height="15" rx="7.5" fill="#F5F3FF" fill-opacity="0.95"/>
+<text x="362" y="750.22" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.2" font-weight="600" fill="#6D28D9" text-anchor="middle">Jump / Branch Redirect &amp; Pipeline Stall / Flush</text>
+<rect x="16" y="784" width="830" height="66" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.15"/>
+<text x="34" y="804" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="11.5" font-weight="700" fill="#0F172A" text-anchor="start">Visual Legend</text>
+<rect x="140" y="793" width="16" height="13" rx="3" fill="url(#grad-compute)" stroke="#3B6E9C" stroke-width="1.1"/>
+<text x="162" y="804" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10" font-weight="500" fill="#1E293B" text-anchor="start">Compute / Pipeline Logic</text>
+<rect x="318" y="793" width="16" height="13" rx="3" fill="url(#grad-storage)" stroke="#467A59" stroke-width="1.1"/>
+<text x="340" y="804" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10" font-weight="500" fill="#1E293B" text-anchor="start">RegFile / CSR / FIFO</text>
+<rect x="476" y="793" width="16" height="13" rx="3" fill="url(#grad-control)" stroke="#A85D34" stroke-width="1.1"/>
+<text x="498" y="804" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10" font-weight="500" fill="#1E293B" text-anchor="start">Controller / Sleep / IRQ</text>
+<rect x="650" y="793" width="16" height="13" rx="3" fill="url(#grad-guard)" stroke="#B45309" stroke-width="1.2"/>
+<text x="672" y="804" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10" font-weight="600" fill="#78350F" text-anchor="start">MAGIA Wrapper Guard</text>
+<rect x="34" y="823" width="18" height="13" rx="3" fill="#FFFBEB" stroke="#B45309" stroke-width="1.1" stroke-dasharray="3,2"/>
+<text x="58" y="834" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10" font-weight="500" fill="#1E293B" text-anchor="start">Parameterized Optional Unit</text>
+<path d="M 232 830 L 266 830" fill="none" stroke="#1E293B" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-dark)"/>
+<text x="274" y="834" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10" font-weight="500" fill="#1E293B" text-anchor="start">Primary 32b Datapath / OBI Req</text>
+<path d="M 468 830 L 502 830" fill="none" stroke="#0E7490" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-fwd)"/>
+<text x="510" y="834" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10" font-weight="500" fill="#1E293B" text-anchor="start">Forwarding / OBI Read Return</text>
+<path d="M 692 830 L 726 830" fill="none" stroke="#7C3AED" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4,3" marker-end="url(#arr-ctrl)"/>
+<text x="734" y="834" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="10" font-weight="500" fill="#1E293B" text-anchor="start">Stall / Trap / Ctrl</text>
+<rect x="862" y="784" width="572" height="66" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.15"/>
+<text x="880" y="804" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="11.5" font-weight="700" fill="#0F172A" text-anchor="start">Verified RTL Architecture &amp; Wrapper Parameters</text>
+<text x="880" y="822" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.8" font-weight="500" fill="#334155" text-anchor="start">Base Core: 32b RV32IMC, 3R/2W RegFile, 4-Entry IF FIFO, 2-Deep OBI LSU (No I/D Cache, No PMP)</text>
+<text x="880" y="838" font-family="'Inter', 'Helvetica Neue', Arial, 'Liberation Sans', sans-serif" font-size="9.8" font-weight="500" fill="#334155" text-anchor="start">Configurable: RV32A Atomics (Serialized by OBI Guard), CVFPU / Zfinx, PULP HWLoop | XIF Tied-Off</text>
+</svg>

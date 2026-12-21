@@ -1,137 +1,111 @@
-# IR 数据结构规范（`ir_raw.json` + `ir_annotations.json`）
+# 轻量级结构摘要参考（`parse_verilog.py --brief`）
 
-为从根本上杜绝 Agent 在语义标注阶段篡改模块或虚构连线，本 Skill 将中间表示拆分为两份职责隔离的 JSON 文件：
+在灵活架构绘图工作流中，`scripts/parse_verilog.py` 是一个**可选的快速架构摸底工具（Optional Fast Orientation Tool）**。它的职责是在面对多文件或陌生 Verilog / SystemVerilog 工程时，快速提取模块层级、按类型归并的子模块计数、粗粒度连接概览与位宽线索，帮助你建立全局地图并定位需要重点精读的源文件。
 
-1. **`ir_raw.json`（确定性事实层）**：由 `scripts/parse_verilog.py` 调用 `verilator --json-only` 自动生成，附带规范化内容摘要 `raw_digest`（SHA-256）。**Agent 只读，严禁修改**。
-2. **`ir_annotations.json`（语义标注叠加层）**：由 Agent 根据 `SKILL.md` 与 `references/` 生成，必须绑定 `raw_digest`，仅声明分组、功能配色、总线折叠、全局信号隐藏和并排放大钻取列表。
-3. **`scripts/render_diagram.py`**：同时读取 `ir_raw.json` 与 `ir_annotations.json`，校验 `raw_digest` 一致后生成 SVG 与旁表映射 `diagram_map.json`。
-4. **`scripts/verify_diagram.py`**：校验 `ir_raw.json`、`ir_annotations.json`、`diagram_map.json` 与最终 SVG 的边级守恒关系，确保零漏连、零多连、零幻觉。
+> **轻量导航定位**：`--brief` 摘要仅作为前期架构理解的导航地图，不锁定后续绘图图元，也不要求图面连线与静态解析结果逐条对应。最终架构图的抽象粒度、构图布局与视觉表达完全由你在读懂 RTL 源码后自主裁定。
 
 ---
 
-## 一、`ir_raw.json` 结构
+## 一、命令行接口（CLI Contract）
 
-```json
-{
-  "schema_version": "2.0",
-  "parser": {
-    "frontend": "verilator --json-only",
-    "version": "Verilator 5.050 ..."
-  },
-  "source_files": ["path/to/top.v"],
-  "top_module": "top",
-  "raw_digest": "sha256:...",
-  "modules": {
-    "top": {
-      "name": "top",
-      "orig_name": "top",
-      "level": 1,
-      "loc": "e,18:8,18:11",
-      "parameters": [
-        { "name": "W", "width_bits": 32, "range": "31:0" }
-      ],
-      "ports": [
-        { "name": "clk", "direction": "input", "width_bits": 1, "range": null, "var_type": "WIRE" },
-        { "name": "in_a", "direction": "input", "width_bits": 8, "range": "7:0", "var_type": "WIRE" }
-      ],
-      "instances": [
-        {
-          "instance_name": "u_alu",
-          "module_type": "alu",
-          "orig_module_type": "alu",
-          "loc": "e,25:22,25:27",
-          "pins": [
-            {
-              "port": "a",
-              "direction": "input",
-              "kind": "net",
-              "refs": ["in_a"],
-              "raw_expr": "in_a",
-              "width_bits": 8
-            }
-          ]
-        }
-      ]
-    }
-  },
-  "scopes": {
-    "top": {
-      "module": "top",
-      "nodes": ["top", "u_alu", "u_reg"],
-      "edges": [
-        {
-          "id": "top::e0",
-          "net": "alu_y",
-          "width_bits": 8,
-          "from": { "instance": "u_alu", "port": "y", "module": "alu", "kind": "instance" },
-          "to": { "instance": "u_reg", "port": "d", "module": "reg_buf", "kind": "instance" },
-          "direction": "directed",
-          "kind": "point_to_point"
-        }
-      ],
-      "assigns": [
-        { "lhs": "out_bus", "rhs_refs": ["alu_y"] }
-      ]
-    }
-  },
-  "parse_warnings": []
-}
+在 `rtl2diagram/` 目录下调用：
+
+```sh
+python3 scripts/parse_verilog.py [--top TOP] [-I DIR]... [-D MACRO]... [--brief] [--format json|md] [-o OUT] INPUT...
 ```
 
-### 关键设计约束
-- **空接端口**：`exprp` 为空的端口标记为 `kind: "unconnected"`，**不生成任何边**，彻底消除空名网络假边。
-- **方向语义**：`input` 仅作宿（sink）、`output` 仅作源（source）；`inout` 标记为 `direction: "bidirectional"` 并单独建模，不伪造单向数据流。
-- **多层级支持**：`scopes` 为每个包含子模块例化的模块独立生成一份单层 `nodes` 与 `edges`，天然支撑并排放大钻取（Side-by-Side Zoom-In）。
-- **`raw_digest`** 只覆盖四个必需字段 `schema_version`、`top_module`、`modules`、`scopes` 及其完整内容，保留数组顺序和嵌套的 `loc` 字段。将这四项组成对象，用 `json.dumps(..., sort_keys=True, separators=(",", ":"), ensure_ascii=False)` 序列化，再对 UTF-8 字节计算 SHA-256，结果为 `sha256:` 加小写十六进制摘要。
-- `parser`、`source_files`、`parse_warnings` 和 `raw_digest` 本身不计入摘要。渲染器与校验器均调用解析器的 `compute_canonical_digest` 重算结构摘要。校验器将结果分别与事实层、旁表及传入的标注比对。修改线网、端点或位宽仍会导致摘要不匹配。
+### 参数说明
+
+| 参数 | 说明 |
+|---|---|
+| `INPUT...` | 一个或多个 Verilog / SystemVerilog 源文件（`.v` / `.sv`）或源码目录路径 |
+| `--top TOP` | 显式指定顶层模块名（例如 `--top tinyriscv_soc_top`）；省略时自动推断未被引用的顶层模块 |
+| `-I DIR` | 头文件（`` `include ``）额外搜索路径，可重复指定多次（如 `-I rtl/include -I common/`） |
+| `-D MACRO` | 预处理宏定义，可重复指定多次（如 `-D WIDTH=32 -D SYNTHESIS`） |
+| `--brief` | **推荐开启**：按模块类型汇总端口、子模块计数、连接概览与抽象提示（默认输出至标准输出） |
+| `--format json\|md` | `--brief` 概览输出格式：`md` 生成易读的 Markdown 摘要；`json`（默认）生成结构化 JSON 摘要 |
+| `-o OUT` | 将输出写入指定路径 `OUT`；`--brief` 模式下省略 `-o` 时直接打印至标准输出（stdout） |
+
+### 常用调用示例
+
+```sh
+# 快速浏览 SoC 工程的 Markdown 架构摸底摘要
+python3 scripts/parse_verilog.py --top tinyriscv_soc_top --brief --format md test_cases/open_source/tinyriscv/rtl
+
+# 带头文件目录解析 SystemVerilog 子系统并输出 JSON 摘要
+python3 scripts/parse_verilog.py --top spi_host_core -I test_cases/open_source/occamy --brief --format json test_cases/open_source/occamy
+```
 
 ---
 
-## 二、`ir_annotations.json` 结构（Agent 生成）
+## 二、`--brief` 结构化摘要组成与解读方法
+
+开启 `--brief` 后，解析器会自动按模块类型归并重复实例与同组线网。在 `--format json` 模式下，摘要包含如下简洁明了的顶层结构（`--format md` 为对应的可读排版）：
 
 ```json
 {
-  "schema_version": "2.0",
-  "raw_digest": "sha256:...",
-  "title": "Top-Level Architecture",
-  "expand_modules": ["u_comp"],
-  "module_defaults": {
-    "alu": { "category": "compute", "summary": "Arithmetic Unit" },
-    "reg_buf": { "category": "storage", "summary": "Pipeline Register" }
-  },
-  "instance_overrides": {
-    "u_alu": { "category": "compute", "role": "Adder", "group": "grp_datapath" }
-  },
-  "groups": [
-    { "id": "grp_datapath", "label": "Datapath", "scope": "top", "members": ["u_alu", "u_reg"] }
-  ],
-  "global_signals": [
-    { "net": "clk", "scope": "top", "kind": "clock", "edge_ids": ["top::e1", "top::e2"] }
-  ],
-  "bus_groups": [
-    {
-      "id": "bus_axi_r",
-      "scope": "top",
-      "label": "AXI-Lite Read",
-      "protocol": "axi",
-      "style": "bus",
-      "edge_ids": ["top::e3", "top::e4"]
+  "top_module": "spi_host_core",
+  "module_count": 7,
+  "scope_count": 3,
+  "parse_warnings": [],
+  "modules": {
+    "spi_host_core": {
+      "type": "spi_host_core",
+      "ports": {
+        "input": { "count": 11, "examples": { "tx_data_i": 32, "tx_be_i": 4, "sd_i": 4, "clk_i": 1 } },
+        "output": { "count": 11, "examples": { "rx_data_o": 32, "sd_o": 4, "sd_en_o": 4, "command_ready_o": 1 } }
+      },
+      "parameters": ["NumCS"],
+      "children": {
+        "spi_host_byte_merge": 1,
+        "spi_host_byte_select": 1,
+        "spi_host_shift_register": 1,
+        "spi_host_fsm": 1
+      }
     }
+  },
+  "connections_summary": {
+    "spi_host_core": [
+      {
+        "from": "boundary",
+        "to": "spi_host_byte_select",
+        "direction": "directed",
+        "signal_count": 6,
+        "examples": { "tx_data_i": 32, "tx_be_i": 4, "tx_valid_i": 1 }
+      }
+    ]
+  },
+  "hints": [
+    "可能省略的时钟/复位信号：clk_i, rst_ni, sw_rst_i"
   ]
 }
 ```
 
-### 边级守恒规则（`verify_diagram.py` 强制核验）
-对于指定 `scope` 中的每一条原始边 `edge_id`：
-- 必须**恰好归属以下三类之一**（不得重复、不得遗漏、不得虚构不存在的 `edge_id`）：
-  1. **直画边**：未出现在 `global_signals` 与 `bus_groups` 中，在 SVG 中有唯一对应 `<g id="...">`；
-  2. **折叠总线边**：归属某个 `bus_groups[].edge_ids`（要求组内边同向、同起止实例对），在 SVG 中由该总线边统一代表；
-  3. **获准隐藏的全局信号边**：归属某个 `global_signals[].edge_ids`（如 `clk`、`rst_n`），在 SVG 图例中明确列出信号名与扇出负载数。
-- **反向握手边保护**：`valid/ready` 握手中 `ready` 为反向边，不能与正向 `valid/data` 合并进同一个 `bus_group`。
+### 如何将摘要字段转化为架构图设计决策
 
-### 真实工程扩展
+1. **`top_module`、`module_count`、`scope_count` 与 `modules[*].children`（层级与实例归并计数）**
+   - 观察每个模块下的 `children` 字典（`{子模块类型: 实例数量}`）：
+     - 例化数为 `1` 的核心子模块通常是主控制器、片上互联或关键计算阶段；
+     - 例化数较大的同构子模块（如 `×8`、`×32`）提示应采用 `×N` 错位叠放层、`Lane 1 … N` 省略条带或二维阵列网格；
+     - 若某个中间模块（如 `spi_host_byte_merge`）的 `children` 仅包含单一底层原语（`"prim_packer_fifo": 1`），它大概率是一个**单职责薄包装器**，对照 [RTL 抽象与去噪指南](abstraction_guide.md) 直接内联吸收即可，无需单独开放大面板。
 
-- `source_files` 相对于所选源文件的公共父目录记录。迁移目录或更换 Verilator 版本后，只要四项结构字段一致，即可复用标注。仍须查看解析器版本、来源文件及警告，这些元信息不受结构摘要保护。
-- `edge_labels` 是可选的直画边标注字典，以原始边 ID 为键，值如 `{"label":"Stall","style":"control"}`。已折叠或隐藏的边不能再写入该表。总线也可以用 `style` 指定 `control` 或 `return`，不改变方向、端点或归属。
-- `layouts` 是可选的分域排版提示。每个作用域给出 `size: [宽, 高]` 和 `boxes: {实例名: [左, 上, 宽, 高]}`。单位为 10 像素，坐标为非负整数。提供布局的作用域须恰好列出所有实例，框体不得重叠。布线由脚本独立完成，标注不能指定连线坐标或新增节点。
-- 完整示例见 [TinyRISCV 标注](../test_cases/open_source/tinyriscv/ir_annotations.json)。旁表中每个 `raw_edge_ids` 集合与标注逐组核对，并检查实例、展开列表、端点、全局扇出以及图例。
+2. **`modules[*].ports` 与 `parameters`（边界规格与可配置参数）**
+   - 从 `parameters`（如 `NumCS`、`InW`、`OutW`）和 `ports.*.examples` 的位宽数字中提取准确的硬件规格（如 `32b`、`128b`、`8b -> 32b`），作为模块或总线的概念副标，杜绝猜测位宽。
+
+3. **`connections_summary`（作用域内粗粒度连接概览）**
+   - 按作用域汇总子模块类型之间及与外部边界（`boundary`）之间的有向/双向连接信号数（`signal_count`）与代表性线网位宽（`examples`）。
+   - 连接度最高、同时与多个模块双向交互的节点（如连接 4 个主通道与 6 个从设备的 `rib`）即是系统的**中心互联脊柱**，应置于画布核心轴线位置。
+
+4. **`hints` 与 `parse_warnings`（自动化抽象线索与编译诊断）**
+   - `hints` 会主动提示高重复度可折叠子模块阵列以及候选可省略的全局时钟/复位信号（如 `clk_i`、`rst_ni`、`sw_rst_i`）。
+   - `parse_warnings` 报告潜在的宏缺失、头文件未找到或语法告警；若关键模块未能解析，应补充 `-I` 或 `-D` 参数重新运行。
+
+---
+
+## 三、结合 RTL 源码精读补齐微架构全貌
+
+静态结构摘要只统计**跨模块例化边界（Module Instantiation Boundaries）**，因此拿到 `--brief` 概览后，必须继续阅读关键源码文件以补齐以下三类核心信息：
+
+- **单文件模块内部的算术与控制子阶段**：例如浮点加法器内部的解包、指数比较、有符号尾数加减、舍入打包，或处理器执行级内部的 ALU、分支判断与前推多路选择器，往往全部写在一个 `module` 的 `always` / `assign` 逻辑中而没有拆分子模块。阅读源码才能将这些真实计算阶段准确画成内部功能块或算子微图元。
+- **执行因果与阶段顺序**：通过阅读 FSM 状态转移条件与控制信号语义，排准流水级从左至右（或带圈编号 `(1)`–`(N)` 故事线）的先后次序。
+- **从代码变量名到领域概念名的语义升华**：结合源码注释、结构体/包定义（如 `spi_host_cmd_pkg`）与参数赋值，将生涩的代码标识符转化为地道、简洁的英文架构术语。

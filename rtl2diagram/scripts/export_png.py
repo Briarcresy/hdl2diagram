@@ -1,0 +1,111 @@
+"""导出整页 PNG 和局部预览。裁剪以整页 PNG 左上角为原点，单位为像素。"""
+
+import argparse
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import shutil
+
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
+
+
+def render(svg, out, dpi, area=None):
+    out.parent.mkdir(parents=True, exist_ok=True)
+    if shutil.which("inkscape"):
+        cmd = [
+            "inkscape",
+            svg,
+            "--export-type=png",
+            f"--export-filename={out}",
+            f"--export-dpi={dpi}",
+        ]
+        if area:
+            cmd.append("--export-area=" + ":".join(map(str, area)))
+        else:
+            cmd.append("--export-area-page")
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        if result.returncode and (area or not shutil.which("rsvg-convert")):
+            raise ValueError(result.stderr.strip() or "Inkscape 导出失败")
+        if result.returncode:
+            print("Inkscape 导出失败，尝试 rsvg-convert", file=sys.stderr)
+    else:
+        result = None
+    if result is None or result.returncode:
+        if area or not shutil.which("rsvg-convert"):
+            raise ValueError(
+                "整图需要 Inkscape 或 rsvg-convert，裁剪需要 Pillow 或 Inkscape"
+            )
+        # 按 96 DPI 解析原始尺寸，再统一缩放像素和物理单位。
+        cmd = [
+            "rsvg-convert",
+            "-d",
+            "96",
+            "-p",
+            "96",
+            "-z",
+            str(dpi / 96),
+            "-o",
+            out,
+            svg,
+        ]
+        subprocess.run(cmd, check=True)
+    with out.open("rb") as f:
+        header = f.read(24)
+    if not header.startswith(b"\x89PNG\r\n\x1a\n") or len(header) != 24:
+        raise ValueError(f"PNG 无效: {out}")
+    return struct.unpack(">II", header[16:])
+
+
+def export(args):
+    if args.dpi <= 0 or args.svg.resolve() == args.output.resolve():
+        raise ValueError("DPI 必须为正，输出路径须与输入不同")
+    w, h = render(args.svg, args.output, args.dpi)
+    jobs = []
+    for i, spec in enumerate(args.crop, 1):
+        x, y, width, height = map(int, spec.split(","))
+        if min(x, y) < 0 or min(width, height) <= 0 or x + width > w or y + height > h:
+            raise ValueError(f"裁剪越界: {spec}，整页为 {w}×{h}")
+        out = args.output.with_name(f"{args.output.stem}_crop{i}.png")
+        jobs.append((out, (x, y, x + width, y + height)))
+    if args.quadrants:
+        dx, dy = int(w * 0.45), int(h * 0.45)
+        for name, x, y in [("tl", 0, 0), ("tr", dx, 0), ("bl", 0, dy), ("br", dx, dy)]:
+            jobs.append(
+                (args.quadrants / f"{name}.png", (x, y, x + w - dx, y + h - dy))
+            )
+    for out, _ in jobs:
+        if out.resolve() in (args.output.resolve(), args.svg.resolve()):
+            raise ValueError(f"裁剪路径冲突: {out}")
+        out.parent.mkdir(parents=True, exist_ok=True)
+    if jobs and Image:
+        with Image.open(args.output) as image:
+            for out, box in jobs:
+                image.crop(box).save(out, dpi=(args.dpi, args.dpi))
+    else:
+        for out, (x, y, r, b) in jobs:
+            # Inkscape 的 export-area 从左上角开始，以 96 DPI 为基准。
+            render(args.svg, out, args.dpi, [v * 96 / args.dpi for v in (x, y, r, b)])
+    print(f"{args.output} ({w}×{h})，另存 {len(jobs)} 个局部预览")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--svg", type=Path, required=True)
+    parser.add_argument("-o", "--output", type=Path, required=True)
+    parser.add_argument("--dpi", type=int, default=200)
+    parser.add_argument("--crop", action="append", default=[], metavar="x,y,w,h")
+    parser.add_argument("--quadrants", type=Path)
+    try:
+        export(parser.parse_args())
+    except (ValueError, OSError, subprocess.CalledProcessError) as exc:
+        print(f"错误：{exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
