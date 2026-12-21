@@ -72,6 +72,8 @@ python3 scripts/parse_verilog.py [--top TOP] [-I DIR]... [-D MACRO]... --brief -
 
 先把图当作电路读一遍。从输入顺箭头走到输出，再反向追踪一次响应或反馈。逐项核对层级、并行分支、共享资源归属、配置与旁路，尤其检查是否误把放大、控制或图面相邻关系画成数据依赖。几何检查通过不能证明架构正确。
 
+**核对端点坐标**。逐条比对主路径的起点、折点和箭头尖端与实际端口位置（包含分组平移）。例如发送框与移位器不在同一行时，水平线即使抵达目标的 x 坐标也可能射空。先对齐端口或补齐转折，再检查收发两个方向，图例不得遮住回线。
+
 1. **运行 SVG 卫生与规范检查**：
    ```sh
    python3 scripts/svg_check.py --svg arch.svg --english-only --warn-instance-names --bbox-check
