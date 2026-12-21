@@ -96,7 +96,13 @@ def geometry(root, box, warnings, info):
         labels.items(), 2
     ):
         if min(r, s) - max(x, u) > 1 and min(b, t) - max(y, v) > 1:
-            warnings.append(f"文字可能重叠: {a}, {c}")
+            # 移动第二个包围盒，留 2 个用户单位的空隙。包含时交集宽度并非移出距离。
+            moves = [(s - x, "左"), (r - u, "右"), (t - y, "上"), (b - v, "下")]
+            distance, direction = min(moves)
+            warnings.append(
+                f"文字可能重叠: {descriptions[a]}, {descriptions[c]}。"
+                f"可将后者向{direction}移 {math.ceil(distance + 2)} 个用户单位，复查邻近元素"
+            )
 
 
 def inspect(args, errors, warnings, info):
