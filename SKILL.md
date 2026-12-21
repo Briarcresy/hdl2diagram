@@ -70,6 +70,8 @@ python3 scripts/parse_verilog.py [--top TOP] [-I DIR]... [-D MACRO]... --brief -
 - **释放完整视觉表达力**：
   - **灵活走线**：主干总线优先使用清爽的圆角正交折线；在算子树（Adder Tree / SoftMax）、2D 阵列对角广播、MUX 扇入或局部放大引导线中，自由采用更自然的对角斜线或平滑贝塞尔曲线；高吞吐阶段间可使用宽扁块状箭头承载带宽标注（如 `128b/cycle`）。
   - **领域微图元**：善用圆形算子（`+`、`×`、`÷`）、带分格槽的 `FIFO`、带行条带的 `SRAM Bank`、`Xbar` 交叉符号、梯形 `MUX`、`×N` 错位叠放立体卡片等微视觉语言替代单调空心方框。
+- **核对文字样式是否生效**。若全局 CSS 设了 `text { text-anchor: middle }`，仅给父组设左对齐不会改变子文本。把 `text.start { text-anchor: start }` 对应的类直接加在需要左对齐的文本上。字号同理。预览时先看画布四边的长标签。
+
 - **坚守跨渲染器矢量兼容性**：显式设置顶层 `viewBox` 与底层纯白背景 `<rect>`；使用标准 SVG 几何图元与克制的 `<linearGradient>`，**避免使用 `<!DOCTYPE>`、`<filter>` 高斯模糊阴影、`<foreignObject>` HTML 混排、`<script>` 或外部样式/字体链接**（可用半透明偏移矩形实现柔和层次感）。
 
 ### 4. Inspect, Critique & Iterate（工具体检、看图自检与打磨迭代）
