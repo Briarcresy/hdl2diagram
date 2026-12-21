@@ -30,10 +30,10 @@ python3 scripts/parse_verilog.py [--top TOP] [-I DIR]... [-D MACRO]... [--brief]
 
 ```sh
 # 快速浏览 SoC 工程的 Markdown 架构摸底摘要
-python3 scripts/parse_verilog.py --top tinyriscv_soc_top --brief --format md test_cases/open_source/tinyriscv/rtl
+python3 scripts/parse_verilog.py --top tinyriscv_soc_top --brief --format md ../test_cases/open_source/tinyriscv/rtl
 
 # 带头文件目录解析 SystemVerilog 子系统并输出 JSON 摘要
-python3 scripts/parse_verilog.py --top spi_host_core -I test_cases/open_source/occamy --brief --format json test_cases/open_source/occamy
+python3 scripts/parse_verilog.py --top spi_host_core -I ../test_cases/open_source/occamy --brief --format json ../test_cases/open_source/occamy
 ```
 
 ---

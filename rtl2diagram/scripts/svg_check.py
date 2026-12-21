@@ -75,12 +75,14 @@ def geometry(root, box, warnings, info):
         info.append("Inkscape 查询失败，跳过边界检查")
         return
     labels = {}
+    bounds = {}
     for row in result.stdout.splitlines():
         key, *fields = row.rsplit(",", 4)
         if key not in tags or len(fields) != 4:
             continue
         x, y, width, height = map(float, fields)
         right, bottom = x + width, y + height
+        bounds[key] = (x, y, right, bottom)
         if min(x, y, w - right, h - bottom) < -2:
             warnings.append(f"可能超出 viewBox: {key}")
         if tags[key] == "text":
@@ -90,6 +92,9 @@ def geometry(root, box, warnings, info):
     ):
         if min(r, s) - max(x, u) > 1 and min(b, t) - max(y, v) > 1:
             warnings.append(f"文字可能重叠: {a}, {c}")
+    from svg_routes import check_routes
+
+    check_routes(root, box, bounds, labels, warnings, info)
 
 
 def inspect(args, errors, warnings, info):
