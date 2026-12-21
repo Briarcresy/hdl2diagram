@@ -12,7 +12,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 CJK = re.compile(
-    r"[\u3000-\u30ff\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff\U00020000-\U000323af]"
+    r"[\u3001-\u30ff\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff\U00020000-\U000323af]"
 )
 INSTANCE = re.compile(r"\b(?:u_\w+|\w+_inst|[a-z][a-z0-9]*(?:_[a-z0-9]+){3,})\b", re.I)
 
@@ -52,6 +52,7 @@ def geometry(root, box, warnings, info):
     root.set("width", str(w))
     root.set("height", str(h))
     tags = {}
+    descriptions = {}
     used = {el.get("id") for el in root.iter()}
     for i, el in enumerate(root.iter()):
         if (
@@ -65,6 +66,8 @@ def geometry(root, box, warnings, info):
                 key += "_"
             el.set("id", key)
         tags[key] = local(el.tag)
+        label = " ".join("".join(el.itertext()).split()) if tags[key] == "text" else ""
+        descriptions[key] = f"{key} {tags[key]}" + (f" 「{label[:48]}」" if label else "")
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "check.svg"
         ET.ElementTree(root).write(path, encoding="utf-8")
@@ -82,7 +85,11 @@ def geometry(root, box, warnings, info):
         x, y, width, height = map(float, fields)
         right, bottom = x + width, y + height
         if min(x, y, w - right, h - bottom) < -2:
-            warnings.append(f"可能超出 viewBox: {key}")
+            margins = zip("左右上下", (-x, right - w, -y, bottom - h))
+            excess = "、".join(f"{side} {n:.1f}" for side, n in margins if n > 2)
+            warnings.append(
+                f"可能超出 viewBox: {descriptions[key]}，{excess} 个用户单位，请内移或扩展画布"
+            )
         if tags[key] == "text":
             labels[key] = (x, y, right, bottom)
     for (a, (x, y, r, b)), (c, (u, v, s, t)) in itertools.combinations(
