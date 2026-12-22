@@ -12,7 +12,7 @@
 
 **用拓扑替换清单**。如果一个框内列出多个执行单元，先判断它们的去向是否相同。若访存单元另接存储系统，优先单列该支路，其他单元可合并成计算支路。沿真实的分发与汇合点画线，避免把资源并列误解成同时发射。
 
-比较单幅与局部放大时，先为分支汇合、外侧回路和图例留空。观察范例中主视图如何突出、重复结构如何压缩。若换成文字也不损失信息，可省去装饰图元。
+起稿时让并列单元的顺序贴合下一级端口顺序，先用短直线试接，再为汇合、回路与线注留空。若多条线还要相互绕行，先换位再加折点。双工或多子系统可用[视觉指南](visual_style.md)的 Palette B 区分两路与共享单元。
 
 <a id="zoom-plan"></a>
 ## 分层放大示例
@@ -56,7 +56,7 @@
     - 例如 HybridDNN：左侧冷灰底 `FPGA Chip` 展示片上缓冲与 `LOAD / COMP / SAVE / CTRL` 四大模块协同 -> 中间暖黄底放大 `COMP Module` 内部的转换分流与 `GEMM Core` 二维阵列 -> 右上暖粉底再次放大单个 `GEMM Core` 内部的 `Broadcast -> MAC Grid -> Accumulation`。
     - 例如 Eyeriss v2：左侧完整画出 `GLB / Router / PE Cluster` 的全局网格连接拓扑，用醒目的红虚线框圈出一组单元，配粗箭头指向右侧放大的内部 SRAM Banks、分类路由器（Psum / Weight / Iact Router）与 PE 阵列。
     - 例如 Ara2：上方为标量核 `CVA6`，下方为向量协处理器 `Ara2`，右下角单独开辟暖粉底面板深入解剖单个 `LANE` 内部的 8-Bank VRF 与双层 Xbar。
-  - **视锥引导与冷暖色阶跃迁**：用两根斜向红色/琥珀色虚线（可辅以极淡的半透明梯形视锥光束）将父级高亮模块四角连向放大面板四角；每深入一层切换一种温润底色，让读者瞬间区分“全局总览”与“微观解剖”。
+  - **放大引导**。从选中区域引出两根无箭头细线，放大视图沿用原区域的描边色和短名。用明度与留白区分层级。
   - **空白角配套参数表（Companion Parameter Table）**：当多级展开在右下角或左下角留下自然空白，且硬件具有多工作模式或符号化并行维度时，可像 HybridDNN 右下角的 `Parallel Dimensions of PE` 一样放一张极简三线参数表，把图面写不下的多维配置（如 Winograd 模式 vs. Spatial 模式下的并行度）交代得一清二楚。
   - **架构演进对比变体**：若旨在展示对基准架构的局部微架构改造，可借鉴 GauRast 先并列展示改造前后的顶层结构并高亮唯一改动模块，再向右逐级放大内部新增逻辑与复用逻辑。
 - **最佳适用场景**：深层次 AI / 科学计算加速器（Chip -> Cluster/Tile -> PE -> MAC Core）、主核+协处理器紧耦合系统、参数化多层硬件设计。
@@ -84,7 +84,7 @@
     - **二维脉动 / PE 阵列网格**：画出 `3×3` 或 `4×4` 着色小方格（或 S² Engine 式的切角多边形 PE），搭配水平/垂直/对角省略号 `...` 与阵列规格铭牌（如 `MMCU 48x48`），并在边缘紧贴输入激活条 `Mat A` 与权重条 `Kernel / Mat B`。
     - **`×N` 错位叠放层（Stacked Sheets）与条带省略（`Lane 1 … Lane N`）**：当复杂子系统重复多份时，绝不复制粘贴 32 个相同方框。要么像 SCARF 右侧 `GGU Array` 一样在主面板背后垫两层错位立体叠片并标出醒目的 `×32`；要么像 `VectorALU` / `BilinearUnit` 一样完整展开 `Lane 1`（或 `Channel 1`）的内部算子，下方仅排两条窄色带 `Lane 2`、`.....`、`Lane 8`。
     - **具象存储与交换微结构**：带分格竖槽的 `FIFO` 图标、带深色表头与行条带的 `SRAM Bank (196KB)`、蝴蝶结交叉线 `Xbar 16x32`、梯形 `MUX / Arbiter`、彩色量化向量小格条。
-  - **按流追踪**。借鉴 SCARF 的阶段复用布局。仅在多流容易混淆时使用[视觉指南](visual_style.md)的 Palette D，模块保持白灰，在线旁标出阶段。
+  - **按流追踪**。借鉴 SCARF 的阶段复用布局。仅在多流容易混淆时使用[视觉指南](visual_style.md)的 Palette D，模块以白底为主，在流向难辨处标出阶段。
 - **最佳适用场景**：浮点/定点算术单元（如 FP17 加法器、FFT、密码学核）、张量/向量执行流水线、脉动阵列、3DGS/神经网络专用计算引擎。
 
 ---
@@ -97,7 +97,7 @@
     - 在多主多从 SoC 中，把片上总线或交叉开关画成贯穿画布的横条或竖条脊柱，所有主设备（CPU Core、DMA、Debug Loader）和从设备（ROM、SRAM、UART、SPI、GPIO、Timer）沿脊柱两侧整齐插接，用极短的正交箭头直连脊柱，彻底消除跨画布蜘蛛网连线。
     - 例如 OpenTitan Earl Grey：用一条横向 `TL-UL Crossbar` 连接主处理器、ROM/SRAM 与高速安全外设，再桥接一条纵向 `TL-UL Crossbar` 挂载低速外设与右侧 `Always-On Power Domain`；模块底色编码时钟域（150 MHz / 96 MHz / 24 MHz），大外框编码电源域。
     - 例如 Headless NVDLA Core：顶部横贯 `Configuration interface block`（接外部 `CSB / interrupt`），左侧纵贯 `Memory interface block`（接外部 `DBB interface`），右侧自上而下依次排列 `Convolution buffer -> Convolution core -> Activation engine (SDP) -> Pooling engine (PDP) -> Local resp. norm (CDP) -> Reshape (RUBIK) -> Bridge DMA`——既清晰展示了各引擎统一挂在左侧访存脊柱上，又用引擎间的竖向短箭头展示了直通流水次序！
-  - **嵌套容器与多协议线色分流**：如 Corundum 网卡将 `Host -> FPGA -> Interface (叠放多实例) -> Port (叠放多实例) -> MAC / SFP` 逐层清爽嵌套。多协议共享走线区时沿用 Palette D，用短线样本配协议名。
+  - **嵌套与多协议分流**。如 Corundum 网卡按 `Host -> FPGA -> Interface -> Port -> MAC / SFP` 逐层嵌套。多协议共用通道且分轨后仍难追踪时再用 Palette D，用短线样本配协议名。
   - **众核多尺度递进（Tile -> Group -> Cluster -> System）**：如 MemPool 将四个层级从左到右一字排开，用弯曲交叉束表现 Group 间全互联拓扑；Snitch 在左侧精细解剖单个 `Core Complex (Integer Core + FPU Subsystem)`，右侧展示 `CC 0 ... CC N-1` 如何经多体交叉开关访问共享 `TCDM` 并扩展至 `Cluster 1 ... Cluster K-1`。
 - **最佳适用场景**：RISC-V / ARM MCU 与安全 SoC（如 TinyRISCV）、高吞吐网络/存储控制器、NoC 与多簇众核系统。
 
