@@ -27,7 +27,7 @@ description: 阅读并理解 Verilog / SystemVerilog 源码，以硬件架构师
 
 ### 3. 绘制 SVG
 
-遵循用户的版式与风格要求；未指定时默认采用[视觉指南](references/visual_style.md)的 Palette A（多阶钢蓝、平面细描边），双工或多子系统可用冷暖分区。沿主数据流对齐端口，为[返回与旁路](references/bus_patterns.md)预留独立通道；以图形呈现机制，将短名与关键规格分层排印。
+遵循用户的版式与风格要求；未指定时参考[视觉指南](references/visual_style.md)灵活选色——以有语义的硬核低饱和配色区分模块类别或通路分工，丰富而不花哨。沿主数据流对齐端口，为[返回与旁路](references/bus_patterns.md)预留独立通道；以图形呈现机制，默认只写模块短名，仅对重要或复杂的模块补一行关键规格。
 
 ### 4. 验证与打磨
 
