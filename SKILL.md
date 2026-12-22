@@ -23,7 +23,7 @@ description: 阅读并理解 Verilog / SystemVerilog 源码，以硬件架构师
 
 ### 2. 策划构图
 
-选定读者看图十秒后应能回答的核心问题，把最大空间留给解释它的机制。单幅能讲清就用单幅。若系统位置与内部执行同样重要，优先考虑[分层放大](references/design_patterns.md#zoom-plan)，每层都应提供新信息。参看[视觉范例](references/visual_examples.md)中 DeltaFlow 的分层与焦点标记。
+选定读者看图十秒后应能回答的核心问题，把最大空间留给解释它的机制。单幅能讲清就用单幅。若系统位置与内部执行同样重要，优先考虑[分层放大](references/design_patterns.md#zoom-plan)，每层都应提供新信息。参看[视觉范例](references/visual_examples.md)中 HybridDNN 的多级放大与 DeltaFlow 的单色焦点。
 
 ### 3. 绘制 SVG
 
