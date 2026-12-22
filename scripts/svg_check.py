@@ -43,6 +43,92 @@ def unsafe(value):
     )
 
 
+def parse_font_size(value):
+    if not value:
+        return None
+    match = re.match(r"^\s*([\d.]+)\s*(px|pt)?\s*$", value, re.I)
+    if not match:
+        return None
+    size = float(match.group(1))
+    unit = (match.group(2) or "px").lower()
+    return size * (4.0 / 3.0 if unit == "pt" else 1.0)
+
+
+def check_font_scale(root, box, warnings):
+    _, _, w, h = box
+    # 极端竖长图不盲目用过宽阈值，常规图直接以 viewBox 宽度作为阅读缩放基准。
+    if w <= 0 or h > w * 1.8:
+        return
+    tag_fs, cls_fs, id_fs = {}, {}, {}
+    for el in root.iter():
+        if local(el.tag) != "style":
+            continue
+        css = re.sub(r"/\*.*?\*/", "", "".join(el.itertext()), flags=re.S)
+        for sel, body in re.findall(r"([^{}]+)\{([^{}]+)\}", css):
+            fm = re.search(r"font-size\s*:\s*([^;]+)", body, re.I)
+            size = parse_font_size(fm.group(1)) if fm else None
+            if size is None:
+                continue
+            for item in sel.split(","):
+                item = item.strip()
+                if item.startswith("#"):
+                    id_fs[item[1:]] = size
+                elif "." in item:
+                    tag_part, cls_part = item.split(".", 1)
+                    if not tag_part or tag_part.lower() in ("text", "tspan", "g", "svg"):
+                        cls_fs[cls_part.strip()] = size
+                elif item.lower() in ("text", "tspan", "g", "svg"):
+                    tag_fs[item.lower()] = size
+    sizes = []
+
+    def walk(el, cur_fs, cur_scale):
+        tag = local(el.tag)
+        if tag in ("defs", "style", "title", "desc"):
+            return
+        fs = tag_fs.get(tag, cur_fs)
+        for cls in el.get("class", "").split():
+            if cls in cls_fs:
+                fs = cls_fs[cls]
+        key = el.get("id")
+        if key in id_fs:
+            fs = id_fs[key]
+        st = el.get("style", "")
+        sm = re.search(r"font-size\s*:\s*([^;]+)", st, re.I)
+        if sm:
+            parsed = parse_font_size(sm.group(1))
+            if parsed is not None:
+                fs = parsed
+        attr_fs = parse_font_size(el.get("font-size"))
+        if attr_fs is not None:
+            fs = attr_fs
+        scale = cur_scale
+        tm = re.search(r"scale\(\s*([\d.]+)(?:\s*[,\s]\s*([\d.]+))?\s*\)", el.get("transform", ""))
+        if tm:
+            sx = float(tm.group(1))
+            sy = float(tm.group(2) or sx)
+            scale *= (sx + sy) / 2.0
+        if tag == "text":
+            if "".join(el.itertext()).strip() and fs is not None:
+                sizes.append(fs * scale)
+            return
+        for child in el:
+            walk(child, fs, scale)
+
+    walk(root, None, 1.0)
+    if len(sizes) < 5:
+        return
+    sizes.sort()
+    median = sizes[len(sizes) // 2]
+    ratio = median / w
+    if ratio < 0.0085:
+        equiv = ratio * 1000.0
+        warnings.append(
+            f"整体字号相对画布偏小: 中位字号 {median:.1f} / 画布宽 {w:.0f} = {ratio * 100:.2f}%"
+            f"（缩至 1000px 宽约 {equiv:.1f}px）。建议精简灰色小字并按内容密度放大模块名"
+            f"（常规/双栏约 1.2%–1.8% W，高密度三栏尽量 ≥0.95% W）"
+        )
+
+
 def geometry(root, box, warnings, info):
     if not shutil.which("inkscape"):
         info.append("未安装 Inkscape，跳过边界检查")
@@ -139,6 +225,8 @@ def inspect(args, errors, warnings, info):
                 warnings.extend(
                     f"疑似 RTL 实例名: {token}" for token in INSTANCE.findall(label)
                 )
+    if not errors:
+        check_font_scale(root, box, warnings)
     if args.bbox_check and not errors:
         geometry(root, box, warnings, info)
 
