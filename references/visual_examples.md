@@ -1,6 +1,6 @@
 # 按构图问题选图
 
-先用 RTL 确定真实结构，再从下表选一张。用读图工具打开链接对应的本地 PNG（路径相对本文件）。只有第二张能解决另一个具体问题时才追加。无需下载论文或读取项目外的图库。无读图工具时，按表内描述构思并如实说明未目检。
+先用 RTL 确定真实结构，再从下表选一张。用读图工具打开链接对应的本地图片（路径相对本文件）。只有第二张能解决另一个具体问题时才追加。无需下载论文或读取项目外的图库。无读图工具时，按表内描述构思并如实说明未目检。
 
 | 想让读者看懂什么 | 打开范例 | 观察与迁移 |
 |---|---|---|
@@ -14,7 +14,7 @@
 
 ## 图片来源与授权
 
-下列 PNG 沿用本地图库中从论文页面裁取的图像，保留原图内容。页码按 PDF 计。各图按各自标明的许可分发，署名仅对应各自的论文插图。
+下列图片 沿用本地图库中从论文页面裁取的图像，保留原图内容。页码按 PDF 计。各图按各自标明的许可分发，署名仅对应各自的论文插图。
 
 - **Neural-PIM** · Weidong Cao, Yilong Zhao, Adith Boloor, Yinhe Han, Xuan Zhang, Li Jiang. [Neural-PIM: Efficient Processing-In-Memory with Neural Approximation of Peripherals](https://arxiv.org/pdf/2201.12861v1#page=8)，第 8 页。[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - **SCARF** · Zirui Ma, Zhihua Fan, Haibin Wu, Wenxing Li, Fulin Zhang, Dongrui Fan, Xiaochun Ye, Wenming Li. [SCARF: A Scene-Adaptive Depth-Guided G-3DGS Encoder Accelerator with Semantic Reuse and Fused Dataflow](https://arxiv.org/pdf/2611.02365v1#page=7)，第 7 页。[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)

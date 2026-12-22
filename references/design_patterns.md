@@ -84,7 +84,7 @@
     - **二维脉动 / PE 阵列网格**：画出 `3×3` 或 `4×4` 着色小方格（或 S² Engine 式的切角多边形 PE），搭配水平/垂直/对角省略号 `...` 与阵列规格铭牌（如 `MMCU 48x48`），并在边缘紧贴输入激活条 `Mat A` 与权重条 `Kernel / Mat B`。
     - **`×N` 错位叠放层（Stacked Sheets）与条带省略（`Lane 1 … Lane N`）**：当复杂子系统重复多份时，绝不复制粘贴 32 个相同方框。要么像 SCARF 右侧 `GGU Array` 一样在主面板背后垫两层错位立体叠片并标出醒目的 `×32`；要么像 `VectorALU` / `BilinearUnit` 一样完整展开 `Lane 1`（或 `Channel 1`）的内部算子，下方仅排两条窄色带 `Lane 2`、`.....`、`Lane 8`。
     - **具象存储与交换微结构**：带分格竖槽的 `FIFO` 图标、带深色表头与行条带的 `SRAM Bank (196KB)`、蝴蝶结交叉线 `Xbar 16x32`、梯形 `MUX / Arbiter`、彩色量化向量小格条。
-  - **按计算阶段给数据流着色（Stage-Colored Flows）**：如 SCARF 让所有模块框保持极其克制的浅灰/浅绿/浅蓝底色，而用 4 种鲜明实线颜色追踪 4 个执行阶段（`S1` 蓝、`S2` 橙、`S3` 绿、`S4` 粉红），再用紫色虚线单独标出 `Ctrl` 控制分发路径，左上角配一个巴掌大的极简图例，全图多阶段复用关系一目了然。
+  - **按流追踪**。借鉴 SCARF 的阶段复用布局。仅在多流容易混淆时使用[视觉指南](visual_style.md)的 Palette D，模块保持白灰，在线旁标出阶段。
 - **最佳适用场景**：浮点/定点算术单元（如 FP17 加法器、FFT、密码学核）、张量/向量执行流水线、脉动阵列、3DGS/神经网络专用计算引擎。
 
 ---
@@ -97,7 +97,7 @@
     - 在多主多从 SoC 中，把片上总线或交叉开关画成贯穿画布的横条或竖条脊柱，所有主设备（CPU Core、DMA、Debug Loader）和从设备（ROM、SRAM、UART、SPI、GPIO、Timer）沿脊柱两侧整齐插接，用极短的正交箭头直连脊柱，彻底消除跨画布蜘蛛网连线。
     - 例如 OpenTitan Earl Grey：用一条横向 `TL-UL Crossbar` 连接主处理器、ROM/SRAM 与高速安全外设，再桥接一条纵向 `TL-UL Crossbar` 挂载低速外设与右侧 `Always-On Power Domain`；模块底色编码时钟域（150 MHz / 96 MHz / 24 MHz），大外框编码电源域。
     - 例如 Headless NVDLA Core：顶部横贯 `Configuration interface block`（接外部 `CSB / interrupt`），左侧纵贯 `Memory interface block`（接外部 `DBB interface`），右侧自上而下依次排列 `Convolution buffer -> Convolution core -> Activation engine (SDP) -> Pooling engine (PDP) -> Local resp. norm (CDP) -> Reshape (RUBIK) -> Bridge DMA`——既清晰展示了各引擎统一挂在左侧访存脊柱上，又用引擎间的竖向短箭头展示了直通流水次序！
-  - **嵌套容器与多协议线色分流**：如 Corundum 网卡将 `Host -> FPGA -> Interface (叠放多实例) -> Port (叠放多实例) -> MAC / SFP` 逐层清爽嵌套，左下角用四色紧凑图例（`Memory` 绿、`Stream` 红、`DMA` 紫、`PTP` 蓝）清晰区分控制配置、高速报文流、DMA 描述符流与时钟同步流。
+  - **嵌套容器与多协议线色分流**：如 Corundum 网卡将 `Host -> FPGA -> Interface (叠放多实例) -> Port (叠放多实例) -> MAC / SFP` 逐层清爽嵌套。多协议共享走线区时沿用 Palette D，用短线样本配协议名。
   - **众核多尺度递进（Tile -> Group -> Cluster -> System）**：如 MemPool 将四个层级从左到右一字排开，用弯曲交叉束表现 Group 间全互联拓扑；Snitch 在左侧精细解剖单个 `Core Complex (Integer Core + FPU Subsystem)`，右侧展示 `CC 0 ... CC N-1` 如何经多体交叉开关访问共享 `TCDM` 并扩展至 `Cluster 1 ... Cluster K-1`。
 - **最佳适用场景**：RISC-V / ARM MCU 与安全 SoC（如 TinyRISCV）、高吞吐网络/存储控制器、NoC 与多簇众核系统。
 

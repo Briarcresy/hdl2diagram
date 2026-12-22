@@ -23,11 +23,11 @@ description: 阅读并理解 Verilog / SystemVerilog 源码，以硬件架构师
 
 ### 2. 策划构图
 
-选定读者看图十秒后应能回答的核心问题，把最大空间留给解释它的机制。单幅能讲清就用单幅。若系统位置与内部执行同样重要，优先考虑[分层放大](references/design_patterns.md#zoom-plan)，每层都应提供新信息。可从[视觉范例](references/visual_examples.md)寻找布局灵感。
+选定读者看图十秒后应能回答的核心问题，把最大空间留给解释它的机制。单幅能讲清就用单幅。若系统位置与内部执行同样重要，优先考虑[分层放大](references/design_patterns.md#zoom-plan)，每层都应提供新信息。参看[视觉范例](references/visual_examples.md)中 DeltaFlow 的分层与焦点标记。
 
 ### 3. 绘制 SVG
 
-遵循用户的版式与风格要求，默认从[视觉指南](references/visual_style.md)的 Scheme A 起稿。用分区表达归属，用图形呈现机制，用[连线与箭头](references/bus_patterns.md)突出主流向。可手写或用脚本生成。
+遵循用户的版式与风格要求，默认从[视觉指南](references/visual_style.md)的 Palette A（钢蓝单色、平面细描边） 起稿。用分区表达归属，用图形呈现机制，用[连线与箭头](references/bus_patterns.md)突出主流向。可手写或用脚本生成。
 
 ### 4. 验证与打磨
 

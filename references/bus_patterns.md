@@ -71,6 +71,6 @@
 | AXI4 / AXI-Lite（`aw*`, `w*`, `b*`, `ar*`, `r*`） | 加粗双端总线箭头，或 `Req` / `Resp` 双平行箭头 | `AXI4 (128b)`<br>`AXI-Lite Config` | 五个子通道各自的 `valid/ready/id/prot/strb` |
 | TileLink（`tl_i` / `tl_o`，`a_*` / `d_*`） | 双端块状箭头或加粗双向实线，接入 `TL-UL Crossbar` 脊柱 | `TL-UL (32b)` | `a_opcode`, `a_mask`, `d_sink` 等字段明细 |
 | 自研主从总线（如 RIB `m*_addr/data/req/we`, `s*_*`） | 中心长条 `Bus Matrix` 脊柱 + 两侧短正交箭头（总览用双向，微架构可拆请求/读回） | `Instr Fetch (32b)`<br>`Data Access (32b)` | `m0_we_i`, `s3_addr_o` 等编号端口变量名 |
-| 配置与状态寄存器分发（CSR / RegBus / `cfg_*`） | 顶置/侧置配置横梁，或紫罗兰细虚线分发 | `Config / CSR` | 逐个控制位寄存器的零散连线 |
-| 流水线暂停 / 冲刷 / 中断（`stall`, `hold`, `flush`, `irq`） | 紫罗兰或深灰细虚线箭头（集中走底部或顶部控制轨） | `Stall / Flush`<br>`IRQ` | 与全局复位混杂的门控使能碎线 |
+| 配置与状态寄存器分发（CSR / RegBus / `cfg_*`） | 顶置/侧置配置横梁，或深灰细虚线分发 | `Config / CSR` | 逐个控制位寄存器的零散连线 |
+| 流水线暂停 / 冲刷 / 中断（`stall`, `hold`, `flush`, `irq`） | 深灰细虚线箭头（集中走底部或顶部控制轨） | `Stall / Flush`<br>`IRQ` | 与全局复位混杂的门控使能碎线 |
 | 三态与串行物理引脚（`sd_i/o/en`, `gpio`, `spi_*`, `jtag_*`） | 贴齐外框边缘的标准双向/单向引脚束 | `Quad-SPI (SCK, CSB, SD[3:0])`<br>`GPIO[1:0]` | 三态输出使能 `*_en_o` / `*_oe` 独立连线 |
