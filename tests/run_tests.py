@@ -223,6 +223,7 @@ for name, labels in [
     ("decoder", ["Decoder"]),
     ("arbiter", ["Arbiter"]),
     ("regfile", ["Reg File"]),
+    ("cache", ["Cache"]),
     ("counter", ["Counter"]),
     ("mac", ["MAC"]),
     ("alu", ["ALU"]),

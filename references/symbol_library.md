@@ -392,7 +392,7 @@ SRAM、DRAM 和 ROM 共用阵列轮廓，中央图标分别表示双反相器锁
 
 按实际集成位置放置 DRAM。仅在确认是片外存储器时将其画在芯片边界之外，片数与通道数按实际配置标注。
 
-### RegFile · 多端口寄存器堆
+### RegFile · 寄存器堆
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
@@ -410,24 +410,28 @@ SRAM、DRAM 和 ROM 共用阵列轮廓，中央图标分别表示双反相器锁
 
 分行矩形表示寄存器，行数仅作示意。图内不标端口编号。按 RTL 调整读写端口数量，需要时在框外标明地址、数据、写使能及位宽。
 
-### Cache · 组相联缓存
+### Cache · 高速缓存
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
   <rect x="12" y="4" width="120" height="72"/>
-  <path d="M0 50 H12 M132 50 H144"/>
-  <path d="M12 24 H132 M18 50 H126 M66 24 V76 M88 24 V76" stroke-width="0.8"/>
-  <text x="72" y="18" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Cache</text>
-  <text x="39" y="41" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Way 0</text>
-  <text x="39" y="67" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Way 1</text>
-  <text x="77" y="41" text-anchor="middle" font-size="11" fill="currentColor" stroke="none">T</text>
-  <text x="77" y="67" text-anchor="middle" font-size="11" fill="currentColor" stroke="none">T</text>
-  <text x="110" y="41" text-anchor="middle" font-size="11" fill="currentColor" stroke="none">Data</text>
-  <text x="110" y="67" text-anchor="middle" font-size="11" fill="currentColor" stroke="none">Data</text>
+  <path d="M0 50 H12 M132 50 H144 M12 24 H132"/>
+  <text x="72" y="19" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">Cache</text>
+  <g stroke-width="0.85">
+    <rect x="25" y="30" width="94" height="10"/>
+    <rect x="25" y="60" width="94" height="10"/>
+    <path d="M48 30 V40 M48 60 V70"/>
+  </g>
+  <rect x="25" y="43" width="94" height="14" stroke-width="1.5"/>
+  <path d="M48 43 V57" stroke-width="1.5"/>
+  <path d="M31 50 L35 54 42 46" stroke-width="2" stroke-linecap="round"/>
+  <path d="M119 50 H132 M127 46 L131 50 127 54" stroke-width="1.5"/>
 </g>
 ```
 
-**Bank 按列分，Way 按行排。** 此处只展开一个组，横向每行是一条候选缓存行，`T` 表示标签。两种结构并存时，在每个 Bank 列内重复 Way 行。若展开命中选择，将各路标签比较结果送入选择逻辑，再由 MUX 输出命中行的数据。
+每行左侧是标签，右侧是数据。勾号表示命中，粗框和箭头突出本次读出的缓存行。行数仅作示意，不代表相联度。需要展示未命中、回填或写回时，按 RTL 另画相应路径。
+
+展开组相联缓存时，可将一个组的各路（Way）按行排列。若同时分为多个存储体（Bank），可将各 Bank 按列排布。需要展开命中选择时，结合有效位和标签比较结果，画出实际的数据选择逻辑。
 
 ## 6. 处理单元与归约
 
