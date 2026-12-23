@@ -154,13 +154,13 @@
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <polygon points="20,2 52,16 52,44 20,58 20,39 27,30 20,21"/>
+  <polygon points="20,2 52,18 52,42 20,58 20,39 27,30 20,21"/>
   <path d="M0 14 H20 M0 46 H20 M52 30 H72"/>
   <text x="39.5" y="33.5" text-anchor="middle" font-size="10" fill="currentColor" stroke="none">ALU</text>
 </g>
 ```
 
-**72 × 60**。两个操作数分别接 `(0,14)`、`(0,46)`，结果接 `(72,30)`。专用加法器可将 `ALU` 替换为 `+`。若要突出运算选择，在组内补入 `<path d="M36 60 V51"/>`，选择端接 `(36,60)`。
+**72 × 60**。两个操作数分别接 `(0,14)`、`(0,46)`，结果接 `(72,30)`。专用加法器可将 `ALU` 替换为 `+`。若要突出运算选择，在组内补入 `<path d="M36 60 V50"/>`，选择端接 `(36,60)`。
 
 ### Shifter · 移位器
 
