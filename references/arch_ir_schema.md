@@ -45,7 +45,8 @@ python3 "$SKILL_DIR/scripts/parse_verilog.py" --top spi_host_core -I path/to/occ
 
 - `modules` 按展开后的定义索引。实例的 `instance_name` 含生成块与下标，`module_type` 用于查特化定义，`orig_module_type` 用于显示原始类型。沿实例递归，不能把定义数量当实例数量。
 - `ports` 和 `interface_ports` 给出声明。`instances[].pins` 保存端口与实际绑定。区分 `net`、`expr`、`const`、`unconnected` 和 `unknown`。`raw_expr` 按展开后的语义重建，常量格式、操作数顺序可能与源码不同；`bits(x)` 表示按扁平位偏移读取多维打包向量。
-- `scopes` 包括叶模块。`nets` 记录位宽与范围；`assigns` 保留简单别名、表达式、常量或局部过程的读写集合。过程内各输入和输出不一定两两相关，详细条件和延迟须回源码确认。
+- `scopes` 包括叶模块。`nets` 记录位宽与范围。非打包数组的 `width_bits` 留空，按声明顺序读取 `unpacked_dims`，再用 `element_bits` 和 `element_range` 确认每个元素的宽度与位段。
+- `assigns` 保留简单别名、表达式、常量或局部过程的读写集合。过程中的 `write_targets` 按网络列出写入位置。过程内各输入和输出不一定两两相关，详细条件和延迟须回源码确认。
 - `edges` 只汇总可确认的直连和简单别名。将某个表达式的 `refs` 当作直连会丢失运算和位段信息。未知绑定、三态、多驱动与接口方向不全时保留诊断，不能靠无警告推断完整。
 - `raw_digest` 是结构摘要，不覆盖全部源码及配置，不能独立用作跨次缓存依据。两种模式同时绘制时，使用同次完整 IR 的 `--from-ir` 摘要。
 

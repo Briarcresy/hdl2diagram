@@ -14,10 +14,23 @@ def signal_kind(pin):
         return "reset"
     if re.search(r"(^|_)(clk|clock)(_i)?$", name, re.I):
         return "clock"
-    return "bus" if (pin["width"] or 1) > 1 else "single"
+    return "bus" if (pin["width"] or 1) > 1 or pin.get("unpacked_dims") else "single"
 
 
 def port_text(pin):
+    if pin["kind"] == "slice" and pin["label"] == pin["name"]:
+        width = pin["width"]
+        suffix = (
+            f" · {width}b" if width and width > 1 and ":" not in pin["name"] else ""
+        )
+        return pin["name"] + suffix
+    if pin.get("unpacked_dims"):
+        elem = pin["element_range"]
+        if not elem:
+            elem = str(pin["element_bits"] or "?") + "b"
+        elif not elem.startswith("["):
+            elem = "[" + elem + "]"
+        return pin["name"] + " " + "".join(pin["unpacked_dims"]) + " × " + elem
     suffix = pin["range"]
     if suffix and not suffix.startswith("["):
         suffix = f"[{suffix}]"

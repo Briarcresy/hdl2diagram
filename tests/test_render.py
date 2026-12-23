@@ -49,7 +49,7 @@ class Render(unittest.TestCase):
     @unittest.skipUnless(shutil.which("inkscape"), "缺少 Inkscape")
     def test_geometry(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for name in ("paths", "bindings", "duplex"):
+            for name in ("paths", "bindings", "duplex", "lane_store", "types"):
                 with self.subTest(name=name):
                     path = Path(tmp) / "test.svg"
                     path.write_text(render(build_view(parse(name))))
