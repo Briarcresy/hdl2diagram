@@ -381,8 +381,8 @@ SRAM、DRAM 和 ROM 共用阵列轮廓，中央图标分别表示双反相器锁
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <rect x="28" y="8" width="88" height="64"/>
-  <path d="M0 22 H28 M0 58 H28 M52 0 V8 M92 0 V8 M116 22 H144 M116 58 H144"/>
+  <rect x="40" y="8" width="64" height="64"/>
+  <path d="M0 22 H40 M0 58 H40 M52 0 V8 M92 0 V8 M104 22 H144 M104 58 H144"/>
   <text x="72" y="23" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">Reg File</text>
   <g stroke-width="0.85">
     <rect x="63" y="28" width="18" height="11"/>
