@@ -6,7 +6,13 @@ import tempfile
 import unittest
 from test_structure import ROOT, parse
 from parse_verilog import build_ir_raw
-from design_view import build_view, create_file, selection, split_drivers
+from design_view import (
+    build_view,
+    create_file,
+    parameter_value,
+    selection,
+    split_drivers,
+)
 from design_layout import port_text
 
 
@@ -34,6 +40,15 @@ class InputTests(unittest.TestCase):
         self.assertFalse(group("a[3]", "bits(a)[8:7]"))
         self.assertFalse(group("a[2]", "a[2][5]"))
         self.assertFalse(group("a[2]", "a[i]"))
+
+    def test_literal(self):
+        self.assertEqual(parameter_value("64'h726f6d2e64617461"), '"rom.data"')
+        for value in (
+            "64'h006f6d2e64617461",
+            "64'h726f6d2e645c7461",
+            "72'h726f6d2e64617461",
+        ):
+            self.assertEqual(parameter_value(value), value)
 
     def test_refuse_brief(self):
         with self.assertRaisesRegex(ValueError, "完整 IR"):

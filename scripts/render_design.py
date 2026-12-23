@@ -371,7 +371,7 @@ def render(view, fixed=()):
     text(
         root,
         "count",
-        f"{count} instances   /   {len(view['nets'])} nets",
+        f"Instances  {count}   /   Nets  {len(view['nets'])}",
         width - 36,
         67,
         13,
@@ -428,7 +428,7 @@ def render(view, fixed=()):
     if drawing["labels"]:
         text(root, "net-key", "W#  Net ID", 510, height - 30, 13, SLATE)
     issue_count = len(view["issues"])
-    foot = f"{issue_count} checks pending" if issue_count else view["source"]
+    foot = f"Pending checks  {issue_count}" if issue_count else view["source"]
     text(
         root,
         "source",

@@ -142,6 +142,10 @@ class SchematicTests(unittest.TestCase):
         wire.set("d", "M " + " L ".join(f"{x} {y}" for x, y in pts[:2] + pts))
         self.bad("重叠线段")
 
+    def test_false_header(self):
+        self.ids["count"].text = "Instances  1   /   Nets  2"
+        self.bad("文字不符")
+
     def test_hidden_group(self):
         self.ids["group-n1"].set("display", "none")
         self.bad("不可见")

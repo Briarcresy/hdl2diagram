@@ -134,6 +134,14 @@ def index(pages):
                     n["name"] if n["kind"] != "logic" else n["name"] + "@" + n["source"]
                 )
                 nets[key].append(link + " " + code(obj + "." + p["name"]))
+    pending = defaultdict(list)
+    for v in pages:
+        for issue in v["issues"]:
+            pending[v["scope"], issue].append(ref(v["page"]))
+    if pending:
+        headers.extend(["", "## 待核实的 RTL", ""])
+        for (scope, issue), links in pending.items():
+            headers.append(f"- {code(scope)}（{'、'.join(links)}） {code(issue)}")
     if nets:
         headers.extend(
             [
