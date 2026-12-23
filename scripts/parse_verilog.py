@@ -199,12 +199,23 @@ def resolve_width(
     if not dtype_addr or dtype_addr not in type_map:
         return None, None
     t = type_map[dtype_addr]
+    if t["type"] in ("REFDTYPE", "ENUMDTYPE"):
+        return resolve_width(t.get("refDTypep") or t.get("subDTypep"), type_map)
+    if t["type"] == "STRUCTDTYPE" and t.get("packed"):
+        members = [
+            resolve_width(m.get("refDTypep") or m.get("subDTypep"), type_map)[0]
+            for m in t.get("membersp", ())
+        ]
+        if members and all(members):
+            return sum(members), None
+        return None, None
     if t["type"] in ("PACKARRAYDTYPE", "UNPACKARRAYDTYPE"):
         dim = t.get("declRange", "")
         bits, inner = resolve_width(t.get("refDTypep") or t.get("subDTypep"), type_map)
         bounds = re.fullmatch(r"\[(-?\d+):(-?\d+)\]", dim)
         if t["type"] == "UNPACKARRAYDTYPE":
-            return None, f"{inner or ''} unpacked {dim}"
+            packed, _, rest = (inner or "").partition(" unpacked ")
+            return None, f"{packed} unpacked {dim}{rest}"
         if not bounds or bits is None:
             return None, dim
         hi, lo = map(int, bounds.groups())
@@ -228,6 +239,22 @@ def resolve_width(
         sub_bits, sub_rng = resolve_width(sub, type_map)
         return sub_bits, rng or sub_rng
     return None, rng
+
+
+def array_shape(addr, types):
+    """非打包数组按声明顺序保存外层维度与单元素宽度，不把整个存储器当作向量。"""
+    dims = []
+    while addr in types:
+        dtype = types[addr]
+        if dtype["type"] == "UNPACKARRAYDTYPE":
+            dims.append(dtype.get("declRange", ""))
+        elif dtype["type"] != "REFDTYPE":
+            break
+        addr = dtype.get("refDTypep") or dtype.get("subDTypep")
+    if not dims:
+        return {}
+    bits, dim = resolve_width(addr, types)
+    return dict(unpacked_dims=dims, element_bits=bits, element_range=dim)
 
 
 def module_items(stmts, prefix=""):
@@ -498,6 +525,7 @@ def build_ir_raw(
                     "direction": normalize_direction(st.get("direction")),
                     "width_bits": w_bits,
                     "range": rng,
+                    **array_shape(st.get("dtypep"), type_map),
                 }
         mod_port_info[m_name] = p_info
 
@@ -535,7 +563,12 @@ def build_ir_raw(
                 continue
             width, dim = resolve_width(st.get("dtypep"), type_map)
             net = names[st["addr"]]
-            nets[net] = dict(width_bits=width, range=dim, source=source(st))
+            nets[net] = dict(
+                width_bits=width,
+                range=dim,
+                source=source(st),
+                **array_shape(st.get("dtypep"), type_map),
+            )
             # 常量连续赋值可能已折叠进声明，不能把一般 initial 当成持续驱动。
             if st.get("isConst") and st.get("valuep"):
                 val = expression(st["valuep"], names, type_map)
@@ -582,6 +615,7 @@ def build_ir_raw(
                             "direction": normalize_direction(st.get("direction")),
                             "width_bits": w_bits,
                             "range": rng,
+                            **array_shape(st.get("dtypep"), type_map),
                             "var_type": st.get("varType", "WIRE"),
                             "source": source(st),
                         }
@@ -600,6 +634,11 @@ def build_ir_raw(
                     exprp = pin.get("exprp", [])
                     sp = sub_ports.get(port_name, {})
                     pdir = sp.get("direction", "unknown")
+                    shape = {
+                        k: sp[k]
+                        for k in ("unpacked_dims", "element_bits", "element_range")
+                        if k in sp
+                    }
                     w_bits = sp.get("width_bits")
                     if not exprp:
                         pins.append(
@@ -609,6 +648,7 @@ def build_ir_raw(
                                 "kind": "unconnected",
                                 "source": source(pin),
                                 "range": sp.get("range"),
+                                **shape,
                                 "refs": [],
                                 "raw_expr": "",
                                 "width_bits": w_bits,
@@ -626,6 +666,7 @@ def build_ir_raw(
                             "direction": pdir,
                             "source": source(pin),
                             "range": sp.get("range"),
+                            **shape,
                             "width_bits": w_bits,
                             **binding,
                         }
