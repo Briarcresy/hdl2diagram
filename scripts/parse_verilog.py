@@ -331,6 +331,40 @@ def normalize_direction(raw_dir: str | None) -> str:
     return mapping.get((raw_dir or "").upper(), "unknown")
 
 
+def interface_roles(modules, type_map):
+    """按 AST 地址关联 modport 与真实成员，避免不同接口的同名角色混用。"""
+    roles = {}
+    for mod in modules:
+        if mod["type"] != "IFACE":
+            continue
+        variables = {
+            st["addr"]: st
+            for st in mod.get("stmtsp", [])
+            if st.get("type") == "VAR" and st.get("addr")
+        }
+        for role in mod.get("stmtsp", []):
+            if role["type"] != "MODPORT" or not role.get("addr"):
+                continue
+            members = {}
+            complete = True
+            for ref in role.get("varsp", []):
+                var = variables.get(ref.get("varp"))
+                direction = normalize_direction(ref.get("direction"))
+                if (
+                    not var
+                    or direction == "unknown"
+                    or ref.get("type") != "MODPORTVARREF"
+                ):
+                    complete = False
+                    continue
+                members[var["name"]] = {
+                    "direction": direction,
+                    "width_bits": resolve_width(var.get("dtypep"), type_map)[0],
+                }
+            roles[role["addr"]] = (members, complete and bool(members))
+    return roles
+
+
 def derive_scope(
     mod_data: dict[str, Any],
     modules_by_name: dict[str, dict[str, Any]],
@@ -344,6 +378,44 @@ def derive_scope(
     drivers: dict[str, list[dict[str, Any]]] = defaultdict(list)
     sinks: dict[str, list[dict[str, Any]]] = defaultdict(list)
     bidirs: dict[str, list[dict[str, Any]]] = defaultdict(list)
+
+    bindings = defaultdict(list)
+
+    def bind_interface(net, port, ep):
+        role = port["interface"]
+        boundary = ep["kind"] == "boundary"
+        bindings[net].append({**ep, **role})
+        if not role["complete"]:
+            warnings.append(
+                f"作用域 '{mod_name}' 中实例 '{ep['instance']}' 的端口 '{ep['port']}' 接口方向未完全确认，仅保留可核实的成员。"
+            )
+        for name, member in role["members"].items():
+            direction = member["direction"]
+            if direction == "inout":
+                target = bidirs
+            elif (direction == "input") == boundary:
+                target = drivers
+            else:
+                target = sinks
+            target[f"{net}.{name}"].append(
+                {
+                    **ep,
+                    "port": ep["port"] + "." + name,
+                    "width_bits": member["width_bits"],
+                }
+            )
+
+    for name, port in mod_data["interface_ports"].items():
+        bind_interface(
+            name,
+            port,
+            {
+                "instance": mod_name,
+                "module": mod_name,
+                "kind": "boundary",
+                "port": name,
+            },
+        )
 
     # 1. 顶层（当前作用域）端口作为外部边界端点
     for p in mod_data["ports"]:
@@ -382,6 +454,14 @@ def derive_scope(
                 "kind": "instance",
                 "width_bits": pin["width_bits"],
             }
+            if "interface" in pin:
+                if pin["kind"] == "net":
+                    bind_interface(pin["refs"][0], pin, ep)
+                else:
+                    warnings.append(
+                        f"作用域 '{mod_name}' 中实例 '{ep['instance']}' 的端口 '{ep['port']}' 接口表达式无法确认。"
+                    )
+                continue
             pdir = pin["direction"]
             for ref in pin["refs"]:
                 if pdir == "output":
@@ -488,6 +568,7 @@ def derive_scope(
     return {
         "module": mod_name,
         "nodes": nodes,
+        "interface_bindings": dict(bindings),
         "edges": edges,
         "assigns": mod_data.get("assigns", []),
     }
@@ -545,6 +626,7 @@ def build_ir_raw(
         raise RuntimeError("Verilator AST 中未找到任何模块。")
 
     # 先建立 addr -> 模块名与端口方向映射
+    roles = interface_roles(raw_modules, type_map)
     mod_addr_to_name: dict[str, str] = {}
     port_by_addr = {}
     mod_port_info: dict[str, dict[str, dict[str, Any]]] = {}
@@ -555,6 +637,24 @@ def build_ir_raw(
             mod_addr_to_name[m["addr"]] = m_name
         p_info: dict[str, dict[str, Any]] = {}
         for st in m.get("stmtsp", []):
+            if (
+                st.get("type") == "VAR"
+                and st.get("varType") == "IFACEREF"
+                and st.get("declDirection") in ("INPUT", "OUTPUT", "INOUT")
+            ):
+                dtype = type_map.get(st.get("dtypep"), {})
+                members, complete = roles.get(dtype.get("modportp"), ({}, False))
+                if st.get("addr"):
+                    port_by_addr[st["addr"]] = st["name"]
+                p_info[st["name"]] = {
+                    "interface": {
+                        "type": dtype.get("ifaceName"),
+                        "modport": dtype.get("modportName"),
+                        "members": members,
+                        "complete": complete,
+                    }
+                }
+                continue
             if st.get("type") == "VAR" and st.get("direction") in (
                 "INPUT",
                 "OUTPUT",
@@ -652,6 +752,11 @@ def build_ir_raw(
                             "port": port_name,
                             "direction": pdir,
                             "kind": kind,
+                            **(
+                                {"interface": sp["interface"]}
+                                if "interface" in sp
+                                else {}
+                            ),
                             "refs": refs,
                             "raw_expr": raw_expr,
                             "width_bits": w_bits,
@@ -688,6 +793,9 @@ def build_ir_raw(
             "level": level,
             "loc": m.get("loc", ""),
             "parameters": parameters,
+            "interface_ports": {
+                k: v for k, v in mod_port_info[m_name].items() if "interface" in v
+            },
             "ports": ports,
             "instances": instances,
             "assigns": assigns,
@@ -765,10 +873,7 @@ def brief(raw):
             kind = raw["modules"].get(inst["module_type"], {}).get("kind")
             counts = interfaces if kind == "IFACE" else children
             counts[inst["orig_module_type"]] += 1
-        if interfaces:
-            hints.append(
-                f"{name} 含 interface，连接可能不完整，请核对 modport 和端口映射。"
-            )
+
         modules[name] = {
             "type": mod["orig_name"],
             "ports": groups,
@@ -778,6 +883,7 @@ def brief(raw):
             "parameters": [p["name"] for p in mod["parameters"]],
             "children": dict(children),
             "interfaces": dict(interfaces),
+            "interface_ports": mod["interface_ports"],
             "kind": mod["kind"],
         }
         for child, count in children.items():
@@ -790,6 +896,15 @@ def brief(raw):
         return modules.get(pin["module"], {}).get("type", pin["module"])
 
     for scope, data in raw["scopes"].items():
+        single = [
+            net
+            for net, pins in data["interface_bindings"].items()
+            if len(pins) == 1 and pins[0]["kind"] == "instance"
+        ]
+        if single:
+            hints.append(
+                f"{scope} 有 {len(single)} 条接口仅见一个实例端点（如 {single[0]}），请核对本地逻辑、赋值及跨层连接。"
+            )
         pairs = defaultdict(dict)
         sinks = defaultdict(set)
         for edge in data["edges"]:
@@ -825,6 +940,11 @@ def brief(raw):
         "parse_warnings": raw["parse_warnings"],
         "modules": modules,
         "connections_summary": connections,
+        "interface_bindings": {
+            name: scope["interface_bindings"]
+            for name, scope in raw["scopes"].items()
+            if scope["interface_bindings"]
+        },
         "hints": hints,
     }
 
@@ -859,6 +979,17 @@ def markdown(data):
             parts.append(
                 f"{direction} ×{group['count']} ({examples(group['examples'])})"
             )
+        if mod["interface_ports"]:
+            roles = Counter(
+                (p["interface"]["type"], p["interface"]["modport"])
+                for p in mod["interface_ports"].values()
+            )
+            parts.append(
+                "接口端口 "
+                + ", ".join(
+                    f"{typ}.{role or '?'} ×{n}" for (typ, role), n in roles.items()
+                )
+            )
         if mod["interfaces"]:
             parts.append(
                 "接口 " + ", ".join(f"{k} ×{v}" for k, v in mod["interfaces"].items())
@@ -876,6 +1007,25 @@ def markdown(data):
                 f"- {group['from']} {arrow} {group['to']} ({group['signal_count']}) · "
                 + examples(group["examples"])
             )
+    other = []
+    uncertain = Counter()
+    ports = Counter()
+    for msg in data["parse_warnings"]:
+        match = re.match(
+            r"作用域 '([^']+)' 中实例 '[^']+' 的端口 '([^']+)' (?:接口|方向未知)", msg
+        )
+        if match:
+            uncertain[match[1]] += 1
+            ports[match[2].split("[")[0]] += 1
+        else:
+            other.append(msg)
+    if uncertain:
+        other.append(
+            f"端口连接未完全确认：{sum(uncertain.values())} 条，涉及 {len(uncertain)} 个作用域，顶层 {uncertain[data['top_module']]} 条。常见端口："
+            + "、".join(k for k, _ in ports.most_common(5))
+            + "。请查看 JSON 中的 parse_warnings。"
+        )
+    data = {**data, "parse_warnings": other}
     for title, key in [("提示", "hints"), ("解析警告", "parse_warnings")]:
         if data[key]:
             lines.extend(["", "## " + title, ""] + ["- " + w for w in data[key]])

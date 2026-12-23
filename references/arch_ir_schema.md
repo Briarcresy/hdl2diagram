@@ -94,7 +94,8 @@ python3 "$SKILL_DIR/scripts/parse_verilog.py" --top spi_host_core -I path/to/occ
 
 2. **`modules[*].ports` 与 `parameters`（边界规格与可配置参数）**
    - `parameters` 只列名称，`parameter_values` 仅列前端已求值的常量。结合实例覆盖和 `ports.*.examples` 确认位宽。`?` 表示未知，非打包数组需另查维度。
-   - `interfaces` 单列接口实例，不计入 `children`。遇到 `IFACE` 或端口方向未知时，回查 modport 和实例端口映射。
+   - `interfaces` 单列接口实例，不计入 `children`。`interface_ports` 记录接口形参和 modport。JSON 中的 `interface_bindings[作用域][接口实例名]` 按数组下标分别列出端点和成员方向。方向以端口所属模块为准，在模块边界按相反视角连线。仅在同一作用域、同一接口实例、同一成员上匹配驱动与接收端。
+   - `complete` 只表示角色成员可解析。单端接口可能接入本地逻辑、宏展开的赋值或跨层通路，需查 RTL 确认另一端。未明确的方向不生成连线。Markdown 合并重复端口诊断，JSON 的 `parse_warnings` 保留明细。
 
 3. **`connections_summary`（作用域内粗粒度连接概览）**
    - 按作用域汇总子模块类型之间及与外部边界（`boundary`）之间的有向/双向连接信号数（`signal_count`）与代表性线网位宽（`examples`）。

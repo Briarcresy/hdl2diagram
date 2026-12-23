@@ -58,6 +58,32 @@ rc, out = svg("bad_hard_rules.svg", "--warn-instance-names")
 check("svg_check: 实例名警告", any("u_core_inst" in w for w in out["warnings"]), out)
 
 if shutil.which("verilator"):
+    r = run("scripts/parse_verilog.py", "--brief", FIX / "interfaces.sv")
+    data = json.loads(r.stdout)
+    links = data["interface_bindings"]["top"]
+    check("数组接口独立绑定", len(links["link[0]"]) == 1 and len(links["link[1]"]) == 2)
+    check(
+        "modport 请求和响应方向",
+        {
+            (e["from"], e["to"], tuple(e["examples"]))
+            for e in data["connections_summary"]["top"]
+        }
+        == {("src", "dst", ("link[1].req",)), ("dst", "src", ("link[1].ack",))},
+    )
+    check("接口边界转发", len(data["connections_summary"]["dst"]) == 2)
+    check(
+        "未声明角色保留诊断",
+        not links["unknown"][0]["complete"]
+        and any("未完全确认" in w for w in data["parse_warnings"]),
+    )
+    r = run(
+        "scripts/parse_verilog.py", "--brief", "--format", "md", FIX / "interfaces.sv"
+    )
+    check(
+        "接口摘要区分单端与未知方向",
+        "仅见一个实例端点" in r.stdout and "端口连接未完全确认" in r.stdout,
+    )
+
     # parse_verilog
     r = run("scripts/parse_verilog.py", "--brief", "--format", "md", FIX / "pkg_order")
     check(
