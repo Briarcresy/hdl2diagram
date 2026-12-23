@@ -326,7 +326,6 @@ MUX 和 DEMUX 均为 **64 × 80**，Arbiter 为 **64 × 64**。两种梯形互�
 | 图元 | 输入锚点 | 输出锚点 |
 |---|---|---|
 | SRAM / DRAM | 请求 `(0,50)` | 读出数据 `(144,50)` |
-| 双 Bank SRAM | 两路请求 `(42,0)`、`(102,0)` | 两路读出数据 `(42,80)`、`(102,80)` |
 | ROM | 只读地址 `(0,50)` | 读出数据 `(144,50)` |
 | RegFile | 写端口 `(0,22)`、`(0,58)`，读地址 `(52,0)`、`(92,0)` | 读数据 `(144,22)`、`(144,58)` |
 | Cache | 查询 `(0,50)` | 响应 `(144,50)` |
@@ -347,20 +346,6 @@ SRAM、DRAM 和 ROM 共用阵列轮廓，中央图标分别表示双反相器锁
   <circle cx="67.5" cy="58" r="1.5"/>
 </g>
 ```
-
-### Banked SRAM · 多存储体
-
-```svg
-<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <rect x="12" y="8" width="120" height="64"/>
-  <path d="M42 0 V8 M102 0 V8 M42 72 V80 M102 72 V80 M72 8 V72"/>
-  <path d="M12 28 H132 M12 39 H132 M12 50 H132 M12 61 H132" stroke-width="0.8"/>
-  <text x="42" y="22" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Bank 0</text>
-  <text x="102" y="22" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Bank 1</text>
-</g>
-```
-
-每个 Bank 占一列，独立端口沿列中心上下对齐。若多个 Bank 共用接口，应在外侧画出实际的选路或仲裁逻辑。
 
 ### ROM · 只读存储器
 
