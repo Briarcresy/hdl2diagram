@@ -162,7 +162,7 @@
 
 **72 × 60**。两个操作数分别接 `(0,14)`、`(0,46)`，结果接 `(72,30)`。专用加法器可将 `ALU` 替换为 `+`。若要突出运算选择，在组内补入 `<path d="M36 60 V49"/>`，选择端接 `(36,60)`。
 
-### Shifter · 移位器
+### Left Shift · 左移器
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
@@ -172,7 +172,17 @@
 </g>
 ```
 
-数据接 `(0,24)`，移位量接 `(36,48)`。图示左移 `<<`，右移 `>>` 时只给最后一条路径加 `transform="rotate(180 36 24)"`。固定移位可删去 `M36 44 V48`。
+### Right Shift · 右移器
+
+```svg
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <circle cx="36" cy="24" r="20"/>
+  <path d="M0 24 H16 M36 44 V48 M56 24 H72"/>
+  <path d="M38 17 L46 24 38 31 M27 17 L35 24 27 31" stroke-width="2"/>
+</g>
+```
+
+两个移位器均从 `(0,24)` 输入数据，移位量接 `(36,48)`，结果从 `(72,24)` 输出。双尖角表示位移方向。固定移位可删去 `M36 44 V48`。需要区分逻辑右移与算术右移时，在图元外注明高位填充方式。
 
 ### Comparator · 比较器
 
@@ -188,7 +198,7 @@
 
 ## 3. 选择、分发与互联
 
-MUX 为 **64 × 80**，DEMUX 和 Arbiter 为 **64 × 64**。梯形的长边接多路，短边接单路，选择端接下斜边中点。MUX 和 DEMUX 中央分别写 `MUX` 和 `DEMUX`，不标路数比。若需区分用途，可将 `PC MUX` 等功能名称分两行居中排布。分发到选定的一路用 DEMUX，同时送往所有目的端用带分支点的广播线。
+MUX 和 DEMUX 均为 **64 × 80**，Arbiter 为 **64 × 64**。两种梯形互为镜像，长边接多路，短边接单路，选择端接下斜边中点。梯形内部留白，不加文字或箭头。分发到选定的一路用 DEMUX，同时送往所有目的端用带分支点的广播线。
 
 ### MUX · 多路选择器
 
@@ -197,23 +207,22 @@ MUX 为 **64 × 80**，DEMUX 和 Arbiter 为 **64 × 64**。梯形的长边接�
   <polygon points="17,2 47,18 47,62 17,78"/>
   <path d="M0 20 H17 M0 60 H17"/>
   <path d="M47 40 H64 M32 70 V80"/>
-  <text x="32" y="43.5" text-anchor="middle" font-size="10" fill="currentColor" stroke="none">MUX</text>
 </g>
 ```
 
 默认两路输入接 `(0,20)`、`(0,60)`，输出接 `(64,40)`，选择端接 `(32,80)`。用 `symbols.py mux --inputs N` 调整输入数。第 i 路纵坐标为 `y=80(i+0.5)/N`（i 从 0 起，N ≥ 2），四路时为 10、30、50、70。按实际选择极性连接，不在图元内标输入编号。端口过密时加高梯形。
 
-### DEMUX 1:N · 一分多
+### DEMUX · 分路器
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <polygon points="12,16 52,4 52,60 12,48"/>
-  <path d="M0 32 H12 M52 8 H64 M52 24 H64 M52 40 H64 M52 56 H64 M32 54 V64"/>
-  <text x="32" y="35" text-anchor="middle" font-size="9" fill="currentColor" stroke="none">DEMUX</text>
+  <polygon points="17,18 47,2 47,78 17,62"/>
+  <path d="M0 40 H17"/>
+  <path d="M47 20 H64 M47 60 H64 M32 70 V80"/>
 </g>
 ```
 
-四路示例从 `(0,32)` 输入，在 `x=64` 输出，纵坐标为 8、24、40、56，选择端接 `(32,64)`。改为 N 路时，令第 i 路的 `y=8+48i/(N−1)`（i 从 0 起，N ≥ 2）。端口过密时加高梯形。
+输入接 `(0,40)`，默认两路输出接 `(64,20)`、`(64,60)`，选择端接 `(32,80)`。用 `symbols.py demux --outputs N` 调整输出数。输出端纵坐标按 MUX 输入端的公式计算。
 
 ### Arbiter · 仲裁器
 
@@ -233,12 +242,16 @@ MUX 为 **64 × 80**，DEMUX 和 Arbiter 为 **64 × 64**。梯形的长边接�
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
   <rect x="12" y="4" width="104" height="56"/>
   <path d="M0 16 H12 M0 48 H12 M116 16 H128 M116 48 H128"/>
-  <path d="M20 16 V48 L56 16 V48 Z" stroke-width="0.8" stroke-opacity="0.65"/>
-  <text x="86" y="36" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">Xbar</text>
+  <path d="M23 20 H58 M23 44 H58 M23 20 L58 44 M23 44 L58 20" stroke-width="1.1"/>
+  <circle cx="23" cy="20" r="2.3" fill="currentColor"/>
+  <circle cx="58" cy="20" r="2.3" fill="currentColor"/>
+  <circle cx="23" cy="44" r="2.3" fill="currentColor"/>
+  <circle cx="58" cy="44" r="2.3" fill="currentColor"/>
+  <text x="87" y="36" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">Xbar</text>
 </g>
 ```
 
-**128 × 64**。左侧输入接 `(0,16)`、`(0,48)`，右侧输出接 `(128,16)`、`(128,48)`。内部交叉线表示可选路由，交点不加实心圆。扩展时两侧按实际输入、输出路数分别排布。
+**128 × 64**。左侧输入接 `(0,16)`、`(0,48)`，右侧输出接 `(128,16)`、`(128,48)`。四个圆点表示路由端点，直线和斜线分别表示直通与交叉两种可选路径。中央交点不相连。扩展时两侧按实际输入、输出路数分别排布。
 
 ## 4. 时序与缓冲
 
@@ -299,14 +312,12 @@ MUX 为 **64 × 80**，DEMUX 和 Arbiter 为 **64 × 64**。梯形的长边接�
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
   <rect x="12" y="4" width="120" height="48"/>
   <path d="M0 37 H12 M132 37 H144"/>
-  <path d="M12 22 H132 M32 22 V52 M52 22 V52 M92 22 V52 M112 22 V52" stroke-width="0.8"/>
-  <path d="M72 4 V52" stroke-dasharray="4 3"/>
-  <text x="42" y="17" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Wr Clk</text>
-  <text x="102" y="17" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Rd Clk</text>
+  <path d="M12 22 H132 M32 22 V52 M52 22 V52 M72 22 V52 M92 22 V52 M112 22 V52" stroke-width="0.8"/>
+  <text x="72" y="17" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Async FIFO</text>
 </g>
 ```
 
-两种 FIFO 均为 **144 × 56**，写入端接 `(0,37)`，读出端接 `(144,37)`。异步队列的竖虚线区分读写时钟域，不表示存储容量对半分配。无需展开同步逻辑时，保留这条分界线和两侧域名即可。
+两种 FIFO 共用 **144 × 56** 的队列样式，只用 `Sync FIFO` 和 `Async FIFO` 区分。写入端接 `(0,37)`，读出端接 `(144,37)`。需要强调跨时钟域时，在写入端和读出端外侧标明实际时钟域。
 
 ## 5. 存储器与缓存
 

@@ -26,6 +26,14 @@ ALIASES = {
     "mux 2:1": "mux",
     "mux n": "mux",
     "mux n:1": "mux",
+    "demux 1:n": "demux",
+    "demultiplexer": "demux",
+    "一分多": "demux",
+    "shift": "left shift",
+    "shifter": "left shift",
+    "移位器": "left shift",
+    "lshift": "left shift",
+    "rshift": "right shift",
     "adder": "adder",
     "add": "adder",
     "mac": "mac",
@@ -64,7 +72,7 @@ def load(path=LIBRARY):
                 )
             )
     notes = {item[1]: item[-1] for item in items}
-    shared = {"Sync FIFO": "Async FIFO"}
+    shared = {"Sync FIFO": "Async FIFO", "Left Shift": "Right Shift"}
     return [
         (*item[:-1], item[-1] or notes.get(shared.get(item[1]), "")) for item in items
     ]
@@ -101,6 +109,7 @@ def main(argv=None):
     )
     ap.add_argument("name", nargs="?", help="符号名，如 adder、mux、sync fifo")
     ap.add_argument("--inputs", type=int, help="MUX 输入数，默认 2，至少 2")
+    ap.add_argument("--outputs", type=int, help="DEMUX 输出数，默认 2，至少 2")
     ap.add_argument("--list", action="store_true", help="列出全部符号")
     ap.add_argument("--info", action="store_true", help="同时输出尺寸与端口坐标说明")
     ap.add_argument("--x", type=float, default=0)
@@ -132,15 +141,20 @@ def main(argv=None):
         title, name, sec, svg, intro, note = find(items, args.name)
         if args.inputs is not None and (name != "MUX" or args.inputs < 2):
             ap.error("--inputs 仅用于 MUX，输入数至少为 2")
-        if name == "MUX":
-            # 旧版多选一查询仍默认生成四路输入。
-            n = args.inputs or (
-                4 if args.name.strip().lower() in ("mux n", "mux n:1") else 2
-            )
+        if args.outputs is not None and (name != "DEMUX" or args.outputs < 2):
+            ap.error("--outputs 仅用于 DEMUX，输出数至少为 2")
+        if name in ("MUX", "DEMUX"):
+            mux = name == "MUX"
+            legacy = args.name.strip().lower() in ("mux n", "mux n:1", "demux 1:n")
+            n = (args.inputs if mux else args.outputs) or (4 if legacy else 2)
             if n != 2:
-                leads = " ".join(f"M0 {80 * (i + 0.5) / n:g} H17" for i in range(n))
-                svg = svg.replace("M0 20 H17 M0 60 H17", leads)
-            note += f" 本次生成 {n} 路输入。"
+                template = "M0 {:g} H17" if mux else "M47 {:g} H64"
+                baseline = template.format(20) + " " + template.format(60)
+                leads = " ".join(template.format(80 * (i + 0.5) / n) for i in range(n))
+                if baseline not in svg:
+                    ap.error("当前符号库缺少可调整的多路端口")
+                svg = svg.replace(baseline, leads)
+            note += f" 本次生成 {n} 路{'输入' if mux else '输出'}。"
         fragment = render(svg, args.x, args.y, args.scale, args.color, args.ident)
         ET.fromstring(fragment)
     except (KeyError, OSError, ET.ParseError) as exc:

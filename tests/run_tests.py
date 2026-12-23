@@ -216,9 +216,9 @@ for alias in ("dff", "reg", "register", "flop", "pe", "PE"):
 for name, expected in [("sync fifo", "(144,37)"), ("mux n:1", "10、30、50、70")]:
     check(name, expected in run("scripts/symbols.py", name, "--info").stdout)
 for name, labels in [
-    ("mux", ["MUX"]),
-    ("mux n:1", ["MUX"]),
-    ("demux", ["DEMUX"]),
+    ("mux", []),
+    ("mux n:1", []),
+    ("demux", []),
     ("encoder", ["Encoder"]),
     ("decoder", ["Decoder"]),
     ("arbiter", ["Arbiter"]),
@@ -244,6 +244,37 @@ for n, alias in [(2, "mux 2:1"), (4, "mux n:1"), (8, None)]:
 check(
     "MUX 拒绝单路输入",
     run("scripts/symbols.py", "mux", "--inputs", "1").returncode != 0,
+)
+sync = run("scripts/symbols.py", "sync fifo").stdout
+async_fifo = run("scripts/symbols.py", "async fifo").stdout
+check(
+    "FIFO 仅标签不同",
+    "Sync FIFO" in sync and sync.replace("Sync FIFO", "Async FIFO") == async_fifo,
+)
+left = run("scripts/symbols.py", "left shift").stdout
+right = run("scripts/symbols.py", "right shift").stdout
+check(
+    "移位方向",
+    "L26 24" in left
+    and "L46 24" in right
+    and run("scripts/symbols.py", "shifter").stdout == left,
+)
+demux = run("scripts/symbols.py", "demux").stdout
+check("DEMUX 镜像双输出", "17,18 47,2 47,78 17,62" in demux and demux.count("H64") == 2)
+four = run("scripts/symbols.py", "demux", "--outputs", "4").stdout
+check(
+    "DEMUX 四输出兼容旧名称",
+    four.count("H64") == 4 and four == run("scripts/symbols.py", "demux 1:n").stdout,
+)
+check(
+    "DEMUX 拒绝单路输出",
+    run("scripts/symbols.py", "demux", "--outputs", "1").returncode != 0,
+)
+xbar = run("scripts/symbols.py", "xbar").stdout
+check(
+    "Xbar 直通和交叉",
+    xbar.count("<circle") == 4
+    and "M23 20 H58 M23 44 H58 M23 20 L58 44 M23 44 L58 20" in xbar,
 )
 ff = ET.fromstring(run("scripts/symbols.py", "dff").stdout).find(".//rect")
 check("D-FF 窄版", float(ff.get("width")) < float(ff.get("height")))
