@@ -1,6 +1,6 @@
 # 硬件符号库
 
-> 也可用 `python3 scripts/symbols.py <名称>` 直接取出下列符号的 SVG 并设置位置、缩放与颜色（`--list` 查看全部）。
+> 优先用 `python3 "$SKILL_DIR/scripts/symbols.py" 名称 --info` 提取单个图元及局部坐标。需要修改内部结构时，再按标题查找对应片段。
 
 按需复制一个完整的 `<g>`，放入主图的 SVG 根元素中。按 RTL 选择图元和端口，槽数、行数和端口数均为示例。配色与字体沿用[主图样式](visual_style.md)，跨模块连线参考[总线画法](bus_patterns.md)。
 
