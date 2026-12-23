@@ -20,11 +20,15 @@ def access(nodes, names):
     for ref in walk(nodes):
         if ref["type"] == "VARREF":
             name = names.get(ref.get("varp"), ref.get("name"))
-            mode = ref.get("access", "RD")
-            if mode != "WR":
-                reads[name] = None
-            if mode != "RD":
-                writes[name] = None
+        elif ref["type"] == "VARXREF" and ref.get("addr") in names:
+            name = names[ref["addr"]]
+        else:
+            continue
+        mode = ref.get("access", "RD")
+        if mode != "WR":
+            reads[name] = None
+        if mode != "RD":
+            writes[name] = None
     return list(reads), list(writes)
 
 
@@ -116,6 +120,10 @@ def expression(nodes, names, types):
         kind = n["type"]
         if kind == "VARREF":
             return names.get(n.get("varp"), n["name"])
+        if kind == "VARXREF":
+            if n.get("addr") in names:
+                return names[n["addr"]]
+            raise ValueError(f"{n.get('dotted', '?')}.{n['name']}")
         if kind == "CONST":
             return n["name"]
         if kind in BINARY:
@@ -163,7 +171,7 @@ def expression(nodes, names, types):
     op = nodes[0]["type"] if len(nodes) == 1 else "LIST"
     try:
         text = fmt(nodes)
-        kind = {"VARREF": "net", "CONST": "const"}.get(op, "expr")
+        kind = {"VARREF": "net", "VARXREF": "net", "CONST": "const"}.get(op, "expr")
     except (ValueError, KeyError, TypeError) as exc:
         text, kind = f"? {exc}({', '.join(refs)})", "unknown"
     return dict(kind=kind, op=op, raw_expr=text, refs=refs, reads=reads, writes=writes)
