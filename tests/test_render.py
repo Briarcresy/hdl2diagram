@@ -9,6 +9,7 @@ import xml.etree.ElementTree as ET
 
 from test_structure import parse
 from design_view import build_view
+from design_layout import layout
 from render_design import render
 from svg_check import inspect, local, route_points
 
@@ -33,6 +34,20 @@ class Render(unittest.TestCase):
         self.assertEqual(
             [el.text for el in root.iter() if el.text == "channel"], ["channel"] * 2
         )
+
+    def test_stages_and_source(self):
+        v = build_view(parse("stages"))
+        nodes = {n["name"]: n for n in v["nodes"] if n["kind"] == "instance"}
+        for order, fixed in [
+            (["first", "second", "last"], []),
+            (["last", "first", "second"], [["last"], ["first"], ["second"]]),
+        ]:
+            blocks = layout(v, fixed)["blocks"]
+            positions = [blocks[nodes[key]["id"]].x for key in order]
+            self.assertTrue(positions[0] < positions[1] < positions[2])
+        svg = ET.fromstring(render(v))
+        for n in nodes.values():
+            self.assertEqual(svg.find(f".//*[@id='src-{n['id']}']").text, n["source"])
 
     def test_user_layout(self):
         v = build_view(parse("duplex"))

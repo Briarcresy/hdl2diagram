@@ -125,6 +125,10 @@ class Drawing:
                 self.view["module"],
                 *self.view["params"],
                 *("-D " + d for d in self.view["config"]["defines"]),
+                *(
+                    f"interface {i['type']} {i['name']}"
+                    for i in self.view["interfaces"]
+                ),
             ]
         )
         visible = "".join(
@@ -166,6 +170,8 @@ class Drawing:
             self.text(field + "-" + k, node[field], k)
         for i, param in enumerate(node["params"]):
             self.text(f"param-{k}-{i}", param, k)
+        if node["kind"] == "instance" and node["source"]:
+            self.text("src-" + k, node["source"], k)
         if node["child_page"]:
             self.text("child-" + k, f"p.{node['child_page']}", k)
         elif "child-" + k in self.ids:

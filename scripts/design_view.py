@@ -290,7 +290,12 @@ class Sheet:
             inst["source"],
             parameters(sub) if sub else [],
         )
-        if not sub:
+        if sub:
+            contents = self.raw["scopes"].get(inst["module_type"], {})
+            node["has_clocked_logic"] = any(
+                a["kind"] == "seq" for a in contents.get("assigns", ())
+            )
+        else:
             self.issues.append(f"{name} 找不到模块定义")
         decls = declarations(sub) if sub else {}
         pins = {p["port"]: p for p in inst["pins"]}
