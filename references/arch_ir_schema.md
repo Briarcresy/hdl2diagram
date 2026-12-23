@@ -7,7 +7,7 @@
 在用户工程目录调用，`SKILL_DIR` 指向技能根目录。
 
 ```sh
-python3 "$SKILL_DIR/scripts/parse_verilog.py" [--top TOP] [-I DIR]... [-D MACRO]... [-f FILELIST]... [--brief] [--format json|md] [-o OUT] [INPUT...]
+python3 "$SKILL_DIR/scripts/parse_verilog.py" [--top TOP] [-I DIR]... [-D MACRO]... [-f FILELIST]... [--snapshot-root DIR] [--brief] [--format json|md] [-o OUT] [INPUT...]
 ```
 
 源码按给定顺序读取，`-f` 在原位置展开。列表内可使用带引号的路径、嵌套的 `-f` 或 `-F`，路径均相对于所在列表。支持 `-I inc`、`-D WIDTH=4` 及其紧凑写法，宏和包含目录对本次调用全局生效。遇到不支持的选项，请按行号核对构建脚本。仅扫描目录时会根据 `包名::成员` 推测依赖顺序，无法准确判断条件编译分支。
@@ -21,6 +21,7 @@ python3 "$SKILL_DIR/scripts/parse_verilog.py" [--top TOP] [-I DIR]... [-D MACRO]
 | `--top TOP` | 显式指定顶层模块名（例如 `--top tinyriscv_soc_top`）；省略时自动推断未被引用的顶层模块 |
 | `-I DIR` | 头文件（`` `include ``）额外搜索路径，可重复指定多次（如 `-I rtl/include -I common/`） |
 | `-D MACRO` | 预处理宏定义，可重复指定多次（如 `-D WIDTH=32 -D SYNTHESIS`） |
+| `--snapshot-root DIR` | [多 Agent 解析](collaboration.md#start)时，给完整 IR 附加快照标识 `snapshot.id`、公共源目录相对路径 `snapshot.base` 和编译配置等信息的校验值 `snapshot.build`。所有编译输入应在快照内，结果在外。不能与 `--brief` 或 `--from-ir` 同用 |
 | `--brief` | 按模块类型汇总端口、子模块计数、连接概览与抽象提示，不能代替设计图所需的完整 IR |
 | `--from-ir FILE` | 搭配 `--brief` 从同次完整 IR 取摘要，不再读取 RTL 或重新配置宏 |
 | `--format json\|md` | `--brief` 概览输出格式：`md` 生成易读的 Markdown 摘要；`json` 生成结构化摘要。省略该选项时，输出文件名以 `.md` 结尾则生成 Markdown，其余情况生成 JSON |

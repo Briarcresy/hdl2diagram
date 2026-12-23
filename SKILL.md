@@ -1,13 +1,15 @@
 ---
 name: rtl2diagram
-description: 根据 Verilog 或 SystemVerilog RTL 绘制可编辑 SVG。设计模式用于编写和审查 RTL，逐实例核对模块类型、端口与信号接线。展示模式用于论文、报告和 PPT，提炼硬件架构与数据通路。Use for RTL schematics, module instance and port connectivity diagrams, or publication-quality hardware architecture figures.
+description: 根据 Verilog 或 SystemVerilog RTL 绘制可编辑 SVG。设计模式用于编写和审查 RTL，逐实例核对模块类型、端口与信号接线。展示模式用于论文、报告和 PPT，提炼硬件架构与数据通路。支持单 Agent 绘图和多 Agent 分工、独立审图。Use for RTL schematics, module instance and port connectivity diagrams, or publication-quality hardware architecture figures.
 ---
 
 # RTL 设计图与展示图
 
 ## 选择模式
 
-优先采用用户指定的模式。只读对应指南，按任务需要查阅其中的专题。
+**已收到角色派工单时**，直接按[角色职责](references/collaboration.md#roles)处理 `task.json` 指定的任务。只交回本角色的产物，不另行派工。
+
+用户指定的模式优先。只读对应指南，按任务需要查阅其中的专题。
 
 | 用户的目标 | 使用的指南 | 图中保留什么 |
 |---|---|---|
@@ -18,11 +20,21 @@ description: 根据 Verilog 或 SystemVerilog RTL 绘制可编辑 SVG。设计�
 - 用途不明时先问“需要逐实例核对接线的设计图，还是用于论文或汇报的展示图？”不要根据工程规模猜测。
 - 明确指定设计模式，即使放进 PPT，也要保留实例与接线，可通过分页和字号适应投影。若还要求隐藏所有实例名，说明这会妨碍逐实例定位，询问哪项优先。
 
+## 选择协作方式
+
+出图模式决定画什么，协作方式决定由谁完成。两者独立，优先遵守用户的选择和宿主的权限限制。
+
+- `multi-agent`（多 Agent）由主 Agent 按[协作流程](references/collaboration.md)调用真实的工作与审查 Agent。先读该流程，再做第 1 步。两种图复用同一次解析，各自完成视图、绘制和双人审查。
+- `single-agent`（单 Agent）由当前 Agent 按下文完成全流程和自检，无需派工包或书面审查报告。
+- `auto`（默认）在两种图都要、层次复杂或需要独立复核时，优先采用多 Agent。小范围单图通常由一个 Agent 完成。
+
+无法委派或隔离时说明限制。`auto` 可转单 Agent 自检。用户明确要求多 Agent 时，先完成可独立开展的解析等工作，说明尚缺哪些角色，不能将自检称为独立审查。
+
 ## 1. 核实 RTL 和配置
 
 确认顶层、文件列表、参数覆盖、编译宏和实际生效的分支。两种模式都须忠于 RTL。源码或配置变化后重新解析，不能仅凭结构摘要值判断行为是否变化。
 
-在用户工程目录执行以下命令。`SKILL_DIR` 指向本技能根目录的绝对路径。将 `TOP`、`files.f` 和输出名替换为实际值，也可用源码文件或目录代替 `-f files.f`。已有输出请另取文件名。
+以下为单 Agent 命令，在用户工程目录执行。多 Agent 由解析者按[快照流程](references/collaboration.md#start)执行一次。`SKILL_DIR` 指向本技能根目录的绝对路径。将 `TOP`、`files.f` 和输出名替换为实际值，也可用源码文件或目录代替 `-f files.f`。已有输出请另取文件名。
 
 ### 设计图：生成完整 IR
 
@@ -65,4 +77,4 @@ python3 "$SKILL_DIR/scripts/parse_verilog.py" --from-ir "$RUN/hardware.json" --b
 
 ## 4. 交付
 
-默认用 `TOP.design.svg` 与 `TOP.presentation.svg` 区分两种图。按用户要求交付 SVG 或 PNG。说明图纸范围、主要源码、配置、校验与目检结果，列出未确认项。临时 IR、校样切片等无需随图交付。
+默认用 `TOP.design.svg` 与 `TOP.presentation.svg` 区分两种图。按用户要求交付 SVG 或 PNG。说明图纸范围、主要源码、配置、校验与目检结果，列出未确认项。多 Agent 交付前核对[每个分支的审查结论](references/collaboration.md#finish)，如实列明未完成的核验。临时 IR、派工包和校样切片等无需随图交付。

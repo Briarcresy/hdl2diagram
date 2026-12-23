@@ -451,7 +451,7 @@ with tempfile.TemporaryDirectory() as directory:
 
 print(f"\n{sum(results)}/{len(results)} 通过")
 # 将同一入口用于解析、设计视图与实际出图。缺少外部工程时由 unittest 列出跳过项。
-print("开始运行解析与设计图专项测试", flush=True)
+print("开始运行解析、双模式绘图与协作专项测试", flush=True)
 suite = subprocess.run(
     [PY, "-m", "unittest", "discover", "-s", "tests", "-v"], cwd=ROOT
 )
