@@ -39,7 +39,6 @@ class StructureTest(unittest.TestCase):
                 },
             )
 
-    @unittest.expectedFailure
     def test_generated_paths(self):
         raw = parse("paths")
         inst = raw["modules"]["paths"]["instances"]
@@ -55,6 +54,11 @@ class StructureTest(unittest.TestCase):
         )
         self.assertEqual({i["orig_module_type"] for i in inst}, {"tap"})
         self.assertEqual([i["pins"][0]["width_bits"] for i in inst], [2, 2, 2, 2, 4])
+        self.assertEqual(inst[0]["source"], "paths.sv:8")
+        self.assertNotEqual(inst[0]["module_type"], inst[-1]["module_type"])
+        self.assertEqual(
+            raw["modules"][inst[0]["module_type"]]["parameters"][0]["name"], "W"
+        )
         for j in (0, 1):
             wire = f"lane[{j}].link"
             self.assertEqual(inst[2 * j]["pins"][1]["refs"], [wire])
