@@ -219,6 +219,8 @@ for name, labels in [
     ("mux", ["D0", "MUX", "D1"]),
     ("mux n:1", ["MUX"]),
     ("counter", ["Counter"]),
+    ("mac", ["MAC"]),
+    ("alu", ["ALU"]),
 ]:
     group = ET.fromstring(run("scripts/symbols.py", name).stdout)
     check(name + " 标签", [t.text for t in group.iter("text")] == labels)

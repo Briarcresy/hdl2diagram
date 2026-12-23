@@ -103,7 +103,7 @@
 
 ## 2. 算术、移位与比较
 
-全部为 **72 × 48**，结果接 `(72,24)`。双操作数 A、B 分别接 `(0,12)`、`(0,36)`，减法和除法按 A − B、A ÷ B 排列。乘加器的第三个操作数 C 从 `(36,48)` 输入。仅在 RTL 确有累加反馈时才画回路。
+除下文的 ALU 外，本节图元均为 **72 × 48**，结果接 `(72,24)`。双操作数 A、B 分别接 `(0,12)`、`(0,36)`，减法和除法按 A − B、A ÷ B 排列。乘加器的第三个操作数 C 从 `(36,48)` 输入。仅在 RTL 确有累加反馈时才画回路。
 
 ### Adder · 加法器
 
@@ -155,7 +155,7 @@
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
   <circle cx="36" cy="24" r="20"/>
   <path d="M0 12 H20 M0 36 H20 M56 24 H72 M36 44 V48"/>
-  <path d="M23 19 L33 29 M23 29 L33 19 M38 24 H50 M44 18 V30" stroke-width="2"/>
+  <text x="36" y="28" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">MAC</text>
 </g>
 ```
 
@@ -163,13 +163,13 @@
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <polygon points="12,2 60,12 60,36 12,46 12,31 24,24 12,17"/>
-  <path d="M0 12 H12 M0 36 H12 M60 24 H72"/>
-  <text x="40" y="28" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">ALU</text>
+  <polygon points="16,2 56,12 56,48 16,58 16,39 26,30 16,21"/>
+  <path d="M0 14 H16 M0 46 H16 M56 30 H72"/>
+  <text x="41" y="34" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">ALU</text>
 </g>
 ```
 
-两个操作数接在缺口两侧。专用加法器可将 `ALU` 替换为 `+`。若要突出运算选择，在组内补入 `<path d="M36 48 V41"/>`，选择端接 `(36,48)`。
+**72 × 60**。两个操作数分别接 `(0,14)`、`(0,46)`，结果接 `(72,30)`。专用加法器可将 `ALU` 替换为 `+`。若要突出运算选择，在组内补入 `<path d="M36 60 V53"/>`，选择端接 `(36,60)`。
 
 ### Shifter · 移位器
 
