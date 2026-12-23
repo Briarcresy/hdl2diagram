@@ -30,7 +30,7 @@ class Render(unittest.TestCase):
         self.assertTrue(
             any(el.get("id", "").startswith("junction-") for el in root.iter())
         )
-        self.assertIn("NC", list(root.itertext()))
+        self.assertIn("NC", list(root.find(".//*[@id='drawing']").itertext()))
         self.assertEqual(
             [el.text for el in root.iter() if el.text == "channel"], ["channel"] * 2
         )

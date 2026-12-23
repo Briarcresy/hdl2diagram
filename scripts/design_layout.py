@@ -3,18 +3,23 @@
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 import math
-import re
 from statistics import mean
 import textwrap
 
+if __package__:
+    from .rtl_timing import name_role
+else:
+    from rtl_timing import name_role
+
 
 def signal_kind(pin):
-    name = pin["label"]
-    if re.search(r"(^|_)(rst|reset)n?(_[ni])?$", name, re.I):
-        return "reset"
-    if re.search(r"(^|_)(clk|clock)(_i)?$", name, re.I):
-        return "clock"
-    return "bus" if (pin["width"] or 1) > 1 or pin.get("unpacked_dims") else "single"
+    if (pin["width"] or 1) > 1 or pin.get("unpacked_dims"):
+        return "bus"
+    if pin.get("signal_role"):
+        return pin["signal_role"]
+    if pin["width"] == 1 and pin["kind"] == "net":
+        return name_role(pin["label"]) or "single"
+    return "single"
 
 
 def port_text(pin):
