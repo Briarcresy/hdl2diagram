@@ -396,24 +396,19 @@ SRAM、DRAM 和 ROM 共用阵列轮廓，中央图标分别表示双反相器锁
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <rect x="12" y="8" width="120" height="64"/>
-  <path d="M0 22 H12 M0 58 H12 M52 0 V8 M92 0 V8 M132 22 H144 M132 58 H144"/>
-  <text x="72" y="23" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">Register File</text>
+  <rect x="28" y="8" width="88" height="64"/>
+  <path d="M0 22 H28 M0 58 H28 M52 0 V8 M92 0 V8 M116 22 H144 M116 58 H144"/>
+  <text x="72" y="23" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">Reg File</text>
   <g stroke-width="0.85">
-    <rect x="24" y="27" width="96" height="7"/>
-    <rect x="24" y="36" width="96" height="7"/>
-    <rect x="24" y="52" width="96" height="7"/>
-    <rect x="24" y="61" width="96" height="7"/>
-  </g>
-  <g fill="currentColor" stroke="none">
-    <circle cx="67" cy="47.5" r="1.1"/>
-    <circle cx="72" cy="47.5" r="1.1"/>
-    <circle cx="77" cy="47.5" r="1.1"/>
+    <rect x="36" y="28" width="72" height="7"/>
+    <rect x="36" y="39" width="72" height="7"/>
+    <rect x="36" y="50" width="72" height="7"/>
+    <rect x="36" y="61" width="72" height="7"/>
   </g>
 </g>
 ```
 
-分行矩形表示寄存器，省略号表示中间各行。图内不标端口编号。按 RTL 调整读写端口数量，需要时在框外标明地址、数据、写使能及位宽。
+分行矩形表示寄存器，行数仅作示意。图内不标端口编号。按 RTL 调整读写端口数量，需要时在框外标明地址、数据、写使能及位宽。
 
 ### Cache · 组相联缓存
 
