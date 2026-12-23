@@ -404,17 +404,15 @@ SRAM、DRAM 和 ROM 共用阵列轮廓，中央图标分别表示双反相器锁
   <text x="72" y="19" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">Cache</text>
   <g stroke-width="0.85">
     <rect x="25" y="30" width="94" height="10"/>
+    <rect x="25" y="45" width="94" height="10"/>
     <rect x="25" y="60" width="94" height="10"/>
-    <path d="M48 30 V40 M48 60 V70"/>
+    <path d="M48 30 V40 M48 45 V55 M48 60 V70"/>
   </g>
-  <rect x="25" y="43" width="94" height="14" stroke-width="1.5"/>
-  <path d="M48 43 V57" stroke-width="1.5"/>
-  <path d="M31 50 L35 54 42 46" stroke-width="2" stroke-linecap="round"/>
   <path d="M119 50 H132 M127 46 L131 50 127 54" stroke-width="1.5"/>
 </g>
 ```
 
-每行左侧是标签，右侧是数据。勾号表示命中，粗框和箭头突出本次读出的缓存行。行数仅作示意，不代表相联度。需要展示未命中、回填或写回时，按 RTL 另画相应路径。
+每行左侧是标签，右侧是数据。右侧箭头表示数据读出方向。行数仅作示意，不代表相联度。需要展示未命中、回填或写回时，按 RTL 另画相应路径。
 
 展开组相联缓存时，可将一个组的各路（Way）按行排列。若同时分为多个存储体（Bank），可将各 Bank 按列排布。需要展开命中选择时，结合有效位和标签比较结果，画出实际的数据选择逻辑。
 
