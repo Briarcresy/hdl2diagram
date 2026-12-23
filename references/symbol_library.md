@@ -157,7 +157,7 @@
 </g>
 ```
 
-### ALU / Adder · 斜边运算单元
+### ALU · 算术逻辑单元
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
