@@ -4,7 +4,7 @@
 
 ## 单层互联图
 
-先执行技能入口中的完整解析命令。省略 `--scope` 时画顶层。仅当用户指定子层时才加该选项，用完整实例路径，例如 `--scope 'top.lane[1].dst'`，保留父层给出的参数。不要用特化后的内部类型名代替实例名。
+先执行[技能入口](../SKILL.md)中的完整解析命令。省略 `--scope` 时画顶层。仅当用户指定子层时才加该选项，用完整实例路径，例如 `--scope 'top.lane[1].dst'`，保留父层给出的参数。不要用特化后的内部类型名代替实例名。
 
 ```sh
 python3 "$SKILL_DIR/scripts/design_view.py" --ir "$RUN/hardware.json" -o "$RUN/view.json"
@@ -13,6 +13,12 @@ python3 "$SKILL_DIR/scripts/design_check.py" --ir "$RUN/hardware.json" --view "$
 ```
 
 临时视图（Design IR）保存作用域、图元、端口绑定、网络端点和未确认项。绘图脚本只读取视图，不改 RTL 事实。自动布局会优先排列时序实例间的数据通路，列次不代表时钟周期。需要调整时，重新生成到新文件。比如 `--columns '[["pc_inst","if_id"],["id_ex"],["ex_mem"],["mem_wb"]]'` 按从左至右的顺序把所列实例安排到指定列，其他图元自动排布。使用当前作用域内的实际实例名，每个名字只列一次。
+
+若需要 PNG，按原图比例导出，例如：
+
+```sh
+python3 "$SKILL_DIR/scripts/export_png.py" --svg TOP.design.svg -o TOP.design.png --dpi 144
+```
 
 ## 分页与逐层展开
 
@@ -45,6 +51,7 @@ python3 "$SKILL_DIR/scripts/design_book.py" --ir "$RUN/hardware.json" --recursiv
 - 对照本层 RTL，至少追踪一条主要数据线和一条分支或反馈。抽查同类型实例、时钟复位、条件编译和未接端口。叶模块保留边界及可确认的局部逻辑；若解析未覆盖内部实现，明确说明。
 - 查看原尺寸图及局部放大图。标题、端口、网络标签与线端应一一对应。几何检查可单独运行 `svg_check.py --svg TOP.design.svg --design --bbox-check --strict`，不要启用 `--warn-instance-names`。
 
+<a id="verification"></a>
 ## 验收及异常
 
 `design_check.py` 先按声明清点边界端口和实例端口，逐项比较实参与绑定，再核对图例、配色、文字、端口锚点、网络标号和正交线段。旧版图纸缺少完整图例，需从 RTL 重新解析并出图，才能使用新版识别结果和校验规则。接口按形参计数，成员分开核对。脚本能识别部分遮挡和重叠走线，仍需目检。它只支持本工具的 SVG 结构，额外变换或自定义图元可能无法复核。保持 `data-from`、`data-to` 指向真实 SVG 锚点 ID，并保留 `data-node-id`、`data-pin-id` 和 `data-net-id` 的对应关系。修改图面后重新核对。
