@@ -33,10 +33,12 @@ def collect_files(inputs: list[str]) -> list[Path]:
             files.append(p.resolve())
         else:
             files.extend(
-                sorted(
-                    f.resolve()
-                    for f in p.rglob("*")
-                    if f.suffix.lower() in HDL_EXTENSIONS
+                order_files(
+                    sorted(
+                        f.resolve()
+                        for f in p.rglob("*")
+                        if f.suffix.lower() in HDL_EXTENSIONS
+                    )
                 )
             )
     if not files:
@@ -44,10 +46,47 @@ def collect_files(inputs: list[str]) -> list[Path]:
     return files
 
 
+def order_files(files: list[Path]) -> list[Path]:
+    """仅在扫描目录时，将可识别的包依赖移到使用者之前。"""
+    pkg_re = re.compile(r"^\s*package\s+(?:(?:automatic|static)\s+)?(\w+)", re.M)
+    texts, defined = {}, {}
+    for f in files:
+        try:
+            texts[f] = re.sub(
+                r"//[^\n]*|/\*[\s\S]*?\*/",
+                " ",
+                f.read_text(encoding="utf-8", errors="replace"),
+            )
+        except OSError:
+            texts[f] = ""
+        for name in pkg_re.findall(texts[f]):
+            defined[name] = f
+    dependencies = re.compile(r"\b(\w+)\s*::")
+    ordered, state = [], {}
+
+    def visit(f: Path) -> None:
+        if state.get(f):
+            return
+        state[f] = True
+        for name in dependencies.findall(texts[f]):
+            owner = defined.get(name)
+            if owner and owner != f:
+                visit(owner)
+        ordered.append(f)
+
+    for f in files:
+        visit(f)
+    return ordered
+
+
 def get_verilator_version(verilator_bin: str) -> str:
     """获取本机 Verilator 版本字符串。"""
     proc = subprocess.run(
-        [verilator_bin, "--version"], capture_output=True, text=True, check=False
+        [verilator_bin, "--version"],
+        capture_output=True,
+        text=True,
+        timeout=int(os.getenv("RTL2DIAGRAM_TIMEOUT", "180")),
+        check=False,
     )
     if proc.returncode != 0:
         raise RuntimeError(f"无法执行 {verilator_bin} --version：{proc.stderr.strip()}")
@@ -80,7 +119,13 @@ def run_verilator_json(
         cmd.extend(f"-D{macro}" for macro in defines)
         cmd.extend(str(f) for f in files)
 
-        proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        proc = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=int(os.getenv("RTL2DIAGRAM_TIMEOUT", "180")),
+            check=False,
+        )
         if proc.returncode != 0 or not out_json.exists():
             err_msg = (proc.stderr or proc.stdout).strip()
             location = re.search(
@@ -90,17 +135,34 @@ def run_verilator_json(
             if location:
                 path, line, column = location.groups()
                 detail = f"，请检查 {path} 第 {line} 行第 {column} 列"
-            if "syntax error" in err_msg:
-                detail += "（语法错误）"
-            elif "Cannot find include file" in err_msg:
+            if "Cannot find include file" in err_msg:
                 detail += "（缺少头文件，请使用 -I 指定目录）"
-            elif top_override and "top module" in err_msg:
+            elif "directive not defined" in err_msg:
+                detail += "（宏未定义，请用 -D 补充，如 -D NAME=值）"
+            elif "syntax error" in err_msg:
+                detail += "（语法错误，若同时有宏或 package 报错，请先处理它们）"
+            elif "Package/class" in err_msg and "not found" in err_msg:
+                detail += "（找不到 package，请确认其源文件已在输入中）"
+            errs = [
+                line.strip()
+                for line in err_msg.splitlines()
+                if line.startswith("%Error")
+            ]
+            if top_override and re.search(r"top[- ]module.*not found", err_msg, re.I):
                 detail += f"（无法找到顶层模块 {top_override}）"
+            if errs:
+                detail += "\nVerilator 原始报错（前 5 条）：\n  " + "\n  ".join(
+                    errs[:5]
+                )
             raise RuntimeError(
-                f"Verilator 解析失败（退出码 {proc.returncode}）{detail}。"
+                f"Verilator 解析失败（退出码 {proc.returncode}）{detail}"
             )
 
-        return json.loads(out_json.read_text(encoding="utf-8"))
+        ast = json.loads(out_json.read_text(encoding="utf-8"))
+        ast["frontend_warnings"] = [
+            line for line in proc.stderr.splitlines() if line.startswith("%Warning")
+        ]
+        return ast
 
 
 def build_type_map(ast: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -120,8 +182,20 @@ def resolve_width(
 ) -> tuple[int | None, str | None]:
     """根据 dtypep 地址解析精确位宽与范围字符串（例如 8, '7:0'）。"""
     if not dtype_addr or dtype_addr not in type_map:
-        return 1, None
+        return None, None
     t = type_map[dtype_addr]
+    if t["type"] in ("PACKARRAYDTYPE", "UNPACKARRAYDTYPE"):
+        dim = t.get("declRange", "")
+        bits, inner = resolve_width(t.get("refDTypep") or t.get("subDTypep"), type_map)
+        bounds = re.fullmatch(r"\[(-?\d+):(-?\d+)\]", dim)
+        if t["type"] == "UNPACKARRAYDTYPE":
+            return None, f"{inner or ''} unpacked {dim}"
+        if not bounds or bits is None:
+            return None, dim
+        hi, lo = map(int, bounds.groups())
+        return bits * (abs(hi - lo) + 1), dim + (
+            f"[{inner}]" if inner and not inner.startswith("[") else inner or ""
+        )
     rng = t.get("range")
     if isinstance(rng, str) and ":" in rng:
         parts = rng.split(":", 1)
@@ -405,7 +479,7 @@ def build_ir_raw(
         files, top_override, verilator_bin, dict.fromkeys(search), defines
     )
     type_map = build_type_map(ast)
-    warnings: list[str] = []
+    warnings: list[str] = list(ast["frontend_warnings"])
 
     raw_modules = [m for m in ast.get("modulesp", []) if m.get("type") != "PACKAGE"]
     if not raw_modules:
@@ -444,7 +518,7 @@ def build_ir_raw(
     for m in raw_modules:
         m_name = m.get("name", "")
         level = m.get("level")
-        if level == 1:
+        if level == 1 and m["type"] == "MODULE":
             top_candidates.append(m_name)
 
         parameters: list[dict[str, Any]] = []
@@ -715,7 +789,7 @@ def main(argv: list[str] | None = None) -> int:
             return super().format_help().replace("usage:", "用法：", 1)
 
         def error(self, message):
-            self.exit(2, "参数无效，请使用 --help 查看用法。\n")
+            self.exit(2, f"参数无效：{message}。请使用 --help 查看用法。\n")
 
     parser = Parser(
         add_help=False,
@@ -795,7 +869,16 @@ def main(argv: list[str] | None = None) -> int:
             content = json.dumps(ir_raw, indent=2, ensure_ascii=False) + "\n"
         out_path = Path(args.output or "ir_raw.json")
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(content, encoding="utf-8")
+        if out_path.exists():
+            protected = set(collect_files(args.inputs))
+            if out_path.suffix.lower() in {".v", ".sv", ".vh", ".svh", ".f"} or any(
+                out_path.samefile(f) for f in protected
+            ):
+                raise OSError(f"拒绝覆盖源码或文件列表：{out_path}")
+        with tempfile.TemporaryDirectory(dir=out_path.parent) as tmp:
+            staged = Path(tmp) / "result"
+            staged.write_text(content, encoding="utf-8")
+            staged.replace(out_path)
     except OSError as exc:
         print(f"错误：{exc}", file=sys.stderr)
         return 1

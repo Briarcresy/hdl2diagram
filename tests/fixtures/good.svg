@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300">
+  <defs><marker id="arr" markerWidth="6" markerHeight="6" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="#333"/></marker></defs>
+  <style>text{font-family:Arial;font-size:16px;text-anchor:middle}</style>
+  <rect width="400" height="300" fill="#ffffff"/>
+  <rect x="40" y="100" width="120" height="60" fill="#dbe7f3" stroke="#2f5d8a"/>
+  <text x="100" y="136">Fetch</text>
+  <rect x="240" y="100" width="120" height="60" fill="#dbe7f3" stroke="#2f5d8a"/>
+  <text x="300" y="136">Execute</text>
+  <path d="M160 130 H240" stroke="#333" marker-end="url(#arr)"/>
+</svg>

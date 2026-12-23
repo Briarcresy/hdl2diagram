@@ -30,10 +30,10 @@ python3 scripts/parse_verilog.py [--top TOP] [-I DIR]... [-D MACRO]... [--brief]
 
 ```sh
 # 快速浏览 SoC 工程的 Markdown 架构摸底摘要
-python3 scripts/parse_verilog.py --top tinyriscv_soc_top --brief --format md ../test_cases/open_source/tinyriscv/rtl
+python3 scripts/parse_verilog.py --top tinyriscv_soc_top --brief --format md path/to/tinyriscv/rtl
 
 # 带头文件目录解析 SystemVerilog 子系统并输出 JSON 摘要
-python3 scripts/parse_verilog.py --top spi_host_core -I ../test_cases/open_source/occamy --brief --format json ../test_cases/open_source/occamy
+python3 scripts/parse_verilog.py --top spi_host_core -I path/to/occamy/include --brief --format json path/to/occamy
 ```
 
 ---
@@ -90,7 +90,7 @@ python3 scripts/parse_verilog.py --top spi_host_core -I ../test_cases/open_sourc
      - 若某个中间模块（如 `spi_host_byte_merge`）的 `children` 仅包含单一底层原语（`"prim_packer_fifo": 1`），它大概率是**单职责薄包装器**，按 [RTL 抽象与去噪指南](abstraction_guide.md) 直接内联吸收即可，无需单独开设放大面板。
 
 2. **`modules[*].ports` 与 `parameters`（边界规格与可配置参数）**
-   - 从 `parameters`（如 `NumCS`、`InW`、`OutW`）和 `ports.*.examples` 的位宽数值中提取准确的硬件规格（如 `32b`、`128b`、`8b -> 32b`），作为模块或总线的概念副标，避免凭空猜测位宽。
+   - `parameters` 只列参数名。结合源码核对实际值、端口位宽和展开维度；未知位宽不要猜测。
 
 3. **`connections_summary`（作用域内粗粒度连接概览）**
    - 按作用域汇总子模块类型之间及与外部边界（`boundary`）之间的有向/双向连接信号数（`signal_count`）与代表性线网位宽（`examples`）。
@@ -98,7 +98,7 @@ python3 scripts/parse_verilog.py --top spi_host_core -I ../test_cases/open_sourc
 
 4. **`hints` 与 `parse_warnings`（自动化抽象线索与编译诊断）**
    - `hints` 会主动提示高重复度可折叠子模块阵列，以及候选可省略的全局时钟/复位信号（如 `clk_i`、`rst_ni`、`sw_rst_i`）。
-   - `parse_warnings` 报告潜在的宏缺失、头文件未找到或语法告警；若关键模块未能解析，应补充 `-I` 或 `-D` 参数后重新运行。
+   - `parse_warnings` 包含前端警告与结构提取诊断。优先核对重复定义、未解析的方向和多驱动。缺宏、缺头文件等致命错误会直接终止解析。
 
 ---
 

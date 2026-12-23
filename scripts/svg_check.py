@@ -4,6 +4,7 @@ import argparse
 import itertools
 import json
 import math
+import os
 from pathlib import Path
 import re
 import shutil
@@ -129,6 +130,164 @@ def check_font_scale(root, box, warnings):
         )
 
 
+SVG_NS = "http://www.w3.org/2000/svg"
+WHITE = {"white", "#fff", "#ffffff", "rgb(255,255,255)"}
+BANNED_TAGS = {"filter": "<filter>", "foreignobject": "<foreignObject>"}
+
+
+def num(value, default=None):
+    match = re.match(r"^\s*(-?[\d.]+)\s*(px)?\s*$", value or "")
+    return float(match.group(1)) if match else default
+
+
+def background(root):
+    """仅解析常见简单选择器。背景及祖先必须不透明、无变换。"""
+    rules = []
+    for node in root.iter():
+        if local(node.tag) != "style":
+            continue
+        css = re.sub(r"/\*.*?\*/", "", "".join(node.itertext()), flags=re.S)
+        for selectors, body in re.findall(r"([^{}]+)\{([^{}]+)\}", css):
+            for selector in selectors.split(","):
+                key = selector.strip()
+                rules.append(
+                    (
+                        100 * key.count("#")
+                        + 10 * key.count(".")
+                        + int(key[:1].isalpha()),
+                        key,
+                        body,
+                    )
+                )
+    rules.sort(key=lambda item: item[0])
+
+    def visit(el, inherited):
+        tag = local(el.tag)
+        if tag in {
+            "defs",
+            "style",
+            "title",
+            "desc",
+            "metadata",
+            "marker",
+            "lineargradient",
+            "radialgradient",
+            "symbol",
+            "clippath",
+            "mask",
+            "pattern",
+        }:
+            return None
+        keys = {"*", tag}
+        for key in ["." + c for c in el.get("class", "").split()] + [
+            "#" + el.get("id", "")
+        ]:
+            keys.update((key, tag + key))
+        props = {**inherited, **el.attrib}
+        bodies = [body for _, key, body in rules if key in keys]
+        for body in bodies + [el.get("style", "")]:
+            for decl in body.split(";"):
+                name, sep, val = decl.partition(":")
+                if sep:
+                    props[name.strip().lower()] = val.strip().lower()
+        if props.get("display") == "none" or props.get("visibility") in (
+            "hidden",
+            "collapse",
+        ):
+            return None
+        if (
+            any(
+                props.get(k, "none") != "none"
+                for k in ("transform", "clip-path", "mask")
+            )
+            or float(props.get("opacity", "1")) != 1
+        ):
+            raise ValueError(
+                "无法确认纯白背景，请将不透明白底矩形置于根节点下，避免变换或裁剪"
+            )
+        if tag in ("g", "svg"):
+            for child in el:
+                result = visit(
+                    child, {k: props[k] for k in ("fill", "fill-opacity") if k in props}
+                )
+                if result is not None:
+                    return result
+            return None
+        if (
+            tag == "rect"
+            and float(props.get("fill-opacity", "1")) == 1
+            and re.sub(r"\s", "", props.get("fill", "").lower()) in WHITE
+        ):
+            return props
+        return {}
+
+    return visit(root, {})
+
+
+def check_hard_rules(root, box, errors, warnings):
+    """核对 SKILL.md 中的跨渲染器硬性要求。"""
+    x, y, w, h = box
+    if not root.tag.startswith("{" + SVG_NS + "}"):
+        errors.append(f'根元素缺少 xmlns="{SVG_NS}"')
+    ids = {el.get("id") for el in root.iter() if el.get("id")}
+    for el in root.iter():
+        tag = local(el.tag)
+        if not el.tag.startswith("{" + SVG_NS + "}") or tag in {
+            "html",
+            "div",
+            "body",
+            "span",
+            "iframe",
+        }:
+            errors.append(f"非 SVG 元素：{el.tag}")
+        if tag == "style" and re.search(
+            r"\bfilter\s*:",
+            re.sub(r"/\*.*?\*/", "", "".join(el.itertext()), flags=re.S),
+            re.I,
+        ):
+            errors.append("禁用样式表中的 filter")
+        if tag in BANNED_TAGS:
+            errors.append(f"禁用元素 {BANNED_TAGS[tag]}")
+        if "filter" in el.attrib or re.search(r"filter\s*:", el.get("style", ""), re.I):
+            errors.append("禁用 filter 属性/样式")
+        refs = re.findall(r"url\(\s*['\"]?#([^)'\"\s]+)", " ".join(el.attrib.values()))
+        if tag == "style":
+            refs += re.findall(r"url\(\s*['\"]?#([^)'\"\s]+)", "".join(el.itertext()))
+        for attr, value in el.attrib.items():
+            if local(attr) == "href" and value.startswith("#"):
+                refs.append(value[1:])
+        for ref in refs:
+            if ref not in ids:
+                errors.append(f"引用了不存在的 id: #{ref}")
+    width, height = num(root.get("width")), num(root.get("height"))
+    if width and height and abs(width / height - w / h) > 0.02 * (w / h):
+        errors.append(
+            f"width/height ({width:g}×{height:g}) 与 viewBox ({w:g}×{h:g}) 比例不一致"
+        )
+    elif (root.get("width") or root.get("height")) and not (width and height):
+        if not str(root.get("width", "")).endswith("%"):
+            warnings.append(
+                "width/height 缺失或使用了非像素单位，建议与 viewBox 同比例"
+            )
+    bg = background(root)
+    ok = False
+    if bg:
+        bx, by = num(bg.get("x"), 0), num(bg.get("y"), 0)
+        bw, bh = bg.get("width", ""), bg.get("height", "")
+        bw = w if bw.strip() == "100%" else num(bw)
+        bh = h if bh.strip() == "100%" else num(bh)
+        ok = (
+            bw is not None
+            and bh is not None
+            and bx <= x
+            and by <= y
+            and bx + bw >= x + w
+            and by + bh >= y + h
+        )
+    if not ok:
+        errors.append("首个可见图元必须是铺满 viewBox 的纯白背景 <rect>")
+
+
 def geometry(root, box, warnings, info):
     if not shutil.which("inkscape"):
         info.append("未安装 Inkscape，跳过边界检查")
@@ -158,11 +317,15 @@ def geometry(root, box, warnings, info):
         path = Path(tmp) / "check.svg"
         ET.ElementTree(root).write(path, encoding="utf-8")
         result = subprocess.run(
-            ["inkscape", "--query-all", path], capture_output=True, text=True
+            ["inkscape", "--query-all", path],
+            timeout=int(os.getenv("RTL2DIAGRAM_TIMEOUT", "180")),
+            capture_output=True,
+            text=True,
         )
-    if result.returncode:
+    if result.returncode or not result.stdout.strip():
         info.append("Inkscape 查询失败，跳过边界检查")
         return
+    bounds = {}
     labels = {}
     for row in result.stdout.splitlines():
         key, *fields = row.rsplit(",", 4)
@@ -176,8 +339,12 @@ def geometry(root, box, warnings, info):
             warnings.append(
                 f"可能超出 viewBox: {descriptions[key]}，{excess} 个用户单位，请内移或扩展画布"
             )
+        bounds[key] = (x, y, right, bottom)
         if tags[key] == "text":
-            labels[key] = (x, y, right, bottom)
+            labels[key] = bounds[key]
+    if not bounds:
+        info.append("Inkscape 未返回图元边界，跳过边界检查")
+        return
     for (a, (x, y, r, b)), (c, (u, v, s, t)) in itertools.combinations(
         labels.items(), 2
     ):
@@ -196,9 +363,10 @@ def inspect(args, errors, warnings, info):
     if re.search(rb"<!DOCTYPE|<\?xml-stylesheet", raw.replace(b"\0", b""), re.I):
         raise ValueError("不允许外部样式表或 DOCTYPE")
     root = ET.fromstring(raw)
-    if root.tag not in ("svg", "{http://www.w3.org/2000/svg}svg"):
+    if local(root.tag) != "svg":
         raise ValueError("根节点必须为 svg")
     box = viewbox(root)
+    check_hard_rules(root, box, errors, warnings)
     ids = set()
     for el in root.iter():
         tag = local(el.tag)
@@ -240,9 +408,18 @@ def main():
     errors, warnings, info = [], [], []
     try:
         inspect(args, errors, warnings, info)
-    except (ET.ParseError, OSError, ValueError, LookupError) as exc:
+    except (
+        subprocess.TimeoutExpired,
+        ET.ParseError,
+        OSError,
+        ValueError,
+        LookupError,
+    ) as exc:
         errors.append(str(exc))
     warnings = list(dict.fromkeys(warnings))
+    skipped = ["bbox"] if args.bbox_check and (info or errors) else []
+    if skipped and args.strict and not errors:
+        errors.extend(info)
     ok = not errors and not (args.strict and warnings)
     print(
         json.dumps(
@@ -253,6 +430,7 @@ def main():
                 errors=errors,
                 warnings=warnings,
                 info=info,
+                checks_skipped=skipped,
             ),
             ensure_ascii=False,
         )
