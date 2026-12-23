@@ -385,15 +385,17 @@ SRAM、DRAM 和 ROM 共用阵列轮廓，中央图标分别表示双反相器锁
   <path d="M0 22 H28 M0 58 H28 M52 0 V8 M92 0 V8 M116 22 H144 M116 58 H144"/>
   <text x="72" y="23" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">Reg File</text>
   <g stroke-width="0.85">
-    <rect x="36" y="28" width="72" height="7"/>
-    <rect x="36" y="39" width="72" height="7"/>
-    <rect x="36" y="50" width="72" height="7"/>
-    <rect x="36" y="61" width="72" height="7"/>
+    <rect x="39" y="30" width="18" height="15"/>
+    <rect x="63" y="30" width="18" height="15"/>
+    <rect x="87" y="30" width="18" height="15"/>
+    <rect x="39" y="51" width="18" height="15"/>
+    <rect x="63" y="51" width="18" height="15"/>
+    <rect x="87" y="51" width="18" height="15"/>
   </g>
 </g>
 ```
 
-分行矩形表示寄存器，行数仅作示意。图内不标端口编号。按 RTL 调整读写端口数量，需要时在框外标明地址、数据、写使能及位宽。
+每个小方框表示一个独立的寄存器。方框的数量和排列仅作示意，不代表寄存器数量、位宽或分组方式。图内不标端口编号。按 RTL 调整读写端口数量，需要时在框外标明地址、数据、写使能及位宽。
 
 ### Cache · 高速缓存
 
@@ -408,11 +410,10 @@ SRAM、DRAM 和 ROM 共用阵列轮廓，中央图标分别表示双反相器锁
     <rect x="25" y="60" width="94" height="10"/>
     <path d="M48 30 V40 M48 45 V55 M48 60 V70"/>
   </g>
-  <path d="M119 50 H132 M127 46 L131 50 127 54" stroke-width="1.5"/>
 </g>
 ```
 
-每行左侧是标签，右侧是数据。右侧箭头表示数据读出方向。行数仅作示意，不代表相联度。需要展示未命中、回填或写回时，按 RTL 另画相应路径。
+每行左侧是标签，右侧是数据。行数仅作示意，不代表相联度。需要展示未命中、回填或写回时，按 RTL 另画相应路径。
 
 展开组相联缓存时，可将一个组的各路（Way）按行排列。若同时分为多个存储体（Bank），可将各 Bank 按列排布。需要展开命中选择时，结合有效位和标签比较结果，画出实际的数据选择逻辑。
 
