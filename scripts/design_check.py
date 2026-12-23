@@ -170,6 +170,12 @@ class Drawing:
         ):
             self.errors.append("作用域标识不符")
         self.text("scope", self.view["scope"])
+        count = sum(n["kind"] == "instance" for n in self.view["nodes"])
+        self.text("count", f"Instances  {count}   /   Nets  {len(self.view['nets'])}")
+        pending = len(self.view["issues"])
+        self.text(
+            "source", f"Pending checks  {pending}" if pending else self.view["source"]
+        )
         config = "   /   ".join(
             [
                 self.view["module"],

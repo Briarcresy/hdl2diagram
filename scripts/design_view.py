@@ -48,15 +48,25 @@ def resolve(raw, scope):
     return key
 
 
+def parameter_value(literal):
+    value = integer(literal)
+    if value is not None and abs(value) <= 9999:
+        return str(value)
+    # 前端会把部分长字符串折成位向量。仅在字符逐字节等价时改写为字符串字面量。
+    m = re.fullmatch(r"(\d+)'h([0-9a-fA-F]{16,})", literal)
+    if m and len(m[2]) % 2 == 0 and int(m[1]) == 4 * len(m[2]):
+        data = bytes.fromhex(m[2])
+        if all(32 <= b < 127 and b not in (34, 92) for b in data):
+            return '"' + data.decode("ascii") + '"'
+    return literal
+
+
 def parameters(module):
     result = []
     for p in module["parameters"]:
         if p.get("local"):
             continue
-        literal = p["value"] or "?"
-        value = integer(literal)
-        if value is not None and abs(value) <= 9999:
-            literal = str(value)
+        literal = parameter_value(p["value"] or "?")
         result.append(f"{p['name']} = {literal}")
     return result
 

@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from test_structure import parse
-from design_book import build_book, filename, inspect_book, publish
+from design_book import build_book, filename, index, inspect_book, publish
 
 
 @unittest.skipUnless(shutil.which("verilator"), "缺少 Verilator")
@@ -46,6 +46,12 @@ class BookTests(unittest.TestCase):
         idx.write_text(idx.read_text().replace("lane[0].src", "lane[1].src"))
         with self.assertRaisesRegex(ValueError, "目录"):
             inspect_book(pages, self.folder, False)
+
+    def test_pending_index(self):
+        pages = build_book(parse("xrefs"))
+        self.assertIn("待核实的 RTL", index(pages))
+        self.assertIn("u.hidden", index(pages))
+        self.assertNotIn("待核实的 RTL", index(self.pages))
 
     def test_bad_references(self):
         publish(self.pages, self.folder, bbox=False)
