@@ -385,17 +385,14 @@ SRAM、DRAM 和 ROM 共用阵列轮廓，中央图标分别表示双反相器锁
   <path d="M0 22 H28 M0 58 H28 M52 0 V8 M92 0 V8 M116 22 H144 M116 58 H144"/>
   <text x="72" y="23" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">Reg File</text>
   <g stroke-width="0.85">
-    <rect x="39" y="30" width="18" height="15"/>
-    <rect x="63" y="30" width="18" height="15"/>
-    <rect x="87" y="30" width="18" height="15"/>
-    <rect x="39" y="51" width="18" height="15"/>
-    <rect x="63" y="51" width="18" height="15"/>
-    <rect x="87" y="51" width="18" height="15"/>
+    <rect x="63" y="28" width="18" height="11"/>
+    <rect x="63" y="42" width="18" height="11"/>
+    <rect x="63" y="56" width="18" height="11"/>
   </g>
 </g>
 ```
 
-每个小方框表示一个独立的寄存器。方框的数量和排列仅作示意，不代表寄存器数量、位宽或分组方式。图内不标端口编号。按 RTL 调整读写端口数量，需要时在框外标明地址、数据、写使能及位宽。
+小方框居中排成一列，每格表示一个寄存器。格数和尺寸仅作示意，不代表实际寄存器数量和位宽。图内不标端口编号。按 RTL 调整读写端口数量，需要时在框外标明地址、数据、写使能及位宽。
 
 ### Cache · 高速缓存
 
