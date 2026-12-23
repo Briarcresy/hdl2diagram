@@ -2,15 +2,78 @@
 
 import argparse
 from pathlib import Path
+import re
 import struct
 import subprocess
 import sys
 import shutil
+import tempfile
+import xml.etree.ElementTree as ET
 
 try:
     from PIL import Image
 except ImportError:
     Image = None
+
+
+def find_headless_browser():
+    """查找本机可用的 Chromium / Edge / Chrome 可执行文件（用于无 Inkscape/rsvg 环境兜底）。"""
+    for name in ("msedge", "chrome", "chromium", "chromium-browser", "google-chrome"):
+        found = shutil.which(name)
+        if found:
+            return found
+    win_candidates = [
+        Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"),
+        Path(r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"),
+        Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
+        Path(r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"),
+    ]
+    for p in win_candidates:
+        if p.is_file():
+            return str(p)
+    return None
+
+
+def parse_svg_size(svg_path: Path):
+    """从 SVG 根节点的 viewBox 或 width/height 提取画布逻辑宽高（像素）。"""
+    root = ET.fromstring(svg_path.read_bytes())
+    vb = root.get("viewBox", "").strip()
+    if vb:
+        parts = re.split(r"\s*,\s*|\s+", vb)
+        if len(parts) == 4:
+            return int(round(float(parts[2]))), int(round(float(parts[3])))
+    def _num(val, default):
+        m = re.match(r"^\s*([\d.]+)", val or "")
+        return int(round(float(m.group(1)))) if m else default
+    return _num(root.get("width"), 1200), _num(root.get("height"), 800)
+
+
+def render_with_browser(browser_bin, svg: Path, out: Path, dpi: int):
+    w, h = parse_svg_size(svg)
+    scale = max(1.0, round(dpi / 96.0, 3))
+    svg_text = svg.read_text(encoding="utf-8")
+    with tempfile.TemporaryDirectory(prefix="rtl2diagram_png_") as tmp:
+        html_path = Path(tmp) / "render.html"
+        html_path.write_text(
+            "<!DOCTYPE html><html><head><meta charset='utf-8'></head>"
+            "<body style='margin:0;padding:0;background:#ffffff;overflow:hidden;'>"
+            f"{svg_text}</body></html>",
+            encoding="utf-8",
+        )
+        file_url = html_path.resolve().as_uri()
+        cmd = [
+            browser_bin,
+            "--headless=new",
+            "--disable-gpu",
+            "--hide-scrollbars",
+            f"--window-size={w},{h}",
+            f"--force-device-scale-factor={scale}",
+            f"--screenshot={out.resolve()}",
+            file_url,
+        ]
+        proc = subprocess.run(cmd, capture_output=True, text=True)
+        if proc.returncode != 0 or not out.exists():
+            raise ValueError(proc.stderr.strip() or f"Headless 浏览器导出失败: {browser_bin}")
 
 
 def render(svg, out, dpi, area=None):
@@ -35,24 +98,32 @@ def render(svg, out, dpi, area=None):
     else:
         result = None
     if result is None or result.returncode:
-        if area or not shutil.which("rsvg-convert"):
+        if not area and shutil.which("rsvg-convert"):
+            # 按 96 DPI 解析原始尺寸，再统一缩放像素和物理单位。
+            cmd = [
+                "rsvg-convert",
+                "-d",
+                "96",
+                "-p",
+                "96",
+                "-z",
+                str(dpi / 96),
+                "-o",
+                out,
+                svg,
+            ]
+            subprocess.run(cmd, check=True)
+        elif not area:
+            browser_bin = find_headless_browser()
+            if not browser_bin:
+                raise ValueError(
+                    "整图需要 Inkscape、rsvg-convert 或 Edge/Chrome，裁剪需要 Pillow 或 Inkscape"
+                )
+            render_with_browser(browser_bin, svg, out, dpi)
+        else:
             raise ValueError(
-                "整图需要 Inkscape 或 rsvg-convert，裁剪需要 Pillow 或 Inkscape"
+                "局部区域直接渲染需要 Inkscape，或安装 Pillow 对整图裁剪"
             )
-        # 按 96 DPI 解析原始尺寸，再统一缩放像素和物理单位。
-        cmd = [
-            "rsvg-convert",
-            "-d",
-            "96",
-            "-p",
-            "96",
-            "-z",
-            str(dpi / 96),
-            "-o",
-            out,
-            svg,
-        ]
-        subprocess.run(cmd, check=True)
     with out.open("rb") as f:
         header = f.read(24)
     if not header.startswith(b"\x89PNG\r\n\x1a\n") or len(header) != 24:

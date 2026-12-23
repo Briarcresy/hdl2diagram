@@ -129,9 +129,93 @@ def check_font_scale(root, box, warnings):
         )
 
 
+def geometry_fallback(root, box, warnings, info):
+    """无 Inkscape 时的纯 Python 静态包围盒估算（检查越界与明显文字重叠）。"""
+    info.append("未安装 Inkscape，已启用内置静态边界估算（建议配合 export_png.py 渲染目检）")
+    bx, by, w, h = box
+    vx2, vy2 = bx + w, by + h
+    labels = {}
+
+    def _f(val, default=0.0):
+        try:
+            return float(re.match(r"^\s*([+-]?[\d.]+)", str(val)).group(1))
+        except Exception:
+            return default
+
+    def _walk(el, tx, ty, idx_ref):
+        tag = local(el.tag)
+        if tag in ("defs", "style", "title", "desc", "marker", "clippath", "mask"):
+            return
+        tr = el.get("transform", "")
+        tm = re.search(r"translate\(\s*([+-]?[\d.]+)(?:[\s,]+([+-]?[\d.]+))?\s*\)", tr)
+        if tm:
+            tx += float(tm.group(1))
+            ty += float(tm.group(2) or 0.0)
+        # 若存在旋转/缩放则跳过该子树估算，避免误报
+        if re.search(r"\b(?:rotate|scale|matrix|skew[XY])\s*\(", tr):
+            return
+
+        bbox = None
+        desc = ""
+        if tag == "rect":
+            x, y = _f(el.get("x", 0)) + tx, _f(el.get("y", 0)) + ty
+            rw, rh = _f(el.get("width", 0)), _f(el.get("height", 0))
+            if rw > 0 and rh > 0:
+                bbox = (x, y, x + rw, y + rh)
+                desc = f"{el.get('id') or f'rect{idx_ref[0]}'} rect"
+        elif tag == "circle":
+            cx, cy, r = _f(el.get("cx", 0)) + tx, _f(el.get("cy", 0)) + ty, _f(el.get("r", 0))
+            if r > 0:
+                bbox = (cx - r, cy - r, cx + r, cy + r)
+                desc = f"{el.get('id') or f'circle{idx_ref[0]}'} circle"
+        elif tag == "text":
+            txt = " ".join("".join(el.itertext()).split())
+            if txt:
+                x, y = _f(el.get("x", 0)) + tx, _f(el.get("y", 0)) + ty
+                fs = parse_font_size(el.get("font-size")) or 11.0
+                anchor = (el.get("text-anchor") or "start").strip().lower()
+                est_w = max(fs * 0.5, len(txt) * fs * 0.54)
+                est_h = fs * 1.05
+                if anchor == "middle":
+                    x1, x2 = x - est_w / 2.0, x + est_w / 2.0
+                elif anchor == "end":
+                    x1, x2 = x - est_w, x
+                else:
+                    x1, x2 = x, x + est_w
+                y1, y2 = y - fs * 0.82, y + fs * 0.23
+                bbox = (x1, y1, x2, y2)
+                key = el.get("id") or f"text{idx_ref[0]}"
+                desc = f"{key} text 「{txt[:48]}」"
+                labels[key] = (bbox, desc)
+
+        idx_ref[0] += 1
+        if bbox is not None:
+            x1, y1, x2, y2 = bbox
+            if min(x1 - bx, y1 - by, vx2 - x2, vy2 - y2) < -2:
+                margins = zip("左右上下", (bx - x1, x2 - vx2, by - y1, y2 - vy2))
+                excess = "、".join(f"{side} {n:.1f}" for side, n in margins if n > 2)
+                warnings.append(
+                    f"可能超出 viewBox (估算): {desc}，{excess} 个用户单位，请内移或扩展画布"
+                )
+        for child in el:
+            _walk(child, tx, ty, idx_ref)
+
+    _walk(root, 0.0, 0.0, [0])
+
+    for (a, ((x, y, r, b), da)), (c, ((u, v, s, t), dc)) in itertools.combinations(labels.items(), 2):
+        # 保守阈值（> 3px），避免估算宽度带来的误报
+        if min(r, s) - max(x, u) > 3 and min(b, t) - max(y, v) > 3:
+            moves = [(s - x, "左"), (r - u, "右"), (t - y, "上"), (b - v, "下")]
+            distance, direction = min(moves)
+            warnings.append(
+                f"文字可能重叠 (估算): {da}, {dc}。"
+                f"可将后者向{direction}移 {math.ceil(distance + 2)} 个用户单位，复查邻近元素"
+            )
+
+
 def geometry(root, box, warnings, info):
     if not shutil.which("inkscape"):
-        info.append("未安装 Inkscape，跳过边界检查")
+        geometry_fallback(root, box, warnings, info)
         return
     _, _, w, h = box
     # 让查询坐标以画布左上角为原点，每个用户单位对应一个像素。

@@ -19,11 +19,11 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
-HDL_EXTENSIONS = {".v", ".sv"}
+HDL_EXTENSIONS = {".v", ".sv", ".scala"}
 
 
 def collect_files(inputs: list[str]) -> list[Path]:
-    """收集输入路径下的所有 .v / .sv 文件。"""
+    """收集输入路径下的所有 .v / .sv / .scala 文件。"""
     files: list[Path] = []
     for raw in inputs:
         p = Path(raw)
@@ -40,7 +40,7 @@ def collect_files(inputs: list[str]) -> list[Path]:
                 )
             )
     if not files:
-        raise ValueError("未在输入路径中找到任何 .v 或 .sv 文件。")
+        raise ValueError("未在输入路径中找到任何 .v、.sv 或 .scala 文件。")
     return files
 
 
@@ -378,12 +378,29 @@ def build_ir_raw(
     verilator_bin: str = "verilator",
     incdirs=(),
     defines=(),
+    backend: str = "auto",
 ) -> dict[str, Any]:
-    """执行完整解析流程并返回 ir_raw 字典。"""
-    if shutil.which(verilator_bin) is None:
-        raise RuntimeError(f"未找到 Verilator 可执行文件：{verilator_bin}")
-
+    """执行完整解析流程并返回 ir_raw 字典（支持 Verilator 与纯 Python 降级/SpinalHDL/Chisel）。"""
     files = list(dict.fromkeys(collect_files(inputs)))
+    has_scala = any(f.suffix.lower() == ".scala" for f in files)
+    has_verilator = shutil.which(verilator_bin) is not None
+
+    if backend == "verilator":
+        if has_scala:
+            raise ValueError("检测到 .scala (SpinalHDL/Chisel) 源文件，不能使用 --backend verilator，请改用 auto 或 fallback。")
+        if not has_verilator:
+            raise RuntimeError(f"未找到 Verilator 可执行文件：{verilator_bin}")
+
+    if backend == "fallback" or has_scala or (backend == "auto" and not has_verilator):
+        from hdl_fallback_parser import build_ir_fallback
+
+        extra_warnings: list[str] = []
+        if has_scala:
+            extra_warnings.append("检测到 Scala HDL (SpinalHDL/Chisel) 源码，使用内置静态解析器")
+        elif not has_verilator:
+            extra_warnings.append(f"未检测到 Verilator ({verilator_bin})，已自动降级为内置静态解析器")
+        return build_ir_fallback(files, top_override=top_override, extra_warnings=extra_warnings)
+
     # 显式目录优先，随后按稳定顺序搜索源文件和头文件目录。
     search = [Path(d).resolve() for d in incdirs]
     for directory in search:
@@ -400,10 +417,21 @@ def build_ir_raw(
                 )
             )
     root = Path(os.path.commonpath([f.parent for f in files]))
-    verilator_ver = get_verilator_version(verilator_bin)
-    ast = run_verilator_json(
-        files, top_override, verilator_bin, dict.fromkeys(search), defines
-    )
+    try:
+        verilator_ver = get_verilator_version(verilator_bin)
+        ast = run_verilator_json(
+            files, top_override, verilator_bin, dict.fromkeys(search), defines
+        )
+    except RuntimeError as exc:
+        if backend == "auto":
+            from hdl_fallback_parser import build_ir_fallback
+
+            return build_ir_fallback(
+                files,
+                top_override=top_override,
+                extra_warnings=[f"Verilator 解析失败，已自动降级为内置静态解析器：{exc}"],
+            )
+        raise
     type_map = build_type_map(ast)
     warnings: list[str] = []
 
@@ -615,14 +643,22 @@ def brief(raw):
                 "examples": {p["name"]: p["width_bits"] for p in items[:4]},
             }
         children = Counter(i["orig_module_type"] for i in mod["instances"])
+        count_hints = {
+            i["orig_module_type"]: i["count_hint"]
+            for i in mod["instances"]
+            if i.get("count_hint")
+        }
         modules[name] = {
             "type": mod["orig_name"],
             "ports": groups,
             "parameters": [p["name"] for p in mod["parameters"]],
             "children": dict(children),
+            **({"children_multiplicity": count_hints} if count_hints else {}),
         }
         for child, count in children.items():
-            if count > 1:
+            if child in count_hints:
+                hints.append(f"{name}: {child} ×({count_hints[child]})")
+            elif count > 1:
                 hints.append(f"{name}: {child} ×{count}")
 
     def endpoint(pin):
@@ -661,6 +697,7 @@ def brief(raw):
         hints.append("可能省略的时钟/复位信号：" + ", ".join(sorted(clocks)[:12]))
     return {
         "top_module": raw["top_module"],
+        "parser_backend": raw.get("parser", {}).get("frontend", "unknown"),
         "module_count": len(modules),
         "scope_count": len(connections),
         "parse_warnings": raw["parse_warnings"],
@@ -691,8 +728,13 @@ def markdown(data):
                 f"{direction} ×{group['count']} ({examples(group['examples'])})"
             )
         if mod["children"]:
+            mults = mod.get("children_multiplicity", {})
             parts.append(
-                "子模块 " + ", ".join(f"{k} ×{v}" for k, v in mod["children"].items())
+                "子模块 "
+                + ", ".join(
+                    f"{k} ×({mults[k]})" if k in mults else f"{k} ×{v}"
+                    for k, v in mod["children"].items()
+                )
             )
         lines.append("- " + " · ".join(parts))
     for scope, groups in data["connections_summary"].items():
@@ -742,7 +784,7 @@ def main(argv: list[str] | None = None) -> int:
         help="预处理宏定义，可重复",
     )
     parser.add_argument(
-        "inputs", metavar="路径", nargs="+", help="一个或多个 .v/.sv 文件或目录"
+        "inputs", metavar="路径", nargs="+", help="一个或多个 .v/.sv/.scala 文件或目录"
     )
     parser.add_argument(
         "-o",
@@ -759,6 +801,12 @@ def main(argv: list[str] | None = None) -> int:
         metavar="路径",
         help="Verilator 可执行文件路径（默认：verilator）",
     )
+    parser.add_argument(
+        "--backend",
+        choices=["auto", "verilator", "fallback"],
+        default="auto",
+        help="解析后端：auto（默认，优先 Verilator，无 Verilator 或遇 .scala 自动降级）、verilator、fallback",
+    )
     parser.add_argument("--brief", action="store_true", help="按模块类型汇总端口与连接")
     parser.add_argument("--format", choices=["json", "md"], help="概览格式，默认 JSON")
     args = parser.parse_args(argv)
@@ -772,6 +820,7 @@ def main(argv: list[str] | None = None) -> int:
             verilator_bin=args.verilator,
             incdirs=args.incdir,
             defines=args.define,
+            backend=args.backend,
         )
     except Exception as exc:
         print(f"错误：{exc}", file=sys.stderr)

@@ -1,6 +1,7 @@
 # 轻量级结构摘要参考（`parse_verilog.py --brief`）
 
-在架构绘图工作流中，`scripts/parse_verilog.py` 是一个**可选的快速结构摸底工具**。面对多文件或陌生 Verilog / SystemVerilog 工程时，它能快速提取模块层级、按类型归并的子模块计数、粗粒度连接概览与位宽线索，帮助你建立全局视角，并锁定需要重点精读的源文件。
+在架构绘图工作流中，`scripts/parse_verilog.py` 是一个**可选的快速结构摸底工具**。面对多文件或陌生 Verilog / SystemVerilog / SpinalHDL / Chisel（含混合 BlackBox）工程时，它能快速提取模块层级、按类型归并的子模块计数（含生成器符号倍数）、粗粒度连接概览与位宽线索，帮助你建立全局视角，并锁定需要重点精读的源文件。
+在无 Verilator 的环境（如常规 Windows 机器）或遇到 `.scala` 源码时，工具会自动降级至内置零依赖静态解析器（`scripts/hdl_fallback_parser.py`），无需额外安装工具即可产出同构摘要。
 
 > **轻量导航定位**：`--brief` 摘要仅作为前期架构摸底的导航图，不限定后续绘图图元，也不要求图面连线与静态解析结果逐条对应。最终架构图的抽象粒度、版面布局与视觉表达，完全由你在精读 RTL 源码后自主决定。
 
@@ -11,15 +12,16 @@
 在 `rtl2diagram/` 目录下调用：
 
 ```sh
-python3 scripts/parse_verilog.py [--top TOP] [-I DIR]... [-D MACRO]... [--brief] [--format json|md] [-o OUT] INPUT...
+python3 scripts/parse_verilog.py [--top TOP] [--backend auto|verilator|fallback] [-I DIR]... [-D MACRO]... [--brief] [--format json|md] [-o OUT] INPUT...
 ```
 
 ### 参数说明
 
 | 参数 | 说明 |
 |---|---|
-| `INPUT...` | 一个或多个 Verilog / SystemVerilog 源文件（`.v` / `.sv`）或源码目录路径 |
+| `INPUT...` | 一个或多个 Verilog / SystemVerilog / SpinalHDL / Chisel 源文件（`.v` / `.sv` / `.scala`）或源码目录路径 |
 | `--top TOP` | 显式指定顶层模块名（例如 `--top tinyriscv_soc_top`）；省略时自动推断未被引用的顶层模块 |
+| `--backend MODE` | 解析后端：`auto`（默认，`.v/.sv` 优先 Verilator，缺失或遇 `.scala` 自动降级内置解析器）、`verilator`、`fallback` |
 | `-I DIR` | 头文件（`` `include ``）额外搜索路径，可重复指定多次（如 `-I rtl/include -I common/`） |
 | `-D MACRO` | 预处理宏定义，可重复指定多次（如 `-D WIDTH=32 -D SYNTHESIS`） |
 | `--brief` | **推荐开启**：按模块类型汇总端口、子模块计数、连接概览与抽象提示（默认输出至标准输出） |

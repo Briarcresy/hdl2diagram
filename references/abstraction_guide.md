@@ -44,6 +44,13 @@
 - **彻底剥离工具/库前缀与端口方向尾缀**：删去 `HLS_*`、`FP17_ADD_mgc_*`、`prim_*`、`_rsci_unreg` 以及 `_i`、`_o`、`_ni`、`_rsc_z`；
 - **升级为“直觉功能名 + 关键架构参数”**：例如 `Key SRAM (196KB)`、`RV32IM Core`、`RIB Bus Matrix (4M×6S)`、`TX Byte Select (32b→8b)`。
 
+### 5. SpinalHDL / Chisel 源码专项抽象要点
+面对 `.scala` 生成器型硬件工程（含混合 Verilog `BlackBox`）时，额外遵循四条准则：
+- **流式 Bundle 折叠**：将 SpinalHDL 的 `Stream` / `Flow` 与 Chisel 的 `Decoupled` / `Valid` 统一抽象为单向实线流箭头，不展开内部 `valid/ready/payload` 细线。
+- **生成器阵列压缩**：将 `List.tabulate(R, C)`、`(0 until N).map`、`Seq.fill(N)`、`Vec.fill(N)` 等同构阵列折叠为 `R×C` 网格或 `×N` 叠片，并核对顶层 `Gen extends App` 中的真实默认参数（如 `TileNum=16, PENum=4`）。
+- **剥离生成器与仿真脚手架**：忽略 `object *Gen extends App`、`noIoPrefix()`、`simPublic()`、测试台目录（`Testing/`、`Test*.scala`、`*Sim.scala`）与黄金参考模型，仅绘制真实硬件结构。
+- **穿透 BlackBox**：遇到 `extends BlackBox` 且调用 `addRTLPath(...)` / `addResource(...)` 时，结合对应 `.v` 源码还原其内部算术或存储机制，不把关键计算单元画成空壳黑盒。
+
 ---
 
 ## 二、三大真实开源 RTL 抽象对照表
