@@ -38,7 +38,7 @@ python3 "$SKILL_DIR/scripts/parse_verilog.py" --brief --format md --top TOP -f f
 
 ### 3. 绘制 SVG
 
-遵循用户的版式与风格要求；未指定时参考[视觉指南](references/visual_style.md)灵活选色——模块按属性语义着色，连线按信号类别全图统一着色，丰富而不花哨。沿主数据流对齐端口，为[返回与旁路](references/bus_patterns.md)预留独立通道；默认只写模块短名，仅对重要或复杂的模块补一行关键规格。
+遵循用户的版式与风格要求；未指定时参考[视觉指南](references/visual_style.md)灵活选色——模块按属性语义着色，连线按信号类别全图统一着色，丰富而不花哨。沿主数据流对齐端口，为[返回与旁路](references/bus_patterns.md)预留独立通道。关键连线可用 [`data-from` 和 `data-to`](references/visual_style.md#proofing) 标明两端，便于自动校样。默认只写模块短名，仅对重要或复杂的模块补一行关键规格。
 
 门电路、算子、存储及 PE/MAC 等常用图元，用脚本直接取几何骨架，不必通读[符号库](references/symbol_library.md)：
 
