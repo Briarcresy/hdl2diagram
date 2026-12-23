@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -33,10 +34,12 @@ def collect_files(inputs: list[str]) -> list[Path]:
             files.append(p.resolve())
         else:
             files.extend(
-                sorted(
-                    f.resolve()
-                    for f in p.rglob("*")
-                    if f.suffix.lower() in HDL_EXTENSIONS
+                order_files(
+                    sorted(
+                        f.resolve()
+                        for f in p.rglob("*")
+                        if f.suffix.lower() in HDL_EXTENSIONS
+                    )
                 )
             )
     if not files:
@@ -45,69 +48,104 @@ def collect_files(inputs: list[str]) -> list[Path]:
 
 
 def order_files(files: list[Path]) -> list[Path]:
-    """把 package 文件按依赖顺序提前，Verilator 要求 package 先于使用者。"""
-    pkg_re = re.compile(r"^\s*package\s+(\w+)", re.M)
+    """仅在扫描目录时，将可识别的包依赖移到使用者之前。"""
+    pkg_re = re.compile(r"^\s*package\s+(?:(?:automatic|static)\s+)?(\w+)", re.M)
     texts, defined = {}, {}
     for f in files:
         try:
-            texts[f] = re.sub(r"//.*", "", f.read_text(encoding="utf-8", errors="replace"))
+            texts[f] = re.sub(
+                r"//[^\n]*|/\*[\s\S]*?\*/",
+                " ",
+                f.read_text(encoding="utf-8", errors="replace"),
+            )
         except OSError:
             texts[f] = ""
         for name in pkg_re.findall(texts[f]):
             defined[name] = f
-    pkgs = list(dict.fromkeys(defined.values()))
+    dependencies = re.compile(r"\b(\w+)\s*::")
     ordered, state = [], {}
 
     def visit(f: Path) -> None:
         if state.get(f):
             return
         state[f] = True
-        for name, owner in defined.items():
-            if owner != f and re.search(rf"\b{name}\s*::|import\s+{name}\b", texts[f]):
+        for name in dependencies.findall(texts[f]):
+            owner = defined.get(name)
+            if owner and owner != f:
                 visit(owner)
         ordered.append(f)
 
-    for f in pkgs:
+    for f in files:
         visit(f)
-    return ordered + [f for f in files if f not in set(ordered)]
+    return ordered
 
 
-def read_filelist(path: str) -> tuple[list[str], list[str], list[str]]:
-    """解析 .f 文件，返回 (源文件, 头文件目录, 宏定义)。相对路径以 .f 所在目录为基准。"""
-    fl = Path(path)
-    if not fl.is_file():
-        raise FileNotFoundError(f"文件列表不存在：{fl}")
-    base = fl.resolve().parent
-    srcs: list[str] = []
-    incs: list[str] = []
-    defs: list[str] = []
+def expand_lists(tokens, lists, stack=()):
+    """在原位置展开文件列表。列表内路径相对于列表所在目录。"""
+    it = iter(tokens)
+    for token in it:
+        if token == "--":
+            yield token
+            yield from it
+            return
+        if token in ("-f", "--filelist", "-F"):
+            name = next(it, "")
+        elif token.startswith(("-f", "-F", "--filelist=")):
+            name = token.split("=", 1)[1] if token.startswith("--") else token[2:]
+        else:
+            yield token
+            continue
+        if not name:
+            raise ValueError("缺少文件列表路径")
+        path = Path(name).resolve()
+        if path in stack:
+            raise ValueError(f"文件列表循环引用：{path}")
+        lists.add(path)
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            try:
+                words = iter(shlex.split(line, comments=True))
 
-    def rel(v: str) -> str:
-        v = os.path.expandvars(v)
-        return v if os.path.isabs(v) else str(base / v)
+                def relative(v):
+                    return str(path.parent / os.path.expandvars(v))
 
-    for raw in fl.read_text(encoding="utf-8", errors="replace").splitlines():
-        line = re.sub(r"//.*|#.*", "", raw).strip()
-        for tok in line.split():
-            if tok.startswith("+incdir+"):
-                incs.extend(rel(d) for d in tok[8:].split("+") if d)
-            elif tok.startswith("+define+"):
-                defs.extend(d for d in tok[8:].split("+") if d)
-            elif tok.startswith("-I") and len(tok) > 2:
-                incs.append(rel(tok[2:]))
-            elif tok.startswith("-D") and len(tok) > 2:
-                defs.append(tok[2:])
-            elif tok.startswith(("-", "+")):
-                continue
-            else:
-                srcs.append(rel(tok))
-    return srcs, incs, defs
+                for word in words:
+                    if word.startswith("//"):
+                        break
+                    if word.startswith(("-I", "-D", "-f", "-F")):
+                        flag = word[:2]
+                        val = word[2:] or next(words, "")
+                        if not val or val.startswith("//"):
+                            raise ValueError(f"{flag} 缺少参数")
+                        if flag in ("-f", "-F"):
+                            yield from expand_lists(
+                                [flag, relative(val)], lists, stack + (path,)
+                            )
+                        else:
+                            yield flag + (relative(val) if flag == "-I" else val)
+                    elif word.startswith(("+incdir+", "+define+")):
+                        for val in word[8:].split("+"):
+                            if val:
+                                yield (
+                                    "-I" + relative(val)
+                                    if word.startswith("+incdir+")
+                                    else "-D" + val
+                                )
+                    elif word.startswith(("-", "+")):
+                        raise ValueError(f"不支持的文件列表选项 {word}")
+                    else:
+                        yield relative(word)
+            except ValueError as exc:
+                raise ValueError(f"{path}:{n}：{exc}") from exc
 
 
 def get_verilator_version(verilator_bin: str) -> str:
     """获取本机 Verilator 版本字符串。"""
     proc = subprocess.run(
-        [verilator_bin, "--version"], capture_output=True, text=True, check=False
+        [verilator_bin, "--version"],
+        capture_output=True,
+        text=True,
+        timeout=int(os.getenv("RTL2DIAGRAM_TIMEOUT", "180")),
+        check=False,
     )
     if proc.returncode != 0:
         raise RuntimeError(f"无法执行 {verilator_bin} --version：{proc.stderr.strip()}")
@@ -140,7 +178,13 @@ def run_verilator_json(
         cmd.extend(f"-D{macro}" for macro in defines)
         cmd.extend(str(f) for f in files)
 
-        proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        proc = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=int(os.getenv("RTL2DIAGRAM_TIMEOUT", "180")),
+            check=False,
+        )
         if proc.returncode != 0 or not out_json.exists():
             err_msg = (proc.stderr or proc.stdout).strip()
             location = re.search(
@@ -158,16 +202,26 @@ def run_verilator_json(
                 detail += "（语法错误，若同时有宏或 package 报错，请先处理它们）"
             elif "Package/class" in err_msg and "not found" in err_msg:
                 detail += "（找不到 package，请确认其源文件已在输入中）"
-            errs = [l.strip() for l in err_msg.splitlines() if l.startswith("%Error")]
-            if errs:
-                detail += "\nVerilator 原始报错（前 5 条）：\n  " + "\n  ".join(errs[:5])
-            elif top_override and "top module" in err_msg:
+            errs = [
+                line.strip()
+                for line in err_msg.splitlines()
+                if line.startswith("%Error")
+            ]
+            if top_override and re.search(r"top[- ]module.*not found", err_msg, re.I):
                 detail += f"（无法找到顶层模块 {top_override}）"
+            if errs:
+                detail += "\nVerilator 原始报错（前 5 条）：\n  " + "\n  ".join(
+                    errs[:5]
+                )
             raise RuntimeError(
-                f"Verilator 解析失败（退出码 {proc.returncode}）{detail}。"
+                f"Verilator 解析失败（退出码 {proc.returncode}）{detail}"
             )
 
-        return json.loads(out_json.read_text(encoding="utf-8"))
+        ast = json.loads(out_json.read_text(encoding="utf-8"))
+        ast["frontend_warnings"] = [
+            line for line in proc.stderr.splitlines() if line.startswith("%Warning")
+        ]
+        return ast
 
 
 def build_type_map(ast: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -187,8 +241,20 @@ def resolve_width(
 ) -> tuple[int | None, str | None]:
     """根据 dtypep 地址解析精确位宽与范围字符串（例如 8, '7:0'）。"""
     if not dtype_addr or dtype_addr not in type_map:
-        return 1, None
+        return None, None
     t = type_map[dtype_addr]
+    if t["type"] in ("PACKARRAYDTYPE", "UNPACKARRAYDTYPE"):
+        dim = t.get("declRange", "")
+        bits, inner = resolve_width(t.get("refDTypep") or t.get("subDTypep"), type_map)
+        bounds = re.fullmatch(r"\[(-?\d+):(-?\d+)\]", dim)
+        if t["type"] == "UNPACKARRAYDTYPE":
+            return None, f"{inner or ''} unpacked {dim}"
+        if not bounds or bits is None:
+            return None, dim
+        hi, lo = map(int, bounds.groups())
+        return bits * (abs(hi - lo) + 1), dim + (
+            f"[{inner}]" if inner and not inner.startswith("[") else inner or ""
+        )
     rng = t.get("range")
     if isinstance(rng, str) and ":" in rng:
         parts = rng.split(":", 1)
@@ -450,7 +516,7 @@ def build_ir_raw(
     if shutil.which(verilator_bin) is None:
         raise RuntimeError(f"未找到 Verilator 可执行文件：{verilator_bin}")
 
-    files = order_files(list(dict.fromkeys(collect_files(inputs))))
+    files = list(dict.fromkeys(collect_files(inputs)))
     # 显式目录优先，随后按稳定顺序搜索源文件和头文件目录。
     search = [Path(d).resolve() for d in incdirs]
     for directory in search:
@@ -472,7 +538,7 @@ def build_ir_raw(
         files, top_override, verilator_bin, dict.fromkeys(search), defines
     )
     type_map = build_type_map(ast)
-    warnings: list[str] = []
+    warnings: list[str] = list(ast["frontend_warnings"])
 
     raw_modules = [m for m in ast.get("modulesp", []) if m.get("type") != "PACKAGE"]
     if not raw_modules:
@@ -511,7 +577,7 @@ def build_ir_raw(
     for m in raw_modules:
         m_name = m.get("name", "")
         level = m.get("level")
-        if level == 1:
+        if level == 1 and m["type"] == "MODULE":
             top_candidates.append(m_name)
 
         parameters: list[dict[str, Any]] = []
@@ -524,9 +590,16 @@ def build_ir_raw(
             if stype == "VAR":
                 w_bits, rng = resolve_width(st.get("dtypep"), type_map)
                 if st.get("isParam"):
+                    values = st.get("valuep", [])
+                    literal = (
+                        values[0].get("name")
+                        if len(values) == 1 and values[0].get("type") == "CONST"
+                        else None
+                    )
                     parameters.append(
                         {
                             "name": st.get("name", ""),
+                            "value": literal,
                             "width_bits": w_bits,
                             "range": rng,
                         }
@@ -610,6 +683,7 @@ def build_ir_raw(
 
         modules_by_name[m_name] = {
             "name": m_name,
+            "kind": m["type"],
             "orig_name": m.get("origName", m_name),
             "level": level,
             "loc": m.get("loc", ""),
@@ -633,8 +707,8 @@ def build_ir_raw(
                 for c in top_candidates
             )
             raise ValueError(
-                f"检测到多个候选顶层模块：{detail}。请使用 --top 显式指定，"
-                "通常取子实例最多、且为设计入口的那个。"
+                f"检测到多个候选顶层模块：{detail}请使用 --top 显式指定，"
+                "请根据绘图目标和工程入口选择，也可指定内部模块。"
             )
         else:
             top_module = next(iter(modules_by_name.keys()))
@@ -686,12 +760,25 @@ def brief(raw):
                 "count": len(items),
                 "examples": {p["name"]: p["width_bits"] for p in items[:4]},
             }
-        children = Counter(i["orig_module_type"] for i in mod["instances"])
+        children, interfaces = Counter(), Counter()
+        for inst in mod["instances"]:
+            kind = raw["modules"].get(inst["module_type"], {}).get("kind")
+            counts = interfaces if kind == "IFACE" else children
+            counts[inst["orig_module_type"]] += 1
+        if interfaces:
+            hints.append(
+                f"{name} 含 interface，连接可能不完整，请核对 modport 和端口映射。"
+            )
         modules[name] = {
             "type": mod["orig_name"],
             "ports": groups,
+            "parameter_values": {
+                p["name"]: p["value"] for p in mod["parameters"] if p.get("value")
+            },
             "parameters": [p["name"] for p in mod["parameters"]],
             "children": dict(children),
+            "interfaces": dict(interfaces),
+            "kind": mod["kind"],
         }
         for child, count in children.items():
             if count > 1:
@@ -749,18 +836,32 @@ def markdown(data):
     lines = [
         f"# {data['top_module']}",
         "",
-        f"{data['module_count']} 个模块，{data['scope_count']} 个作用域。方括号表示位宽，连接按同组线网名去重。",
+        f"{data['module_count']} 个模块或接口，{data['scope_count']} 个作用域。方括号表示位宽，连接按同组线网名去重。",
         "",
         "## 模块",
         "",
     ]
     for name, mod in data["modules"].items():
         parts = [f"`{name}`"]
+        if mod["kind"] == "IFACE":
+            parts.append("interface")
         if mod["parameters"]:
-            parts.append("参数 " + ", ".join(mod["parameters"]))
+            parts.append(
+                "参数 "
+                + ", ".join(
+                    f"{k}={mod['parameter_values'][k]}"
+                    if k in mod["parameter_values"]
+                    else k
+                    for k in mod["parameters"]
+                )
+            )
         for direction, group in mod["ports"].items():
             parts.append(
                 f"{direction} ×{group['count']} ({examples(group['examples'])})"
+            )
+        if mod["interfaces"]:
+            parts.append(
+                "接口 " + ", ".join(f"{k} ×{v}" for k, v in mod["interfaces"].items())
             )
         if mod["children"]:
             parts.append(
@@ -787,7 +888,7 @@ def main(argv: list[str] | None = None) -> int:
             return super().format_help().replace("usage:", "用法：", 1)
 
         def error(self, message):
-            self.exit(2, "参数无效，请使用 --help 查看用法。\n")
+            self.exit(2, f"参数无效：{message}。请使用 --help 查看用法。\n")
 
     parser = Parser(
         add_help=False,
@@ -841,18 +942,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--brief", action="store_true", help="按模块类型汇总端口与连接")
     parser.add_argument("--format", choices=["json", "md"], help="概览格式，默认 JSON")
-    args = parser.parse_args(argv)
-    if args.format == "md" and not args.brief:
-        parser.error("Markdown 需要 --brief")
+    lists = set()
     try:
-        for fl in args.filelist:
-            srcs, incs, defs = read_filelist(fl)
-            args.inputs.extend(srcs)
-            args.incdir.extend(incs)
-            args.define.extend(defs)
-    except OSError as exc:
+        args = parser.parse_intermixed_args(
+            list(expand_lists(sys.argv[1:] if argv is None else argv, lists))
+        )
+    except (OSError, ValueError) as exc:
         print(f"错误：{exc}", file=sys.stderr)
         return 1
+    if args.format == "md" and not args.brief:
+        parser.error("Markdown 需要 --brief")
     if not args.inputs:
         parser.error("需要至少一个源码路径或 -f 文件列表")
 
@@ -886,7 +985,16 @@ def main(argv: list[str] | None = None) -> int:
             content = json.dumps(ir_raw, indent=2, ensure_ascii=False) + "\n"
         out_path = Path(args.output or "ir_raw.json")
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(content, encoding="utf-8")
+        if out_path.exists():
+            protected = lists.union(collect_files(args.inputs))
+            if out_path.suffix.lower() in {".v", ".sv", ".vh", ".svh", ".f"} or any(
+                out_path.samefile(f) for f in protected
+            ):
+                raise OSError(f"拒绝覆盖源码或文件列表：{out_path}")
+        with tempfile.TemporaryDirectory(dir=out_path.parent) as tmp:
+            staged = Path(tmp) / "result"
+            staged.write_text(content, encoding="utf-8")
+            staged.replace(out_path)
     except OSError as exc:
         print(f"错误：{exc}", file=sys.stderr)
         return 1

@@ -8,11 +8,13 @@
 
 ## 一、命令行接口（CLI Contract）
 
-在 `rtl2diagram/` 目录下调用：
+在用户工程目录调用，`SKILL_DIR` 指向技能根目录。
 
 ```sh
-python3 scripts/parse_verilog.py [--top TOP] [-I DIR]... [-D MACRO]... [-f FILELIST]... [--brief] [--format json|md] [-o OUT] [INPUT...]
+python3 "$SKILL_DIR/scripts/parse_verilog.py" [--top TOP] [-I DIR]... [-D MACRO]... [-f FILELIST]... [--brief] [--format json|md] [-o OUT] [INPUT...]
 ```
+
+源码按给定顺序读取，`-f` 在原位置展开。列表内可使用带引号的路径、嵌套的 `-f` 或 `-F`，路径均相对于所在列表。支持 `-I inc`、`-D WIDTH=4` 及其紧凑写法，宏和包含目录对本次调用全局生效。遇到不支持的选项，请按行号核对构建脚本。仅扫描目录时会根据 `包名::成员` 推测依赖顺序，无法准确判断条件编译分支。
 
 ### 参数说明
 
@@ -31,10 +33,10 @@ python3 scripts/parse_verilog.py [--top TOP] [-I DIR]... [-D MACRO]... [-f FILEL
 
 ```sh
 # 快速浏览 SoC 工程的 Markdown 架构摸底摘要
-python3 scripts/parse_verilog.py --top tinyriscv_soc_top --brief --format md path/to/tinyriscv/rtl
+python3 "$SKILL_DIR/scripts/parse_verilog.py" --top tinyriscv_soc_top --brief --format md path/to/tinyriscv/rtl
 
 # 带头文件目录解析 SystemVerilog 子系统并输出 JSON 摘要
-python3 scripts/parse_verilog.py --top spi_host_core -I path/to/occamy/include --brief --format json path/to/occamy
+python3 "$SKILL_DIR/scripts/parse_verilog.py" --top spi_host_core -I path/to/occamy/include --brief --format json path/to/occamy
 ```
 
 ---
@@ -91,7 +93,8 @@ python3 scripts/parse_verilog.py --top spi_host_core -I path/to/occamy/include -
      - 若某个中间模块（如 `spi_host_byte_merge`）的 `children` 仅包含单一底层原语（`"prim_packer_fifo": 1`），它大概率是**单职责薄包装器**，按 [RTL 抽象与去噪指南](abstraction_guide.md) 直接内联吸收即可，无需单独开设放大面板。
 
 2. **`modules[*].ports` 与 `parameters`（边界规格与可配置参数）**
-   - 从 `parameters`（如 `NumCS`、`InW`、`OutW`）和 `ports.*.examples` 的位宽数值中提取准确的硬件规格（如 `32b`、`128b`、`8b -> 32b`），作为模块或总线的概念副标，避免凭空猜测位宽。
+   - `parameters` 只列名称，`parameter_values` 仅列前端已求值的常量。结合实例覆盖和 `ports.*.examples` 确认位宽。`?` 表示未知，非打包数组需另查维度。
+   - `interfaces` 单列接口实例，不计入 `children`。遇到 `IFACE` 或端口方向未知时，回查 modport 和实例端口映射。
 
 3. **`connections_summary`（作用域内粗粒度连接概览）**
    - 按作用域汇总子模块类型之间及与外部边界（`boundary`）之间的有向/双向连接信号数（`signal_count`）与代表性线网位宽（`examples`）。
@@ -99,7 +102,7 @@ python3 scripts/parse_verilog.py --top spi_host_core -I path/to/occamy/include -
 
 4. **`hints` 与 `parse_warnings`（自动化抽象线索与编译诊断）**
    - `hints` 会主动提示高重复度可折叠子模块阵列，以及候选可省略的全局时钟/复位信号（如 `clk_i`、`rst_ni`、`sw_rst_i`）。
-   - `parse_warnings` 报告潜在的宏缺失、头文件未找到或语法告警；若关键模块未能解析，应补充 `-I` 或 `-D` 参数后重新运行。
+   - `parse_warnings` 包含 Verilator 输出的警告和结构提取警告。重点核对重复定义和跳过的连接。缺宏、缺头文件等致命错误会直接终止解析。
 
 ---
 
@@ -113,12 +116,14 @@ python3 scripts/parse_verilog.py --top spi_host_core -I path/to/occamy/include -
 
 ---
 
+<a id="troubleshooting"></a>
+
 ## 四、常见解析失败与处理
 
 | 现象 | 处理 |
 |---|---|
 | `宏未定义` / `Define or directive not defined` | 工程依赖配置宏（如 Vortex 的 `-D VX_CFG_XLEN=32 -D VX_CFG_XLEN_32`）；从构建脚本或配置头文件中确认后用 `-D` 补充。 |
 | `缺少头文件` | 用 `-I` 指向 `*.vh` / `*.svh` 所在目录。 |
-| 找不到 package | 脚本已自动把 package 文件按依赖顺序提前；仍报错时确认 package 源文件在输入范围内。 |
-| 多个候选顶层 | 按提示列出的子实例数，用 `--top` 指定设计入口。 |
+| 找不到 package | 核对文件列表，确保配置宏先于包定义、包定义先于使用者。 |
+| 多个候选顶层 | 根据绘图范围、构建入口和接口指定 `--top`，可选择内部模块。子实例数仅供参考。 |
 | 仍无法解析 | 不必强求：改为直接精读源码，在交付说明中注明未使用结构摘要。 |
