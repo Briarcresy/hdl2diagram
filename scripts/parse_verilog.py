@@ -20,9 +20,9 @@ from pathlib import Path
 from typing import Any
 
 if __package__:
-    from .rtl_expr import expression, local_logic
+    from .rtl_expr import expression, local_logic, walk
 else:
-    from rtl_expr import expression, local_logic
+    from rtl_expr import expression, local_logic, walk
 
 HDL_EXTENSIONS = {".v", ".sv"}
 
@@ -269,6 +269,48 @@ def module_items(stmts, prefix=""):
             yield prefix, stmt
 
 
+def member_refs(items, names, nets, types, source):
+    """解析作用域内的接口成员和生成块引用。不同实例可能共用同一成员声明地址。"""
+    interfaces = {
+        names[v["addr"]]
+        for _, v in items
+        if v["type"] == "VAR" and v.get("varType") == "IFACEREF" and v.get("addr")
+    }
+    missing = {}
+    for prefix, item in items:
+        for ref in walk(item):
+            if ref["type"] != "VARXREF":
+                continue
+            base = re.sub(r"__BRA__(-?\d+)__KET__", r"[\1]", ref.get("dotted", ""))
+            field = ref["name"]
+            parent = prefix.rstrip(".")
+            while True:
+                path = (parent + "." if parent else "") + base
+                full = path + "." + field
+                if path in interfaces:
+                    width, dim = resolve_width(ref.get("dtypep"), types)
+                    nets.setdefault(
+                        full,
+                        dict(
+                            width_bits=width,
+                            range=dim,
+                            source=source(ref),
+                            **array_shape(ref.get("dtypep"), types),
+                        ),
+                    )
+                    names[ref["addr"]] = full
+                    break
+                if full == names.get(ref.get("varp")) and full in nets:
+                    names[ref["addr"]] = full
+                    break
+                if not parent:
+                    # 跨子模块的层次引用不能冒充本层同名网线。
+                    missing.setdefault(full, source(ref))
+                    break
+                parent = parent.rpartition(".")[0]
+    return missing
+
+
 def normalize_direction(raw_dir: str | None) -> str:
     """规范化 Verilator 端口方向字段。"""
     mapping = {
@@ -441,6 +483,7 @@ def derive_scope(
         "edges": edges,
         "assigns": mod_data.get("assigns", []),
         "nets": mod_data["nets"],
+        "unresolved_refs": mod_data["unresolved_refs"],
     }
 
 
@@ -585,6 +628,9 @@ def build_ir_raw(
                             op="CONST",
                         )
                     )
+        unresolved = member_refs(items, names, nets, type_map, source)
+        for ref, loc in unresolved.items():
+            warnings.append(f"作用域 '{m_name}' 的层次引用 {ref} 待核实（{loc}）。")
         for prefix, st in items:
             stype = st.get("type")
             if stype == "VAR":
@@ -702,6 +748,7 @@ def build_ir_raw(
             "instances": instances,
             "assigns": assigns,
             "nets": nets,
+            "unresolved_refs": unresolved,
         }
 
     # 顶层模块校验
@@ -725,7 +772,11 @@ def build_ir_raw(
         for name, data in modules_by_name.items()
     }
     clean_modules = {
-        name: {k: v for k, v in data.items() if k not in ("assigns", "nets")}
+        name: {
+            k: v
+            for k, v in data.items()
+            if k not in ("assigns", "nets", "unresolved_refs")
+        }
         for name, data in modules_by_name.items()
     }
 

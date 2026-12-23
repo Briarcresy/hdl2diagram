@@ -72,6 +72,34 @@ class StructureTest(unittest.TestCase):
         self.assertIn("+: 8]", a["result"]["raw_expr"])
         self.assertIn("status", a["status"]["write_targets"])
 
+    def test_interface_members(self):
+        raw = parse("ifields")
+        instances = raw["modules"]["ifields"]["instances"]
+        gate = next(i for i in instances if i["instance_name"] == "a")
+        self.assertEqual(
+            [p["raw_expr"] for p in gate["pins"]],
+            ["link[0].valid", "link[1].ready", "active"],
+        )
+        scope = raw["scopes"]["ifields"]
+        self.assertFalse(scope["unresolved_refs"])
+        self.assertEqual(scope["nets"]["link[0].data"]["width_bits"], 8)
+        assigns = {a["lhs"]: a for a in scope["assigns"]}
+        self.assertEqual(assigns["extra"]["rhs_refs"], ["link[0].data"])
+        self.assertEqual(assigns["link[0].ready"]["kind"], "const")
+        self.assertEqual(
+            {a["lhs"] for a in raw["scopes"]["sender"]["assigns"]},
+            {"req.data", "req.valid"},
+        )
+
+    def test_hierarchical_references(self):
+        scope = parse("xrefs")["scopes"]["xrefs"]
+        self.assertEqual(scope["unresolved_refs"], {"u.hidden": "xrefs.sv:14"})
+        assigns = {a["lhs"]: a for a in scope["assigns"]}
+        self.assertEqual(assigns["y"]["rhs_refs"], ["lane[1].tmp"])
+        self.assertEqual(assigns["seen"]["kind"], "unknown")
+        self.assertIn("u.hidden", assigns["seen"]["raw_expr"])
+        self.assertFalse(assigns["seen"]["rhs_refs"])
+
     def test_generated_paths(self):
         raw = parse("paths")
         inst = raw["modules"]["paths"]["instances"]
