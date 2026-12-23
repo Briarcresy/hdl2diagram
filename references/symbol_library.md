@@ -197,30 +197,33 @@
 
 ## 3. 选择、分发与互联
 
-本节前四个符号均为 **64 × 64**。梯形的长边接多路，短边接单路，选择端接下斜边中点，外端为 `(32,64)`。分发到选定的一路用 DEMUX，同时送往所有目的端用带分支点的广播线。
+MUX 为 **64 × 80**，DEMUX 和 Arbiter 为 **64 × 64**。梯形的长边接多路，短边接单路，选择端接下斜边中点。MUX 中央只写 `MUX`，不标路数比。若需区分用途，可将 `PC MUX` 等功能名称分两行居中排布。分发到选定的一路用 DEMUX，同时送往所有目的端用带分支点的广播线。
 
 ### MUX 2:1 · 二选一
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <polygon points="12,4 52,16 52,48 12,60"/>
-  <path d="M0 16 H12 M0 48 H12 M52 32 H64 M32 54 V64"/>
-  <text x="21" y="21" text-anchor="middle" font-size="11" fill="currentColor" stroke="none">0</text>
-  <text x="21" y="51" text-anchor="middle" font-size="11" fill="currentColor" stroke="none">1</text>
+  <polygon points="17,2 47,18 47,62 17,78"/>
+  <path d="M0 20 H17 M0 60 H17 M47 40 H64 M32 70 V80"/>
+  <text x="21" y="23" font-size="9" font-style="italic" fill="currentColor" stroke="none">D0</text>
+  <text x="32" y="43.5" text-anchor="middle" font-size="10" fill="currentColor" stroke="none">MUX</text>
+  <text x="21" y="63" font-size="9" font-style="italic" fill="currentColor" stroke="none">D1</text>
 </g>
 ```
 
-输入 0、1 分别接 `(0,16)`、`(0,48)`，输出接 `(64,32)`。数字按实际选择极性排列。
+D0、D1 分别接 `(0,20)`、`(0,60)`，输出接 `(64,40)`，选择端接 `(32,80)`。按 RTL 的实际选择极性标注输入。
 
 ### MUX N:1 · 多选一
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <polygon points="12,4 52,16 52,48 12,60"/>
-  <path d="M0 8 H12 M0 24 H12 M0 40 H12 M0 56 H12 M52 32 H64 M32 54 V64"/>
-  <text x="31" y="36" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">4:1</text>
+  <polygon points="17,2 47,18 47,62 17,78"/>
+  <path d="M0 10 H17 M0 30 H17 M0 50 H17 M0 70 H17 M47 40 H64 M32 70 V80"/>
+  <text x="32" y="43.5" text-anchor="middle" font-size="10" fill="currentColor" stroke="none">MUX</text>
 </g>
 ```
+
+四路示例从 `x=0` 输入，纵坐标为 10、30、50、70。输出接 `(64,40)`，选择端接 `(32,80)`。改为 N 路时，令第 i 路的 `y=10+60i/(N−1)`（i 从 0 起，N ≥ 2）。端口过密时加高梯形。
 
 ### DEMUX 1:N · 一分多
 
@@ -232,7 +235,7 @@
 </g>
 ```
 
-四路示例的多路端纵坐标均为 8、24、40、56。MUX 从 `x=0` 输入，在 `(64,32)` 输出。DEMUX 从 `(0,32)` 输入，在 `x=64` 输出。改为 N 路时，令第 i 路的 `y=8+48i/(N−1)`（i 从 0 起，N ≥ 2），同步修改路数标注。端口过密时加高梯形。
+四路示例从 `(0,32)` 输入，在 `x=64` 输出，纵坐标为 8、24、40、56，选择端接 `(32,64)`。改为 N 路时，令第 i 路的 `y=8+48i/(N−1)`（i 从 0 起，N ≥ 2），同步修改路数标注。端口过密时加高梯形。
 
 ### Arbiter · 仲裁器
 
@@ -267,10 +270,10 @@
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <rect x="12" y="4" width="48" height="48"/>
-  <path d="M0 20 H12 M60 20 H72 M0 40 H12 M12 34 L21 40 12 46"/>
-  <text x="23" y="24" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">D</text>
-  <text x="49" y="24" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Q</text>
+  <rect x="18" y="4" width="36" height="48"/>
+  <path d="M0 20 H18 M54 20 H72 M0 40 H18 M18 34 L27 40 18 46"/>
+  <text x="27" y="24" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">D</text>
+  <text x="45" y="24" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Q</text>
 </g>
 ```
 
@@ -295,11 +298,11 @@
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
   <rect x="12" y="4" width="64" height="40"/>
   <path d="M0 24 H12 M76 24 H88"/>
-  <text x="44" y="28" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Count +1</text>
+  <text x="44" y="28" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Counter</text>
 </g>
 ```
 
-**88 × 48**。计数使能接 `(0,24)`，计数值接 `(88,24)`。按实际步长和方向修改 `+1`。
+**88 × 48**。计数使能接 `(0,24)`，计数值接 `(88,24)`。
 
 ### Sync FIFO · 同步队列
 

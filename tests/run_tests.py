@@ -213,8 +213,17 @@ for alias in ("dff", "reg", "register", "flop", "pe", "PE"):
         and ("Register / D-FF" if alias.lower() != "pe" else "PE ·") in r.stdout,
         r.stderr,
     )
-for name, expected in [("sync fifo", "(144,37)"), ("mux n:1", "8、24、40、56")]:
+for name, expected in [("sync fifo", "(144,37)"), ("mux n:1", "10、30、50、70")]:
     check(name, expected in run("scripts/symbols.py", name, "--info").stdout)
+for name, labels in [
+    ("mux", ["D0", "MUX", "D1"]),
+    ("mux n:1", ["MUX"]),
+    ("counter", ["Counter"]),
+]:
+    group = ET.fromstring(run("scripts/symbols.py", name).stdout)
+    check(name + " 标签", [t.text for t in group.iter("text")] == labels)
+ff = ET.fromstring(run("scripts/symbols.py", "dff").stdout).find(".//rect")
+check("D-FF 窄版", float(ff.get("width")) < float(ff.get("height")))
 for flag, value in [
     ("--id", "a&b"),
     ("--scale", "nan"),

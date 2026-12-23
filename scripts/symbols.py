@@ -61,7 +61,7 @@ def load(path=LIBRARY):
                 )
             )
     notes = {item[1]: item[-1] for item in items}
-    shared = {"Sync FIFO": "Async FIFO", "MUX N:1": "DEMUX 1:N"}
+    shared = {"Sync FIFO": "Async FIFO"}
     return [
         (*item[:-1], item[-1] or notes.get(shared.get(item[1]), "")) for item in items
     ]
