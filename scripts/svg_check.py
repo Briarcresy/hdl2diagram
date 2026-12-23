@@ -55,10 +55,10 @@ def parse_font_size(value):
     return size * (4.0 / 3.0 if unit == "pt" else 1.0)
 
 
-def check_font_scale(root, box, warnings):
+def check_font_scale(root, box, warnings, design=False):
     _, _, w, h = box
     # 极端竖长图不盲目用过宽阈值，常规图直接以 viewBox 宽度作为阅读缩放基准。
-    if w <= 0 or h > w * 1.8:
+    if w <= 0 or (not design and h > w * 1.8):
         return
     tag_fs, cls_fs, id_fs = {}, {}, {}
     for el in root.iter():
@@ -123,6 +123,12 @@ def check_font_scale(root, box, warnings):
             walk(child, fs, scale)
 
     walk(root, None, 1.0)
+    if design:
+        if sizes and min(sizes) < 11:
+            warnings.append(
+                f"工程图原尺寸下最小字号仅 {min(sizes):.1f}，请检查端口和网名"
+            )
+        return
     if len(sizes) < 5:
         return
     sizes.sort()
@@ -706,7 +712,7 @@ def inspect(args, errors, warnings, info):
                     f"疑似 RTL 实例名: {token}" for token in INSTANCE.findall(label)
                 )
     if not errors:
-        check_font_scale(root, box, warnings)
+        check_font_scale(root, box, warnings, getattr(args, "design", False))
     if args.bbox_check and not errors:
         geometry(root, box, warnings, info)
 
@@ -718,6 +724,9 @@ def main():
         "--english-only",
         action="store_true",
         help="检查常见 CJK 字符，英文用词需人工复核",
+    )
+    parser.add_argument(
+        "--design", action="store_true", help="按工程图原尺寸检查字号，其他校验保持不变"
     )
     for flag in ("warn-instance-names", "bbox-check", "strict"):
         parser.add_argument("--" + flag, action="store_true")
