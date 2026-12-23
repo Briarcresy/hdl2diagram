@@ -15,14 +15,3 @@
 
 - **资源归属。** 参考图中若整个阵列共享缓冲区，而当前设计的每个 Tile 都有私有缓冲区，就把缓冲区移入 Tile。单个实例不加省略号。
 - **连接含义。** 按当前 RTL 重新确认每条回路的源端、接收端和作用。借鉴布局与视觉编码，不复制图像、参数或连接。放大标记按[分层放大指南](design_patterns.md#zoom-plan)统一处理。
-
-## 图片来源与授权
-
-以下图片均取自本地图库中从原论文页面裁切的插图，内容保持原貌，页码按 PDF 页序计。各图依据各自标明的许可协议分发，署名仅归属于对应论文插图。
-
-- **HybridDNN** · 取自本地图库，源自 [arXiv:2004.03804v1](https://arxiv.org/pdf/2004.03804v1#page=3) 第 3 页图 3。公开发布仓库前请核对原论文作者与许可协议。
-- **Neural-PIM** · Weidong Cao, Yilong Zhao, Adith Boloor, Yinhe Han, Xuan Zhang, Li Jiang. [Neural-PIM: Efficient Processing-In-Memory with Neural Approximation of Peripherals](https://arxiv.org/pdf/2201.12861v1#page=8)，第 8 页。[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
-- **SCARF** · Zirui Ma, Zhihua Fan, Haibin Wu, Wenxing Li, Fulin Zhang, Dongrui Fan, Xiaochun Ye, Wenming Li. [SCARF: A Scene-Adaptive Depth-Guided G-3DGS Encoder Accelerator with Semantic Reuse and Fused Dataflow](https://arxiv.org/pdf/2611.02365v1#page=7)，第 7 页。[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
-- **3DGS** · Fang-Chi Chang, Tian-Sheuan Chang. [A 129FPS Full HD Real-Time Accelerator for 3D Gaussian Splatting](https://arxiv.org/pdf/2604.10223v1#page=5)，第 5 页。[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
-- **SpAtten** · Hanrui Wang, Zhekai Zhang, Song Han. [SpAtten: Efficient Sparse Attention Architecture with Cascade Token and Head Pruning](https://arxiv.org/pdf/2012.09852v3#page=6)，第 6 页。[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
-- **DeltaFlow** · 本地新增参考图（原图注为 `Fig. 2. DeltaFlow architecture.`）；暂未登记论文链接与许可协议，公开发布仓库前请核对来源与授权。
