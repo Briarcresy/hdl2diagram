@@ -21,8 +21,10 @@ from pathlib import Path
 from typing import Any
 
 if __package__:
+    from .rtl_timing import annotate_timing, name_role
     from .rtl_expr import expression, local_logic, walk
 else:
+    from rtl_timing import annotate_timing, name_role
     from rtl_expr import expression, local_logic, walk
 
 HDL_EXTENSIONS = {".v", ".sv"}
@@ -939,6 +941,7 @@ def build_ir_raw(
         else:
             top_module = next(iter(modules_by_name.keys()))
 
+    annotate_timing(modules_by_name)
     # 叶模块也可能有本地逻辑。摘要只引用所需字段，详细记录留在作用域。
     scopes = {
         name: derive_scope(data, modules_by_name, warnings)
@@ -973,14 +976,17 @@ def build_ir_raw(
 def brief(raw):
     modules, connections, hints = {}, {}, []
     clocks = set()
-    clock_pattern = re.compile(
-        r"(?:^|_)(?:clk|clock|rst|reset)n?(?:_n)?(?:_n?[io])?$", re.I
-    )
+
+    def is_timing(scope, name, width):
+        meta = raw["scopes"].get(scope, {}).get("nets", {}).get(name, {})
+        role = meta.get("signal_role") or name_role(name)
+        return width == 1 and role in ("clock", "reset")
+
     for name, mod in raw["modules"].items():
         ports = defaultdict(list)
         for port in mod["ports"]:
             ports[port["direction"]].append(port)
-            if clock_pattern.search(port["name"]):
+            if is_timing(name, port["name"], port["width_bits"]):
                 clocks.add(port["name"])
         groups = {}
         for direction, items in ports.items():
@@ -1033,13 +1039,15 @@ def brief(raw):
             nets = pairs[src, dst, edge["direction"]]
             net = edge["net"]
             nets[net] = max(nets.get(net, 0), edge["width_bits"] or 0)
-            if clock_pattern.search(net):
+            if is_timing(scope, net, edge["width_bits"]):
                 clocks.add(net)
             else:
                 sinks[net].add(edge["to"]["instance"])
         connections[scope] = []
         for (src, dst, direction), nets in pairs.items():
-            examples = sorted(nets, key=lambda n: (n in clocks, -nets[n]))[:3]
+            examples = sorted(
+                nets, key=lambda n: (is_timing(scope, n, nets[n]), -nets[n])
+            )[:3]
             connections[scope].append(
                 {
                     "from": src,
