@@ -155,6 +155,15 @@ def expression(nodes, names, types):
             elif offset:
                 idx = f"({idx} + {offset})"
             return f"{fmt(n['fromp'])}[{idx}]"
+        if kind == "COUNTONES":
+            return "$countones(" + fmt(n["lhsp"]) + ")"
+        if kind in ("STREAML", "STREAMR"):
+            direction = "<<" if kind == "STREAML" else ">>"
+            size = integer(fmt(n["rhsp"]))
+            if not size or size < 0:
+                raise ValueError(kind)
+            chunk = str(size) if size != 1 else ""
+            return "{" + direction + chunk + "{" + fmt(n["lhsp"]) + "}}"
         if kind == "CONCAT":
             return "{" + fmt(n["lhsp"]) + ", " + fmt(n["rhsp"]) + "}"
         if kind == "REPLICATE":

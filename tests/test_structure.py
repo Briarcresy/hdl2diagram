@@ -100,6 +100,16 @@ class StructureTest(unittest.TestCase):
         self.assertIn("u.hidden", assigns["seen"]["raw_expr"])
         self.assertFalse(assigns["seen"]["rhs_refs"])
 
+    def test_count_and_stream(self):
+        records = parse("stream_bits")["scopes"]["stream_bits"]["assigns"]
+        expr = {a["lhs"]: a for a in records}
+        self.assertIn("$countones(data_in)", expr["count"]["raw_expr"])
+        self.assertEqual(expr["reversed"]["raw_expr"], "{<<{data_in}}")
+        self.assertEqual(expr["swapped"]["raw_expr"], "{<<4{data_in}}")
+        for lhs in ("reversed", "swapped", "count"):
+            self.assertEqual(expr[lhs]["kind"], "expr")
+            self.assertEqual(expr[lhs]["rhs_refs"], ["data_in"])
+
     def test_generated_paths(self):
         raw = parse("paths")
         inst = raw["modules"]["paths"]["instances"]
