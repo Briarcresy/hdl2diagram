@@ -402,6 +402,78 @@ def route_segments(root, box):
     yield from visit(root, 1, 1, -box[0], -box[1])
 
 
+def luminance(color):
+    """仅处理明确的 sRGB 实色，无法确定时不给出对比度结论。"""
+    value = {"white": "#fff", "black": "#000"}.get(color.lower(), color)
+    if not re.fullmatch(r"#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?", value):
+        return None
+    digits = value[1:]
+    if len(digits) == 3:
+        digits = "".join(c * 2 for c in digits)
+
+    def linear(c):
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+    return sum(
+        w * linear(c / 255)
+        for w, c in zip((0.2126, 0.7152, 0.0722), bytes.fromhex(digits))
+    )
+
+
+def check_layout(root, bounds, warnings):
+    """只比较作者明确标注为同行、同列、同尺寸或有底板的对象。"""
+    refs = {}
+    colors = {}
+    css_fill = any(
+        local(e.tag) == "style"
+        and re.search(r"\b(?:fill|opacity)\s*:", "".join(e.itertext()), re.I)
+        for e in root.iter()
+    )
+
+    def visit(el, opaque=True):
+        opaque = (
+            opaque
+            and not el.get("style")
+            and all(el.get(k, "1") == "1" for k in ("opacity", "fill-opacity"))
+        )
+        key = el.get("id")
+        if key in bounds and opaque and not css_fill:
+            colors[key] = luminance(el.get("fill", ""))
+        for child in el:
+            visit(child, opaque)
+
+    visit(root)
+    for el in root.iter():
+        key = el.get("id")
+        if key not in bounds:
+            continue
+        x, y, r, b = bounds[key]
+        if local(el.tag) == "rect":
+            for attr, values, issue in (
+                ("data-row", (y,), "顶边未对齐"),
+                ("data-col", (x,), "左边未对齐"),
+                ("data-size", (r - x, b - y), "尺寸不一致"),
+            ):
+                group = el.get(attr)
+                if not group:
+                    continue
+                first, expected = refs.setdefault((attr, group), (key, values))
+                delta = max(abs(a - b) for a, b in zip(expected, values))
+                if delta > 1:
+                    warnings.append(
+                        f"{first} 与 {key} {issue}，最大偏差 {delta:.1f} 个用户单位"
+                    )
+        elif local(el.tag) == "text" and el.get("data-box"):
+            bg = el.get("data-box")
+            fg, base = colors.get(key), colors.get(bg)
+            if fg is not None and base is not None:
+                ratio = (max(fg, base) + 0.05) / (min(fg, base) + 0.05)
+                if ratio < 3:
+                    warnings.append(
+                        f"文字 {key} 与底板 {bg} 对比度偏低（{ratio:.2f}:1）"
+                    )
+
+
 def check_routes(root, box, bounds, labels, descriptions, warnings):
     modules = {
         el.get("id")
@@ -461,6 +533,15 @@ def check_routes(root, box, bounds, labels, descriptions, warnings):
                 )
         # 仅对明确标注的连线检查穿模，避免把图标轮廓和背景装饰当成总线。
         tagged = any(ends) or el.get("data-role") in ("wire", "data", "control", "bus")
+        if tagged:
+            for (a, b), (c, d) in zip(segments, segments[1:]):
+                if b != c:
+                    continue
+                dx, dy = b[0] - a[0], b[1] - a[1]
+                ux, uy = d[0] - c[0], d[1] - c[1]
+                if abs(dx * uy - dy * ux) < 1e-6 and dx * ux + dy * uy < 0:
+                    warnings.append(f"连线 {key} 在 ({b[0]:g}, {b[1]:g}) 沿原路折返")
+                    break
         marked = (
             el.get("marker-end")
             or el.get("marker-start")
@@ -565,6 +646,7 @@ def geometry(root, box, warnings, info):
     owners = {
         el.get("id"): el.get("data-box") for el in root.iter() if el.get("data-box")
     }
+    check_layout(root, bounds, warnings)
     check_routes(root, box, bounds, labels, descriptions, warnings)
     for key, (x, y, r, b) in labels.items():
         owner = owners.get(key)

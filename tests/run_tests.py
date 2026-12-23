@@ -337,6 +337,35 @@ with tempfile.TemporaryDirectory() as directory:
         check("折线路径压字", "穿过文字" in routes(path("M0 20 H35") + label))
         check("底板在连线下方仍压字", "穿过文字" in routes(plate + poly + label))
         check("底板遮挡连线", not routes(poly + plate + label))
+        group = '<rect x="10" y="20" width="30" height="20" data-row="pe" data-size="cell"/>'
+        check(
+            "同行与等尺寸",
+            not routes(
+                group
+                + '<rect x="50" y="20" width="30" height="20" data-row="pe" data-size="cell"/>'
+            ),
+        )
+        issues = routes(
+            group
+            + '<rect x="50" y="23" width="28" height="20" data-row="pe" data-size="cell"/>'
+        )
+        check("同组矩形偏差", "未对齐" in issues and "尺寸不一致" in issues)
+        check(
+            "同列偏差",
+            "左边未对齐"
+            in routes(
+                group.replace("data-row", "data-col")
+                + group.replace("data-row", "data-col").replace('x="10"', 'x="13"')
+            ),
+        )
+        check("原路折返", "折返" in routes(boxes + path("M0 20 H20 h-10 H35")))
+        panel = '<rect id="panel" width="90" height="90" fill="#fff"/><text x="12" y="44" fill="#aaa" data-box="panel">PE</text>'
+        check("低对比度", "对比度" in routes(panel))
+        check("深色文字", "对比度" not in routes(panel.replace("#aaa", "#123456")))
+        check(
+            "显式样式覆盖时跳过估算",
+            "对比度" not in routes("<style>text{fill:black}</style>" + panel),
+        )
         rc, report = svg("good.svg", "--bbox-check", "--strict")
         check("合规图严格边界检查", rc == 0, report)
     if shutil.which("inkscape") or shutil.which("rsvg-convert"):
