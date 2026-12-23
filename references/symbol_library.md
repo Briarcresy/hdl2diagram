@@ -320,14 +320,20 @@ MUX 为 **64 × 80**，DEMUX 和 Arbiter 为 **64 × 64**。梯形的长边接�
 | RegFile | 写端口 `(0,22)`、`(0,58)`，读地址 `(52,0)`、`(92,0)` | 读数据 `(144,22)`、`(144,58)` |
 | Cache | 查询 `(0,50)` | 响应 `(144,50)` |
 
+SRAM、DRAM 和 ROM 共用阵列轮廓，中央图标分别表示双反相器锁存、电容储存与周期刷新、正常工作时只读。图标只用于辨认存储类型，不代表额外的 RTL 实例或端口，横线数量也不表示容量。
+
 ### SRAM · 单存储体
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
   <rect x="12" y="4" width="120" height="72"/>
-  <path d="M0 50 H12 M132 50 H144"/>
-  <path d="M12 24 H132 M12 34 H132 M12 44 H132 M12 56 H132 M12 66 H132" stroke-width="0.8"/>
-  <text x="72" y="18" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">SRAM</text>
+  <path d="M0 50 H12 M132 50 H144 M12 24 H132"/>
+  <path d="M12 37 H50 M94 37 H132 M12 50 H50 M94 50 H132 M12 63 H50 M94 63 H132" stroke-width="0.8"/>
+  <text x="72" y="19" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">SRAM</text>
+  <path d="M58 42 H66 M78 42 H86 V58 H78 M66 58 H58 V42"/>
+  <path d="M66 37 L75 42 66 47 Z M78 53 L69 58 78 63 Z"/>
+  <circle cx="76.5" cy="42" r="1.5"/>
+  <circle cx="67.5" cy="58" r="1.5"/>
 </g>
 ```
 
@@ -350,26 +356,30 @@ MUX 为 **64 × 80**，DEMUX 和 Arbiter 为 **64 × 64**。梯形的长边接�
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
   <rect x="12" y="4" width="120" height="72"/>
-  <path d="M0 50 H12 M132 50 H144"/>
-  <path d="M12 24 H132 M44 24 V76 M100 24 V76 M44 37 H100 M44 50 H100 M44 63 H100" stroke-width="0.8"/>
-  <text x="72" y="18" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">ROM</text>
-  <text x="28" y="54" text-anchor="middle" font-size="11" fill="currentColor" stroke="none">Addr</text>
-  <text x="116" y="54" text-anchor="middle" font-size="11" fill="currentColor" stroke="none">Data</text>
+  <path d="M0 50 H12 M132 50 H144 M12 24 H132"/>
+  <path d="M12 37 H50 M94 37 H132 M12 50 H50 M94 50 H132 M12 63 H50 M94 63 H132" stroke-width="0.8"/>
+  <text x="72" y="19" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">ROM</text>
+  <path d="M65 47 V43 A7 7 0 0 1 79 43 V47" stroke-width="1.8"/>
+  <rect x="61" y="47" width="22" height="16" rx="2" stroke-width="1.5"/>
+  <circle cx="72" cy="54" r="1.8" fill="currentColor" stroke="none"/>
+  <path d="M72 54 V58" stroke-width="1.8"/>
 </g>
 ```
 
-### DRAM · 外部存储器
+### DRAM · 动态随机存储器
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <path d="M20 10 V4 H132 V38 M16 16 V10 H128 V42"/>
-  <rect x="12" y="16" width="112" height="60"/>
-  <path d="M0 50 H12 M124 50 H144"/>
-  <text x="68" y="50" text-anchor="middle" font-size="14" fill="currentColor" stroke="none">DRAM</text>
+  <rect x="12" y="4" width="120" height="72"/>
+  <path d="M0 50 H12 M132 50 H144 M12 24 H132"/>
+  <path d="M12 37 H50 M94 37 H132 M12 50 H50 M94 50 H132 M12 63 H50 M94 63 H132" stroke-width="0.8"/>
+  <text x="72" y="19" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">DRAM</text>
+  <path d="M72 40 V48 M65 48 H79 M65 52 H79 M72 52 V60" stroke-width="1.6"/>
+  <path d="M86 52 A14 14 0 1 1 83 41.34 M83 35 V41.34 H76.66" stroke-width="1.5"/>
 </g>
 ```
 
-将外部存储器放在芯片边界之外。叠片轮廓仅作识别，片数与通道数另按实际配置标注。
+按实际集成位置放置 DRAM。仅在确认是片外存储器时将其画在芯片边界之外，片数与通道数按实际配置标注。
 
 ### RegFile · 多端口寄存器堆
 
