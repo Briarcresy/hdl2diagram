@@ -14,11 +14,11 @@ import xml.etree.ElementTree as ET
 if __package__:
     from . import svg_check
     from .design_layout import port_text
-    from .design_view import build_view, read_json
+    from .design_view import build_view, read_json, resolve
 else:
     import svg_check
     from design_layout import port_text
-    from design_view import build_view, read_json
+    from design_view import build_view, read_json, resolve
 
 
 def coord(el, x="x", y="y"):
@@ -32,6 +32,37 @@ def only(parent, tag):
     return [e for e in parent if svg_check.local(e.tag) == tag]
 
 
+def invisible(value):
+    return "".join((value or "").lower().split()) in svg_check.WHITE | {
+        "none",
+        "transparent",
+        "",
+    }
+
+
+def check_occlusion(root, body):
+    """检查文字标签上方的实心遮挡，区分页眉坐标和图纸内部坐标。"""
+    dx, dy = map(int, re.findall(r"-?\d+", body.get("transform")))
+    members = set(body.iter())
+    covers = []
+    for el in reversed(list(root.iter())):
+        tag = svg_check.local(el.tag)
+        if tag not in ("text", "tspan", "rect"):
+            continue
+        x, y = coord(el)
+        if el in members:
+            x, y = x + dx, y + dy
+        if tag == "rect":
+            if el.get("fill") not in ("none", "transparent"):
+                w, h = coord(el, "width", "height")
+                covers.append((x, y, x + w, y + h))
+        elif any(
+            left < x < right and top < y - 3 < bottom
+            for left, top, right, bottom in covers
+        ):
+            raise ValueError(f"{el.get('id') or el.text} 被后绘制的矩形遮挡")
+
+
 class Drawing:
     """工程图采用单一坐标系。在不能可靠测量的图元上拒绝给出通过结论。"""
 
@@ -43,6 +74,7 @@ class Drawing:
         self.points = {}
         self.pins = {}
         self.labels = set()
+        self.stubs = set()
         self.nets = {w["id"]: w for w in view["nets"]}
 
     def require(self, key, tag):
@@ -106,18 +138,36 @@ class Drawing:
                 and (
                     el.get("data-role") != "wire"
                     or float(el.get("stroke-width", 1)) <= 0
-                    or el.get("stroke") in (None, "none", "transparent")
+                    or invisible(el.get("stroke"))
                 )
-                or tag == "text"
+                or tag in ("text", "tspan")
                 and (
-                    el.get("fill") in ("none", "transparent", "#ffffff")
+                    invisible(el.get("fill", "black"))
                     or float(el.get("font-size", 14)) <= 0
+                )
+                or tag == "polygon"
+                and invisible(el.get("fill"))
+                or tag == "line"
+                and (
+                    invisible(el.get("stroke")) or float(el.get("stroke-width", 1)) <= 0
+                )
+                or tag == "circle"
+                and (
+                    float(el.get("r", 0)) <= 0
+                    or (
+                        el.get("data-direction") not in ("?", "io")
+                        and invisible(el.get("fill"))
+                    )
                 )
             ):
                 raise ValueError(f"导线或文字不可见，或无法识别 {key}")
             if tag in ("circle", "line", "polygon", "path") and el not in members:
                 raise ValueError(f"{key} 不在导线和端口坐标系中")
-        if self.root.get("data-scope") != self.view["scope"]:
+        check_occlusion(self.root, body)
+        if (
+            self.root.get("data-mode") != "design"
+            or self.root.get("data-scope") != self.view["scope"]
+        ):
             self.errors.append("作用域标识不符")
         self.text("scope", self.view["scope"])
         config = "   /   ".join(
@@ -158,6 +208,8 @@ class Drawing:
             el.get("data-pin-id") for el in members if "data-pin-id" in el.attrib
         } != expected_pins:
             self.errors.append("端口集合与设计视图不符")
+        if self.stubs != {el for el in members if svg_check.local(el.tag) == "line"}:
+            self.errors.append("存在没有对应网络标号的额外直线")
         self.wires(body)
 
     def block(self, node, members):
@@ -186,6 +238,7 @@ class Drawing:
             if (
                 pg not in group
                 or dot not in pg
+                or pg.get("data-pin-id") != pid
                 or pg.get("data-net-id") != (p["net"] or "")
                 or dot.get("data-direction") != p["dir"]
             ):
@@ -221,6 +274,7 @@ class Drawing:
                 self.labels.add(pid)
                 ax, ay = self.text("tag-" + pid, p["net"].upper())
                 stubs = only(pg, "line")
+                self.stubs.update(stubs)
                 if (
                     len(stubs) != 1
                     or coord(stubs[0], "x1", "y1") != (px, py)
@@ -251,6 +305,11 @@ class Drawing:
             junctions[wid].add(key)
 
         links = defaultdict(lambda: defaultdict(set))
+        tracks = defaultdict(list)
+        markers = defaultdict(list)
+        for point, name in self.points.items():
+            for axis in (0, 1):
+                markers[axis, point[axis]].append((point[1 - axis], name))
         for el in body.iter():
             if svg_check.local(el.tag) != "path":
                 continue
@@ -269,6 +328,17 @@ class Drawing:
                 self.errors.append(f"导线 {key} 不是可核对的正交折线")
                 continue
             pts = paths[0]
+            for u, v in zip(pts, pts[1:]):
+                axis = int(u[1] == v[1])
+                track = (axis, u[axis])
+                lo, hi = sorted((u[1 - axis], v[1 - axis]))
+                for pos, marker in markers[track]:
+                    if lo <= pos <= hi and marker not in (
+                        el.get("data-from"),
+                        el.get("data-to"),
+                    ):
+                        self.errors.append(f"{key} 穿过额外的端口或连接点 {marker}")
+                tracks[track].append((lo, hi, key))
             # 从真实坐标反查两端。不同网络的线在中途交叉不产生连接。
             a, b = self.points.get(pts[0]), self.points.get(pts[-1])
             if not a or not b or a != el.get("data-from") or b != el.get("data-to"):
@@ -284,6 +354,11 @@ class Drawing:
             graph[a].add(b)
             graph[b].add(a)
 
+        for segments in tracks.values():
+            segments.sort(key=lambda seg: seg[0])
+            for (_, end, k), (start, _, other) in zip(segments, segments[1:]):
+                if end > start:
+                    self.errors.append(f"导线 {k} 与 {other} 存在重叠线段")
         for wid, net in self.nets.items():
             graph = links[wid]
             pins = set(net["pins"])
@@ -366,20 +441,83 @@ def check(view, svg, bbox=True):
     )
 
 
+def inventory(raw, view):
+    """按声明重新点数，逐项核对绑定。接口按形参计数，成员仍在图上逐个核对。"""
+    key = resolve(raw, view["scope"])
+    mod = raw["modules"][key]
+    instances = {
+        i["instance_name"]: i
+        for i in mod["instances"]
+        if raw["modules"].get(i["module_type"], {}).get("kind") != "IFACE"
+    }
+    actual = {n["name"]: n for n in view["nodes"] if n["kind"] == "instance"}
+    drawn = [n["name"] for n in view["nodes"] if n["kind"] == "instance"]
+    wanted = list(instances)
+    if Counter(drawn) != Counter(wanted):
+        raise ValueError(
+            f"实例清单不符，缺少 {list((Counter(wanted) - Counter(drawn)).elements())}，多出 {list((Counter(drawn) - Counter(wanted)).elements())}"
+        )
+    nets = {w["id"]: w for w in view["nets"]}
+    counts = Counter()
+    for name, inst in instances.items():
+        child = raw["modules"].get(inst["module_type"])
+        node = actual[name]
+        if node["type"] != inst["orig_module_type"]:
+            raise ValueError(f"{name} 的模块类型不符")
+        if not child:
+            counts["unknown"] += len(node["pins"])
+            continue
+        bindings = {p["port"]: p for p in inst["pins"]}
+        pins = {p["name"]: p for p in node["pins"]}
+        for decl in child["ports"]:
+            port = decl["name"]
+            binding = bindings.get(port, {})
+            kind = binding.get("kind", "unknown")
+            label = "NC" if kind == "unconnected" else binding.get("raw_expr") or "?"
+            p = pins.get(port)
+            if not p or p["label"] != label or p["width"] != decl["width_bits"]:
+                raise ValueError(f"{name}.{port} 的标签或位宽与声明不符")
+            if kind == "net":
+                wire = nets.get(p["net"])
+                if not wire or wire["name"] != label or p["id"] not in wire["pins"]:
+                    raise ValueError(f"{name}.{port} 的实际网络与绑定 {label} 不符")
+            counts[{"unconnected": "nc", "unknown": "unknown"}.get(kind, "bound")] += 1
+        for port, decl in child["interface_ports"].items():
+            binding = bindings.get(port, {})
+            role = decl["interface"]
+            base = binding.get("raw_expr")
+            if role["complete"] and base:
+                for field in role["members"]:
+                    pin = pins.get(port + "." + field)
+                    if not pin or pin["label"] != base + "." + field:
+                        raise ValueError(f"{name}.{port}.{field} 的接口成员绑定不符")
+                counts["bound"] += 1
+            else:
+                counts["unknown"] += 1
+    boundary = Counter(
+        p["name"] for n in view["nodes"] if n["kind"] == "boundary" for p in n["pins"]
+    )
+    if any(boundary[p["name"]] != 1 for p in mod["ports"]):
+        raise ValueError("模块边界与端口声明不符")
+    return {
+        "boundary_ports": len(mod["ports"]) + len(mod["interface_ports"]),
+        "endpoints": dict(
+            total=sum(counts.values()),
+            bound=counts["bound"],
+            nc=counts["nc"],
+            unknown=counts["unknown"],
+        ),
+    }
+
+
 def audit(raw, view, svg, bbox=True):
+    summary = inventory(raw, view)
     expected = build_view(raw, view["scope"])
     if view != expected:
         raise ValueError("设计视图与完整硬件 IR 不符，请核实配置、实例及端口绑定")
     result = check(expected, svg, bbox)
-    endpoints = [
-        p for n in expected["nodes"] if n["kind"] == "instance" for p in n["pins"]
-    ]
-    result["endpoints"] = dict(
-        total=len(endpoints),
-        bound=sum(p["kind"] not in ("nc", "unknown") for p in endpoints),
-        nc=sum(p["kind"] == "nc" for p in endpoints),
-        unknown=sum(p["kind"] == "unknown" for p in endpoints),
-    )
+    result.update(summary)
+    result["config"] = expected["config"]
     return result
 
 

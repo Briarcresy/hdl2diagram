@@ -36,7 +36,7 @@ python3 "$SKILL_DIR/scripts/design_book.py" --ir "$RUN/hardware.json" --recursiv
 
 ## 验收及异常
 
-`design_check.py` 从完整 IR 重新构建预期视图，同时独立读取图上的文字、端口锚点、网络标号和正交线段。它只支持本工具的 SVG 结构，额外变换或自定义图元可能无法复核。保持 `data-from`、`data-to` 指向真实 SVG 锚点 ID，并保留 `data-node-id`、`data-pin-id` 和 `data-net-id` 的对应关系。修改图面后重新核对。
+`design_check.py` 先按声明清点边界端口和实例端口，逐项比较实参与绑定，再独立读取图上的文字、端口锚点、网络标号和正交线段。接口按形参计数，成员分开核对。脚本能识别部分遮挡和重叠走线，仍需目检。它只支持本工具的 SVG 结构，额外变换或自定义图元可能无法复核。保持 `data-from`、`data-to` 指向真实 SVG 锚点 ID，并保留 `data-node-id`、`data-pin-id` 和 `data-net-id` 的对应关系。修改图面后重新核对。
 
 | 状态 | 交付原则 |
 |---|---|
