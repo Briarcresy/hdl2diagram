@@ -134,6 +134,18 @@ def block_svg(parent, b, labels):
             owner=key,
             wrap=True,
         )
+    if node["kind"] == "instance" and node["source"]:
+        text(
+            g,
+            "src-" + key,
+            node["source"],
+            x + 16,
+            line_y,
+            13,
+            SLATE,
+            owner=key,
+            wrap=True,
+        )
     for p in node["pins"]:
         px, py = b.anchor(p)
         sign = 1 if side(p) else -1
@@ -297,8 +309,11 @@ def render(view, fixed=()):
     drawing = layout(view, fixed)
     title = view["scope"]
     defs = ["-D " + d for d in view["config"]["defines"]]
-    details = "   /   ".join([view["module"], *view["params"], *defs])
-    width = max(960, drawing["width"], len(title) * 16 + 330)
+    interfaces = [f"interface {i['type']} {i['name']}" for i in view["interfaces"]]
+    details = "   /   ".join([view["module"], *view["params"], *defs, *interfaces])
+    width = max(
+        960, drawing["width"], len(title) * 16 + 330, len(view["source"]) * 8 + 660
+    )
     config = lines(details, (width - 72) // 9)
     top = 104 + 20 * len(config)
     cross = [n for n in view["nets"] if n.get("peers")]

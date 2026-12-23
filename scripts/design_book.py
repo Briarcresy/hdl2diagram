@@ -9,11 +9,11 @@ from pathlib import Path
 import tempfile
 
 if __package__:
-    from .design_check import check
+    from .design_check import check, inventory
     from .design_view import build_view, read_json, resolve
     from .render_design import render
 else:
-    from design_check import check
+    from design_check import check, inventory
     from design_view import build_view, read_json, resolve
     from render_design import render
 
@@ -75,6 +75,7 @@ def build_book(raw, scope=None, recursive=False, size=32):
             raise ValueError(f"实例路径重复或层次递归：{path}")
         first[path] = len(pages) + 1
         view = build_view(raw, path)
+        inventory(raw, view)
         pages.extend(pages_for(view, len(pages) + 1, size))
         if recursive:
             for inst in reversed(raw["modules"][key]["instances"]):

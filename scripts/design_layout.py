@@ -1,6 +1,6 @@
 """按数据流分列、端口排序和正交布线。空间不足时用可检索的网络标号。"""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 import math
 import re
@@ -14,10 +14,23 @@ def signal_kind(pin):
         return "reset"
     if re.search(r"(^|_)(clk|clock)(_i)?$", name, re.I):
         return "clock"
-    return "bus" if (pin["width"] or 1) > 1 else "single"
+    return "bus" if (pin["width"] or 1) > 1 or pin.get("unpacked_dims") else "single"
 
 
 def port_text(pin):
+    if pin["kind"] == "slice" and pin["label"] == pin["name"]:
+        width = pin["width"]
+        suffix = (
+            f" · {width}b" if width and width > 1 and ":" not in pin["name"] else ""
+        )
+        return pin["name"] + suffix
+    if pin.get("unpacked_dims"):
+        elem = pin["element_range"]
+        if not elem:
+            elem = str(pin["element_bits"] or "?") + "b"
+        elif not elem.startswith("["):
+            elem = "[" + elem + "]"
+        return pin["name"] + " " + "".join(pin["unpacked_dims"]) + " × " + elem
     suffix = pin["range"]
     if suffix and not suffix.startswith("["):
         suffix = f"[{suffix}]"
@@ -64,6 +77,8 @@ class Block:
             widths.append(36 + 9 * max(sizes) if pins else 0)
         title = 10 * len(n["name"]) + 44 + (78 if n["child_page"] else 0)
         extra = lines(n["type"]) + [s for p in n["params"] for s in lines(p)]
+        if n["kind"] == "instance" and n["source"]:
+            extra.extend(lines(n["source"]))
         self.head = 50 + len(extra) * 20
         self.width = max(180, sum(widths), title, 44 + 9 * max(map(len, extra)))
         self.height = (
@@ -82,6 +97,68 @@ class Block:
         return (self.x + side(pin) * self.width, self.y + self.offsets[pin["id"]])
 
 
+def stage_chain(blocks, graph):
+    """寻找时序实例之间的主要前向通路。只作布局提示，不推断流水延迟。"""
+    clocked = [k for k, b in blocks.items() if b.node.get("has_clocked_logic")]
+    if len(clocked) < 3:
+        return []
+    # 穿过短的局部赋值链。单条反馈线不足以决定列次。
+    links = Counter()
+    for start in clocked:
+        todo = [(start, math.inf, 0)]
+        while todo:
+            key, strength, depth = todo.pop()
+            for end, weight in graph.get(key, {}).items():
+                if end == start:
+                    continue
+                w = min(strength, weight)
+                node = blocks[end].node
+                if node.get("has_clocked_logic"):
+                    links[start, end] += w
+                elif depth < 2 and node["kind"] == "logic" and node["name"] == "assign":
+                    todo.append((end, w, depth + 1))
+    forward, backward = {}, {}
+    for (a, b), weight in links.most_common():
+        if weight < 6:
+            break
+        if a not in forward and b not in backward and weight > links[b, a]:
+            forward[a], backward[b] = b, a
+    longest = []
+    for k in clocked:
+        if k in backward:
+            continue
+        path = [k]
+        while path[-1] in forward:
+            path.append(forward[path[-1]])
+        if len(path) > len(longest):
+            longest = path
+    return longest if 3 <= len(longest) <= 10 else []
+
+
+def stage_windows(chain, ranks, graph, incoming, mid):
+    """保留相邻时序实例之间的组合逻辑。长回路与无明确位次的节点自由布局。"""
+    other = set(mid) - set(chain)
+
+    def reachable(start, edges):
+        found = set()
+        front = {start}
+        for _ in range(2):
+            front = {b for a in front for b in edges.get(a, {}) if b in other}
+            found.update(front)
+        return found
+
+    windows = defaultdict(list)
+    for a, b in zip(chain, chain[1:]):
+        for k in reachable(a, graph) & reachable(b, incoming):
+            windows[k].append((ranks[a], ranks[b]))
+    if chain:
+        last = chain[-1]
+        for k in graph.get(last, {}):
+            if k in other and k not in windows:
+                windows[k].append((ranks[last], ranks[last] + 1))
+    return {k: w[0] for k, w in windows.items() if len(w) == 1}
+
+
 def place_columns(blocks, graph, incoming, left, mid, right, fixed):
     """尽量将互连较多的实例放在相邻列。约束列高，给环路和同列连线预留代价。"""
     if not mid:
@@ -93,12 +170,20 @@ def place_columns(blocks, graph, incoming, left, mid, right, fixed):
     count = min(len(mid), max(2, round(math.sqrt(total / 440))))
     if not any(a in weights and b in weights for a in graph for b in graph[a]):
         count = min(len(mid), max(1, math.ceil(total / 4800)))
+    chain = stage_chain(blocks, graph) if not fixed else []
     if fixed:
         count = len(fixed)
+    elif chain:
+        count = min(len(mid), max(count, len(chain) + 1))
     target = max(max(weights.values()), total / count)
     ranks = {**dict.fromkeys(left, -1), **dict.fromkeys(right, count)}
     heights = [0] * count
     locked = {}
+    if chain:
+        # 列数充足时，在末端给输出逻辑留一列。
+        end = max(len(chain) - 1, count - 2)
+        for i, key in enumerate(chain):
+            locked[key] = round(i * end / (len(chain) - 1))
     for i, col in enumerate(fixed):
         for name in col:
             found = [
@@ -111,12 +196,21 @@ def place_columns(blocks, graph, incoming, left, mid, right, fixed):
                 raise ValueError(f"无法唯一指定实例位置：{name}")
             locked[found[0]] = i
 
+    windows = stage_windows(chain, locked, graph, incoming, mid)
+
+    def distance(k, c):
+        if k not in windows:
+            return 0
+        low, high = windows[k]
+        return 15 * max(low - c, c - high, 0)
+
     def cost(d):
         return 0 if d == 1 else 1 + abs(d - 1) * 0.18 + (0.55 if d <= 0 else 0)
 
     def score(k, c):
         wires = sum(w * cost(c - ranks[a]) for a, w in incoming[k].items())
         wires += sum(w * cost(ranks[b] - c) for b, w in graph[k].items())
+        wires += distance(k, c)
         load = (heights[c] + weights[k]) / target
         return wires + 3 * max(load - 0.8, 0) ** 2 + 12 * max(
             load - 1.1, 0
@@ -153,6 +247,7 @@ def place_columns(blocks, graph, incoming, left, mid, right, fixed):
             w * cost(ranks[b] - ranks[a]) for a in graph for b, w in graph[a].items()
         )
         value += sum(12 * max(0, h / target - 1.1) ** 2 for h in heights)
+        value += sum(distance(k, ranks[k]) for k in windows)
         if best is None or value < best[0]:
             best = (value, ranks.copy())
     ranks = best[1]
@@ -315,10 +410,17 @@ def layout(view, fixed=()):
 
     def priority(item):
         _, span, ends = item
-        return (signal_kind(ends[0]) != "bus", max(span) - min(span), len(ends))
+        # 优先保留宽数据通路，再考虑扇出和长度。
+        source = next(p for p in ends if p["dir"] == "out")
+        return (
+            signal_kind(source) != "bus",
+            -(source["width"] or 1),
+            -len(ends),
+            max(span) - min(span),
+        )
 
     for wire, span, ends in sorted(long, key=priority):
-        if len(bridges) >= max(4, min(12, len(columns) * 2)):
+        if len(bridges) >= max(4, min(16, len(columns) * 2)):
             labels.extend(ends)
             continue
         groups[wire] = span

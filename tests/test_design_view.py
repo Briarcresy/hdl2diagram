@@ -6,7 +6,8 @@ import tempfile
 import unittest
 from test_structure import ROOT, parse
 from parse_verilog import build_ir_raw
-from design_view import build_view, create_file
+from design_view import build_view, create_file, selection, split_drivers
+from design_layout import port_text
 
 
 def lookup(view):
@@ -19,6 +20,21 @@ def lookup(view):
 
 
 class InputTests(unittest.TestCase):
+    def test_split_drivers(self):
+        meta = dict(width_bits=32, range="[0:3][7:0]")
+        self.assertEqual(selection("a", meta, "a[0]"), ((), 24, 31))
+        self.assertEqual(selection("a", meta, "a[3][5:3]"), ((), 3, 5))
+        self.assertIsNone(selection("a", meta, "a[4]"))
+
+        def group(*targets):
+            pins = [dict(label=t, kind="slice") for t in targets]
+            return split_drivers("a", meta, pins)
+
+        self.assertTrue(group("a[3], bits(a)[3:0]", "a[2]", "a[0:1]"))
+        self.assertFalse(group("a[3]", "bits(a)[8:7]"))
+        self.assertFalse(group("a[2]", "a[2][5]"))
+        self.assertFalse(group("a[2]", "a[i]"))
+
     def test_refuse_brief(self):
         with self.assertRaisesRegex(ValueError, "完整 IR"):
             build_view({"top_module": "top", "modules": {}})
@@ -63,6 +79,27 @@ class Views(unittest.TestCase):
         v = build_view(raw)
         self.assertEqual(lookup(v)["right", "q"]["kind"], "unknown")
         self.assertTrue(v["issues"])
+
+    def test_elements(self):
+        v = build_view(parse("types"))
+        self.assertFalse(v["issues"])
+        self.assertEqual(
+            port_text(lookup(v)["port_a", "rows"]), "rows [2:3][1:0] × [7:0]"
+        )
+        raw = parse("lane_store")
+        v = build_view(raw)
+        self.assertFalse(v["issues"])
+        outputs = {
+            p["label"]: p["width"]
+            for n in v["nodes"]
+            if n["kind"] == "logic"
+            for p in n["pins"]
+            if p["dir"] == "out"
+        }
+        self.assertEqual(outputs, {"mem[0]": 8, "mem[1]": 8, "q[7:0]": 8, "q[15:8]": 8})
+        seq = [a for a in raw["scopes"]["lane_store"]["assigns"] if a["kind"] == "seq"]
+        seq[1]["write_targets"] = seq[0]["write_targets"]
+        self.assertIn("mem 有多个驱动端", str(build_view(raw)["issues"]))
 
     def test_operands(self):
         v = build_view(parse("bindings"))

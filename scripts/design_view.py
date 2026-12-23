@@ -65,21 +65,68 @@ def declarations(mod):
     return {**{p["name"]: p for p in mod["ports"]}, **mod["interface_ports"]}
 
 
-def bit_range(label, width):
-    match = re.fullmatch(r".+\[(\d+)(?::(\d+))?\]", label)
-    if not match:
+def selection(wire, meta, text):
+    """将静态选择换算为（非打包下标、元素内最低位、最高位），不展开大数组。"""
+    flat = text.startswith(f"bits({wire})[")
+    base = f"bits({wire})" if flat else wire
+    if not re.fullmatch(re.escape(base) + r"(?:\[-?\d+(?::-?\d+)?\])+", text):
         return None
-    a, b = int(match[1]), int(match[2] or match[1])
-    return (min(a, b), max(a, b)) if abs(a - b) + 1 == width else None
+    indices = [
+        (int(a), int(b or a))
+        for a, b in re.findall(r"\[(-?\d+)(?::(-?\d+))?\]", text[len(base) :])
+    ]
+    dims = meta.get("unpacked_dims", [])
+    width = meta.get("element_bits" if dims else "width_bits")
+    if not width or len(indices) < len(dims) or (dims and flat):
+        return None
+    address = []
+    for dim in dims:
+        a, b = indices.pop(0)
+        bounds = re.fullmatch(r"\[(-?\d+):(-?\d+)\]", dim)
+        if not bounds:
+            return None
+        left, right = map(int, bounds.groups())
+        if a != b or not min(left, right) <= a <= max(left, right):
+            return None
+        address.append(a)
+    packed = meta.get("element_range" if dims else "range") or ""
+    axes = re.findall(r"(-?\d+):(-?\d+)", packed)
+    if flat or not axes:
+        axes = [(width - 1, 0)]
+    if len(indices) > len(axes):
+        return None
+    low = 0
+    for i, (a, b) in enumerate(indices):
+        left, right = map(int, axes[i])
+        if min(a, b) < min(left, right) or max(a, b) > max(left, right):
+            return None
+        if a != b and i != len(indices) - 1:
+            return None
+        stride, rem = divmod(width, abs(left - right) + 1)
+        if rem:
+            return None
+        low += min(abs(a - right), abs(b - right)) * stride
+        width = (abs(a - b) + 1) * stride
+    return tuple(address), low, low + width - 1
 
 
-def split_drivers(pins):
-    """一条总线可以由多个不重叠的位段分别驱动。"""
-    ranges = [bit_range(p["label"], p["width"]) for p in pins]
-    if None in ranges:
-        return False
-    ranges.sort()
-    return all(b < c for (_, b), (c, _) in zip(ranges, ranges[1:]))
+def split_drivers(wire, meta, pins):
+    """同一过程可反复写同一位段。不同过程或实例必须写入互不重叠的位段。"""
+    seen = []
+    for p in pins:
+        if p["kind"] != "slice":
+            return False
+        regions = []
+        for text in p["label"].split(", "):
+            region = selection(wire, meta, text)
+            if not region:
+                return False
+            addr, lo, hi = region
+            if any(addr == k and lo <= b and a <= hi for k, a, b in seen):
+                return False
+            regions.append(region)
+        seen.extend(regions)
+    return True
 
 
 class Sheet:
@@ -121,6 +168,13 @@ class Sheet:
             net=None,
             source=meta.get("source", ""),
         )
+        dims = meta.get("unpacked_dims")
+        if dims:
+            p.update(
+                unpacked_dims=dims,
+                element_bits=meta.get("element_bits"),
+                element_range=meta.get("element_range"),
+            )
         if wire is not None:
             decl = self.data["nets"].get(wire, {})
             net = self.nets.setdefault(
@@ -136,10 +190,26 @@ class Sheet:
             net["pins"].append(p["id"])
             if kind == "net" and width and net["width"] and width != net["width"]:
                 self.issues.append(f"{node['name']}.{name} 与 {wire} 位宽不一致")
+            if (
+                kind == "net"
+                and dims
+                and decl
+                and (
+                    dims != decl.get("unpacked_dims")
+                    or meta.get("element_bits") != decl.get("element_bits")
+                )
+            ):
+                self.issues.append(
+                    f"{node['name']}.{name} 与 {wire} 的数组维度或元素宽度不同"
+                )
+        if (
+            width is None
+            and not (dims and all(dims) and p["element_bits"])
+            and kind not in ("unknown", "nc")
+        ):
+            self.issues.append(f"{node['name']}.{name} 的位宽待核实")
         if kind == "unknown" or direction == "?":
             self.issues.append(f"{node['name']}.{name} 的方向或绑定待核实")
-        if width is None and kind not in ("unknown", "nc"):
-            self.issues.append(f"{node['name']}.{name} 的位宽待核实")
         self.pins[p["id"]] = p
         node["pins"].append(p)
 
@@ -220,7 +290,12 @@ class Sheet:
             inst["source"],
             parameters(sub) if sub else [],
         )
-        if not sub:
+        if sub:
+            contents = self.raw["scopes"].get(inst["module_type"], {})
+            node["has_clocked_logic"] = any(
+                a["kind"] == "seq" for a in contents.get("assigns", ())
+            )
+        else:
             self.issues.append(f"{name} 找不到模块定义")
         decls = declarations(sub) if sub else {}
         pins = {p["port"]: p for p in inst["pins"]}
@@ -256,12 +331,27 @@ class Sheet:
         for wire in a["outputs"]:
             meta = self.data["nets"].get(wire, {})
             dest = a["lhs_expr"]
-            part = re.fullmatch(re.escape(wire) + r"\[(\d+)(?::(\d+))?\]", dest)
-            if part and "unpacked" not in (meta.get("range") or ""):
-                width = abs(int(part[1]) - int(part[2] or part[1])) + 1
-                self.pin(node, dest, "out", {"width_bits": width}, wire, "slice", dest)
-            else:
+            if proc:
+                targets = a.get("write_targets", {}).get(wire, [])
+                dest = ", ".join(targets) or wire
+            if dest == wire:
                 self.pin(node, wire, "out", meta, wire)
+                continue
+            part = selection(wire, meta, dest)
+            if part:
+                _, low, high = part
+                self.pin(
+                    node,
+                    dest,
+                    "out",
+                    {"width_bits": high - low + 1},
+                    wire,
+                    "slice",
+                    dest,
+                )
+            else:
+                # 按过程汇总多次写入，保留动态下标，不推断驱动范围。
+                self.pin(node, wire, "out", meta, wire, "slice", dest)
 
     def finish(self):
         for net in self.nets.values():
@@ -269,7 +359,9 @@ class Sheet:
             drivers = [p for p in pins if p["dir"] == "out"]
             if not drivers and all(p["dir"] == "in" for p in pins):
                 self.issues.append(f"{net['name']} 的驱动端待核实")
-            if len(drivers) > 1 and not split_drivers(drivers):
+            if len(drivers) > 1 and not split_drivers(
+                net["name"], self.data["nets"].get(net["name"], {}), drivers
+            ):
                 self.issues.append(f"{net['name']} 有多个驱动端，需核实位段或使能条件")
         return dict(
             version=1,

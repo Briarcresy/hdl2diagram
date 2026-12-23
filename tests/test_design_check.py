@@ -83,6 +83,65 @@ class SchematicTests(unittest.TestCase):
         next(e for key, e in self.ids.items() if key.startswith("tag-")).text = "W999"
         self.bad("文字不符")
 
+    def test_same_type_swap(self):
+        raw = parse("duplex", ["TRACE"])
+        v = build_view(raw)
+        q1, q2 = [
+            p
+            for n in v["nodes"]
+            if n["kind"] == "instance"
+            for p in n["pins"]
+            if p["name"] == "q"
+        ]
+        q1["label"], q2["label"] = q2["label"], q1["label"]
+        q1["net"], q2["net"] = q2["net"], q1["net"]
+        with self.assertRaisesRegex(ValueError, "left.q"):
+            audit(raw, v, self.svg, False)
+
+    def test_missing_pin(self):
+        node = next(n for n in self.v["nodes"] if n["name"] == "left")
+        node["pins"].pop()
+        with self.assertRaisesRegex(ValueError, "left.q"):
+            audit(self.raw, self.v, self.svg, False)
+
+    def test_occluded(self):
+        label = self.ids["port-p1"]
+        x, y = int(label.get("x")), int(label.get("y"))
+        ET.SubElement(
+            self.ids["drawing"],
+            "{http://www.w3.org/2000/svg}rect",
+            x=str(x - 20),
+            y=str(y - 14),
+            width="40",
+            height="18",
+            fill="white",
+        )
+        self.bad("遮挡")
+
+    def test_white_wire(self):
+        next(e for e in self.root.iter() if local(e.tag) == "path").set(
+            "stroke", "#fff"
+        )
+        self.bad("不可见")
+
+    def test_extra_connection(self):
+        ET.SubElement(
+            self.ids["drawing"],
+            "{http://www.w3.org/2000/svg}line",
+            x1="5",
+            y1="20",
+            x2="130",
+            y2="20",
+            stroke="blue",
+        )
+        self.bad("额外直线")
+
+    def test_overlapping_wire(self):
+        wire = next(e for e in self.root.iter() if local(e.tag) == "path")
+        pts = route_points(wire)[0]
+        wire.set("d", "M " + " L ".join(f"{x} {y}" for x, y in pts[:2] + pts))
+        self.bad("重叠线段")
+
     def test_hidden_group(self):
         self.ids["group-n1"].set("display", "none")
         self.bad("不可见")
