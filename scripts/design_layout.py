@@ -288,6 +288,7 @@ def layout(view, fixed=()):
     columns, blocks = layers(view, owner, pins, fixed)
     height = place_y(columns, blocks, owner, nets)
     groups = {}
+    across = {w["id"] for w in view["nets"] if w.get("peers")}
     long = []
     labels = []
     for wire, members in nets.items():
@@ -297,7 +298,8 @@ def layout(view, fixed=()):
             b = blocks[owner[p["id"]]]
             span[b.col + side(p)].append(p)
         if (
-            len(ends) < 2
+            wire in across
+            or len(ends) < 2
             or len(ends) > 6
             or sum(p["dir"] == "out" for p in ends) != 1
             or any(p["dir"] not in ("in", "out") or p["kind"] == "slice" for p in ends)

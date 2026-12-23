@@ -14,6 +14,17 @@ python3 "$SKILL_DIR/scripts/design_check.py" --ir "$RUN/hardware.json" --view "$
 
 临时视图（Design IR）保存作用域、图元、端口绑定、网络端点和未确认项。绘图脚本只读取视图，不改 RTL 事实。要调整布局，重新生成到新文件。比如 `--columns '[["pc_inst","if_id"],["id_ex"],["ex_mem"],["mem_wb"]]'` 按从左至右的顺序把所列实例安排到指定列，其他图元自动排布。使用当前作用域内的实际实例名，每个名字只列一次。
 
+## 分页与逐层展开
+
+用户需要整套图纸时，用以下命令代替单层渲染。默认每页最多 32 个图元，单个模块不拆开。只有选用 `--recursive` 才会展开指定作用域下的全部实例；大型工程先选定目标子树，避免生成无关图纸。只想把一层拆成多页时去掉 `--recursive`。
+
+```sh
+python3 "$SKILL_DIR/scripts/design_book.py" --ir "$RUN/hardware.json" --recursive --page-size 32 -o TOP.design
+python3 "$SKILL_DIR/scripts/design_book.py" --ir "$RUN/hardware.json" --recursive --page-size 32 --check TOP.design --strict
+```
+
+目录须尚不存在。交付其中的 `index.md` 和各页 SVG；对应 PNG 按需导出。实例框中的 `p.` 指向内部详图首页，跨页网络的标号和目标页写在页脚，具体端口按索引查找。改动 SVG 后用相同作用域、深度和分页参数重新核对。图册只要有一页待核实，整册就不能称为全部通过。
+
 ## 读图与核对
 
 - 蓝色框第一行是实例名，第二行是 RTL 模块类型，随后列出有效参数。灰色框是当前作用域的边界，从内部看父模块输入是信号源。绿色框代表局部赋值、运算或过程，不计作模块实例。行为块只表达整体读写依赖，需通过源码位置核实时序和条件。

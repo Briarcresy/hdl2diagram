@@ -301,7 +301,26 @@ def render(view, fixed=()):
     width = max(960, drawing["width"], len(title) * 16 + 330)
     config = lines(details, (width - 72) // 9)
     top = 104 + 20 * len(config)
-    height = top + drawing["height"] + 76
+    cross = [n for n in view["nets"] if n.get("peers")]
+    columns = max(1, (width - 72) // 340)
+    cell = (width - 72) // columns
+    crossrefs = []
+    cy = top + drawing["height"] + 50
+    for first in range(0, len(cross), columns):
+        row = cross[first : first + columns]
+        nlines = 1
+        for col, net in enumerate(row):
+            msg = (
+                net["id"].upper()
+                + "   →   "
+                + ", ".join(f"p.{p}" for p in net["peers"])
+            )
+            items = lines(msg, (cell - 16) // 8)
+            nlines = max(nlines, len(items))
+            for idx, part in enumerate(items):
+                crossrefs.append((net["id"], idx, part, 36 + col * cell, cy + idx * 20))
+        cy += nlines * 20 + 4
+    height = cy + 76 if cross else top + drawing["height"] + 76
     root = ET.Element(
         "svg",
         {
@@ -361,6 +380,19 @@ def render(view, fixed=()):
             70,
             anchor="middle",
         )
+    if cross:
+        text(
+            root,
+            "cross-title",
+            "CROSS-SHEET NETS    /    See index.md for ports",
+            36,
+            top + drawing["height"] + 22,
+            13,
+            INK,
+            True,
+        )
+        for key, idx, part, x, y in crossrefs:
+            text(root, f"cross-{key}-{idx}", part, x, y, 13, SLATE)
     put(root, "rect", x=36, y=height - 66, width=width - 72, height=1, fill=BORDER)
     for j, (kind, label) in enumerate(
         [("bus", "Bus"), ("single", "Signal"), ("clock", "Clock"), ("reset", "Reset")]

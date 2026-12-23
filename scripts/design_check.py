@@ -282,6 +282,17 @@ class Drawing:
             graph = links[wid]
             pins = set(net["pins"])
             labels = pins & self.labels
+            if net.get("peers"):
+                expected_ref = (
+                    wid.upper() + "   →   " + ", ".join(f"p.{p}" for p in net["peers"])
+                )
+                actual_ref = "".join(
+                    "".join(e.itertext())
+                    for k, e in self.ids.items()
+                    if k.startswith(f"cross-{wid}-")
+                )
+                if expected_ref != actual_ref or labels != pins:
+                    self.errors.append(f"{wid} 跨页引用或端口标号错误")
             if labels and labels == pins and not graph and not junctions[wid]:
                 continue
             expected = pins | junctions[wid]
