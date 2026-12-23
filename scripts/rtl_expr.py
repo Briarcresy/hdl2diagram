@@ -90,11 +90,12 @@ def _select(node, base, index, width):
         raise ValueError("SEL")
     if item != 1:
         if low is None or low % item or width % item:
-            raise ValueError("SEL")
+            # Verilator 的动态下标按位寻址，不可直接用作多维数组的元素下标。
+            return _select({}, "bits(" + base + ")", index, width)
         low, width = low // item, width // item
     if low is None:
         if bounds and (int(bounds[2]) or int(bounds[1]) < 0):
-            raise ValueError("SEL")
+            return _select({}, "bits(" + base + ")", index, width)
         return f"{base}[{index}]" if width == 1 else f"{base}[{index} +: {width}]"
     high = low + width - 1
     if bounds:
@@ -210,19 +211,24 @@ def local_logic(stmt, names, source, nets, types):
         kind = "seq" if edges or keyword == "always_ff" else "comb"
         if keyword == "always_latch":
             kind = "latch"
-        targets = list(
-            dict.fromkeys(
-                expression(n["lhsp"], names, types)["raw_expr"]
-                for n in walk(stmt)
-                if n["type"] in ("ASSIGN", "ASSIGNDLY") and n.get("lhsp")
-            )
-        )
+        targets = {}
+        by_net = {wire: [] for wire in outputs}
+        for n in walk(stmt):
+            if n["type"] not in ("ASSIGN", "ASSIGNDLY") or not n.get("lhsp"):
+                continue
+            dest = expression(n["lhsp"], names, types)
+            text = dest["raw_expr"]
+            targets[text] = None
+            for wire in dest["writes"]:
+                if wire in by_net and text not in by_net[wire]:
+                    by_net[wire].append(text)
         yield dict(
             kind=kind,
             source=source(stmt),
             lhs=outputs[0],
             outputs=outputs,
             lhs_expr=", ".join(targets),
+            write_targets=by_net,
             raw_expr=keyword or "always",
             rhs_refs=[name for name in reads if name in nets],
         )

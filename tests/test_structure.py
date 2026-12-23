@@ -48,6 +48,30 @@ class StructureTest(unittest.TestCase):
         self.assertEqual(expr["x"], "m[3]")
         self.assertEqual(expr["w"], "bits(p)[10]")
 
+    def test_enum_struct_and_arrays(self):
+        raw = parse("types")
+        mod = raw["modules"]["types"]
+        scope = raw["scopes"]["types"]
+        ports = {p["name"]: p for p in mod["ports"]}
+        self.assertEqual(ports["flags"]["width_bits"], 8)
+        self.assertEqual(ports["state"]["width_bits"], 2)
+        self.assertEqual(ports["data"]["range"], "[3:0][7:0]")
+        for item in (
+            ports["rows"],
+            scope["nets"]["rows"],
+            mod["instances"][0]["pins"][0],
+        ):
+            self.assertIsNone(item["width_bits"])
+            self.assertEqual(item["element_bits"], 8)
+            self.assertEqual(item["element_range"], "7:0")
+            self.assertEqual(item["unpacked_dims"], ["[2:3]", "[1:0]"])
+            self.assertEqual(item["range"], "7:0 unpacked [2:3][1:0]")
+        a = {x["lhs"]: x for x in scope["assigns"]}
+        self.assertEqual(a["result"]["kind"], "expr")
+        self.assertIn("bits(data)[", a["result"]["raw_expr"])
+        self.assertIn("+: 8]", a["result"]["raw_expr"])
+        self.assertIn("status", a["status"]["write_targets"])
+
     def test_generated_paths(self):
         raw = parse("paths")
         inst = raw["modules"]["paths"]["instances"]
