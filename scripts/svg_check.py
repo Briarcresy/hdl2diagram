@@ -311,6 +311,13 @@ def inspect(args, errors, warnings, info):
                 )
     if not errors:
         check_font_scale(root, box, warnings)
+        for el in root.iter():
+            if local(el.tag) == "text":
+                txt = " ".join("".join(el.itertext()).split())
+                if len(txt) >= 52 and not re.match(r"^\([a-z]\)\s", txt, re.I):
+                    warnings.append(
+                        f"疑似过长解释性文字 ({len(txt)} 字符): 「{txt[:48]}…」——架构图建议只留结构短名，解释放入图注"
+                    )
     if args.bbox_check and not errors:
         geometry(root, box, warnings, info)
 
