@@ -8,16 +8,30 @@
 """
 
 import argparse
+import math
+import xml.etree.ElementTree as ET
+from xml.sax.saxutils import quoteattr
 from pathlib import Path
 import re
 import sys
 
 LIBRARY = Path(__file__).resolve().parent.parent / "references" / "symbol_library.md"
 ALIASES = {
-    "dff": "register", "d-ff": "register", "reg": "register", "flop": "register",
-    "mux": "mux 2:1", "multiplexer": "mux 2:1", "adder": "adder", "add": "adder",
-    "mac": "mac", "pe": "pe ", "regfile": "regfile", "fifo": "sync fifo",
-    "xbar": "crossbar", "sram": "sram", "buffer": "buf",
+    "dff": "register",
+    "d-ff": "register",
+    "reg": "register",
+    "flop": "register",
+    "mux": "mux 2:1",
+    "multiplexer": "mux 2:1",
+    "adder": "adder",
+    "add": "adder",
+    "mac": "mac",
+    "pe": "pe",
+    "regfile": "regfile",
+    "fifo": "sync fifo",
+    "xbar": "crossbar",
+    "sram": "sram",
+    "buffer": "buf",
 }
 
 
@@ -36,13 +50,28 @@ def load(path=LIBRARY):
             if not svg:
                 continue
             note = rest.replace(svg.group(0), "").strip()
-            items.append((title.strip(), title.split("·")[0].strip(), head.strip(), svg.group(1).rstrip(), intro, note))
-    return items
+            items.append(
+                (
+                    title.strip(),
+                    title.split("·")[0].strip(),
+                    head.strip(),
+                    svg.group(1).rstrip(),
+                    intro,
+                    note,
+                )
+            )
+    notes = {item[1]: item[-1] for item in items}
+    shared = {"Sync FIFO": "Async FIFO", "MUX N:1": "DEMUX 1:N"}
+    return [
+        (*item[:-1], item[-1] or notes.get(shared.get(item[1]), "")) for item in items
+    ]
 
 
 def find(items, query):
     q = query.strip().lower()
     q = ALIASES.get(q, q)
+    if q == "register":
+        q = "register / d-ff"
     exact = [i for i in items if i[1].lower() == q]
     if exact:
         return exact[0]
@@ -56,15 +85,17 @@ def find(items, query):
 
 def render(svg, x, y, scale, color, ident):
     tf = f"translate({x:g} {y:g})" + (f" scale({scale:g})" if scale != 1 else "")
-    attrs = [f'id="{ident}"'] if ident else []
+    attrs = [f"id={quoteattr(ident)}"] if ident else []
     attrs.append(f'transform="{tf}"')
     if color:
-        attrs.append(f'color="{color}"')
+        attrs.append(f"color={quoteattr(color)}")
     return f"<g {' '.join(attrs)}>\n{svg}\n</g>"
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("name", nargs="?", help="符号名，如 adder、mux 2:1、sync fifo")
     ap.add_argument("--list", action="store_true", help="列出全部符号")
     ap.add_argument("--info", action="store_true", help="同时输出尺寸与端口坐标说明")
@@ -75,6 +106,14 @@ def main(argv=None):
     ap.add_argument("--id", dest="ident", help="外层 <g> 的 id，须全图唯一")
     ap.add_argument("--library", type=Path, default=LIBRARY)
     args = ap.parse_args(argv)
+    if not all(map(math.isfinite, (args.x, args.y, args.scale))):
+        ap.error("坐标和缩放比例必须为有限数")
+    if args.ident is not None and not re.fullmatch(r"[A-Za-z_][\w.:-]*", args.ident):
+        ap.error("请使用以字母或下划线开头的 SVG ID")
+    if args.color and not re.fullmatch(
+        r"#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?|[a-zA-Z]+|rgba?\([0-9.,% ]+\)", args.color
+    ):
+        ap.error("请使用颜色名、十六进制或 RGB 颜色")
     if args.scale <= 0:
         print("错误：--scale 必须为正", file=sys.stderr)
         return 1
@@ -87,12 +126,18 @@ def main(argv=None):
         if not args.name:
             ap.error("需要符号名或 --list")
         title, _, sec, svg, intro, note = find(items, args.name)
-    except (KeyError, OSError) as exc:
-        print(f"错误：{exc.args[0]}", file=sys.stderr)
+        fragment = render(svg, args.x, args.y, args.scale, args.color, args.ident)
+        ET.fromstring(fragment)
+    except (KeyError, OSError, ET.ParseError) as exc:
+        print(f"错误：{exc}", file=sys.stderr)
         return 1
     if args.info:
-        print("<!-- " + f"{title}（{sec}）\n{intro}\n{note}".replace("--", "- -") + "\n-->")
-    print(render(svg, args.x, args.y, args.scale, args.color, args.ident))
+        print(
+            "<!-- "
+            + f"{title}（{sec}）\n{intro}\n{note}".replace("--", "- -")
+            + "\n-->"
+        )
+    print(fragment)
     return 0
 
 
