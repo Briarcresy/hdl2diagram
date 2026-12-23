@@ -272,7 +272,35 @@ MUX 和 DEMUX 均为 **64 × 80**，Arbiter 为 **64 × 64**。两种梯形互�
 </g>
 ```
 
-**72 × 56**。D 接 `(0,20)`，Q 接 `(72,20)`，上升沿时钟接 `(0,40)`。简画流水寄存器时可删去时钟引线和三角，只留数据通路。
+**72 × 56**。D 接 `(0,20)`，Q 接 `(72,20)`，上升沿时钟接 `(0,40)`。多路数据在同一流水级边界一起寄存时，可用下方的 Pipeline Register。
+
+### Latch · 锁存器
+
+```svg
+<g fill="none" stroke="currentColor" stroke-width="1.2">
+  <rect x="20" y="4" width="40" height="48"/>
+  <path d="M0 19 H20 M60 19 H80 M0 40 H20"/>
+  <g fill="currentColor" stroke="none" text-anchor="middle" font-size="10">
+    <text x="29" y="22.5">D</text>
+    <text x="51" y="22.5">Q</text>
+    <text x="29" y="43" font-size="8">EN</text>
+  </g>
+</g>
+```
+
+**80 × 56**。D 接 `(0,19)`，Q 接 `(80,19)`，使能 EN 接左下方 `(0,40)`。图示为高电平透明的锁存器，使能端不画时钟三角。
+
+### Pipeline Register · 流水线寄存器
+
+```svg
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <rect x="40" y="2" width="20" height="79"/>
+  <path d="M0 16 H40 M60 16 H100 M0 33 H40 M60 33 H100 M0 50 H40 M60 50 H100"/>
+  <path d="M50 81 V90 M44.5 81 L50 74 55.5 81"/>
+</g>
+```
+
+**100 × 90**。输入接左侧 `x=0`，输出接右侧 `x=100`，逐路对齐 `y=16,33,50`。底部上升沿时钟接 `(50,90)`。按实际通路数增减引线，跨越该级但未寄存的旁路应绕开竖条。
 
 ### Shift Register · 移位寄存器
 
@@ -488,9 +516,9 @@ SRAM、DRAM 和 ROM 共用阵列轮廓，中央图标分别表示双反相器锁
 </g>
 ```
 
-## 8. 编码器与译码器
+## 8. 编解码与查表
 
-均为 **96 × 48**。拼接、截取和扩展见[位操作与连线标注](bus_patterns.md#bit-operations)。
+编码器和译码器均为 **96 × 48**。拼接、截取和扩展见[位操作与连线标注](bus_patterns.md#bit-operations)。
 
 ### Encoder · 编码器
 
@@ -513,3 +541,16 @@ SRAM、DRAM 和 ROM 共用阵列轮廓，中央图标分别表示双反相器锁
 ```
 
 左侧 `x=0` 输入，右侧 `x=96` 输出。四线侧接 `y=9,19,29,39`，两线侧接 `y=16,32`。图示为独热码与二进制码的转换。涉及多请求竞争时，按实际功能标明优先编码或仲裁。
+
+### LUT · 查找表
+
+```svg
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <rect x="23" y="4" width="70" height="64"/>
+  <path d="M0 28 H23 M0 39 H23 M0 50 H23 M93 39 H116"/>
+  <path d="M34 24 H82 V60 H34 Z M50 24 V60 M34 33 H82 M34 42 H82 M34 51 H82" stroke-width="0.75"/>
+  <text x="58" y="19" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">LUT</text>
+</g>
+```
+
+**116 × 72**。输入接 `(0,28)`、`(0,39)`、`(0,50)`，结果接 `(116,39)`。表格左列示意索引，右列示意查找结果，行数不代表容量。按 RTL 调整输入数量，地址总线可合并到中间输入端。

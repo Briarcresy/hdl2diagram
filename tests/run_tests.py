@@ -180,8 +180,8 @@ check("无输入诊断", "至少一个" in run("scripts/parse_verilog.py").stder
 # symbols
 r = run("scripts/symbols.py", "--list")
 check(
-    "symbols: 列出至少 37 个图元",
-    r.returncode == 0 and len(r.stdout.splitlines()) >= 37,
+    "symbols: 列出至少 40 个图元",
+    r.returncode == 0 and len(r.stdout.splitlines()) >= 40,
     r.stdout[:80],
 )
 names = {line.split(" · ")[0] for line in r.stdout.splitlines()}
@@ -233,6 +233,14 @@ for name, labels in [
 ]:
     group = ET.fromstring(run("scripts/symbols.py", name).stdout)
     check(name + " 标签", [t.text for t in group.iter("text")] == labels)
+for symbol, labels, anchor in [
+    ("Latch", ["D", "Q", "EN"], "(0,40)"),
+    ("Pipeline Register", [], "(50,90)"),
+    ("LUT", ["LUT"], "(116,39)"),
+]:
+    result = run("scripts/symbols.py", symbol, "--info")
+    group = ET.fromstring(result.stdout)
+    check(symbol + " 标签与锚点", [t.text for t in group.iter("text")] == labels and anchor in result.stdout)
 for mode, label in zip(("eq", "ne", "lt", "le", "gt", "ge"), "=≠<≤>≥"):
     cmp_svg = ET.fromstring(run("scripts/symbols.py", "cmp", "--compare", mode).stdout)
     check("比较器 " + mode, cmp_svg.find(".//text").text == label and cmp_svg.find(".//circle") is not None)
