@@ -385,9 +385,9 @@ SRAM、DRAM 和 ROM 共用阵列轮廓，中央图标分别表示双反相器锁
   <path d="M0 22 H40 M0 58 H40 M52 0 V8 M92 0 V8 M104 22 H144 M104 58 H144"/>
   <text x="72" y="23" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">Reg File</text>
   <g stroke-width="0.85">
-    <rect x="60" y="28" width="24" height="11"/>
-    <rect x="60" y="42" width="24" height="11"/>
-    <rect x="60" y="56" width="24" height="11"/>
+    <rect x="56" y="28" width="32" height="11"/>
+    <rect x="56" y="42" width="32" height="11"/>
+    <rect x="56" y="56" width="32" height="11"/>
   </g>
 </g>
 ```
