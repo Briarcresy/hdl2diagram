@@ -186,6 +186,30 @@ def expression(nodes, names, types):
     return dict(kind=kind, op=op, raw_expr=text, refs=refs, reads=reads, writes=writes)
 
 
+def event_roles(stmt, edges, names):
+    """仅处理简单边沿。异步复位必须同时出现在敏感表和过程首层判断中。"""
+    signals = set()
+    for edge in edges:
+        expr = edge.get("sensp", [])
+        if len(expr) != 1 or expr[0]["type"] not in ("VARREF", "VARXREF"):
+            return {}
+        refs, _ = access(expr, names)
+        if len(refs) != 1:
+            return {}
+        signals.add(refs[0])
+    if len(signals) == 1:
+        return {signals.pop(): "clock"}
+    body = stmt.get("stmtsp", [])
+    while len(body) == 1 and body[0]["type"] == "BEGIN":
+        body = body[0].get("stmtsp", [])
+    if len(body) != 1 or body[0]["type"] != "IF":
+        return {}
+    refs, _ = access(body[0].get("condp", []), names)
+    if len(refs) != 1 or refs[0] not in signals or len(signals) != 2:
+        return {}
+    return {wire: "reset" if wire == refs[0] else "clock" for wire in sorted(signals)}
+
+
 def local_logic(stmt, names, source, nets, types):
     """提取连续赋值，并按过程整体记录行为驱动、控制和时钟，不伪造过程内部电路。"""
     keyword = stmt.get("keyword")
@@ -221,8 +245,8 @@ def local_logic(stmt, names, source, nets, types):
         if not outputs:
             return
         edges = [
-            n["edgeType"]
-            for n in walk(stmt)
+            n
+            for n in walk(stmt.get("sentreep", []))
             if n["type"] == "SENITEM" and n.get("edgeType") in ("POS", "NEG", "BOTH")
         ]
         kind = "seq" if edges or keyword == "always_ff" else "comb"
@@ -246,6 +270,7 @@ def local_logic(stmt, names, source, nets, types):
             outputs=outputs,
             lhs_expr=", ".join(targets),
             write_targets=by_net,
+            **({"event_roles": event_roles(stmt, edges, names)} if edges else {}),
             raw_expr=keyword or "always",
             rhs_refs=[name for name in reads if name in nets],
         )
