@@ -1,0 +1,96 @@
+"""只破坏图面而不改 data-*，确认检查器真的看了接线和文字。"""
+
+from pathlib import Path
+import shutil
+import tempfile
+import unittest
+from xml.etree import ElementTree as ET
+
+from test_structure import parse
+from design_view import build_view
+from render_design import render
+from design_check import audit, check
+from svg_check import local, route_points
+
+
+@unittest.skipUnless(shutil.which("verilator"), "缺少 Verilator")
+class SchematicTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.svg = Path(tmp.name) / "check.svg"
+        self.load("duplex")
+
+    def load(self, name):
+        self.raw = parse(name)
+        self.v = build_view(self.raw)
+        self.svg.write_text(render(self.v))
+        self.root = ET.parse(self.svg)
+        self.ids = {e.get("id"): e for e in self.root.iter() if e.get("id")}
+
+    def bad(self, word):
+        ET.register_namespace("", "http://www.w3.org/2000/svg")
+        self.root.write(self.svg, encoding="utf-8")
+        result = check(self.v, self.svg, False)
+        self.assertEqual(result["status"], "failed")
+        self.assertIn(word, " ".join(result["errors"]))
+
+    def test_status(self):
+        self.assertEqual(audit(self.raw, self.v, self.svg, False)["status"], "partial")
+        if shutil.which("inkscape"):
+            self.assertEqual(audit(self.raw, self.v, self.svg)["status"], "verified")
+        self.v["nodes"].pop()
+        with self.assertRaisesRegex(ValueError, "不符"):
+            audit(self.raw, self.v, self.svg)
+
+    def test_title(self):
+        next(e for e in self.ids.values() if e.text == "left").text = "right"
+        self.bad("文字不符")
+
+    def test_type(self):
+        next(e for e in self.ids.values() if e.text == "channel").text = "not_channel"
+        self.bad("文字不符")
+
+    def test_swapped_ports(self):
+        node = next(n for n in self.v["nodes"] if n["name"] == "left")
+        inputs = [pin["id"] for pin in node["pins"] if pin["dir"] == "in"]
+        edges = [el for el in self.root.iter() if el.get("data-to") in inputs]
+        self.assertEqual(len(edges), 2)
+        # 交换同一模块的两个输入端点，保留方向、元数据和正交折线。
+        for el, target in zip(edges, reversed(edges)):
+            points = route_points(el)[0]
+            y = self.ids[target.get("data-to")].get("cy")
+            points[-2:] = [(x, y) for x, _ in points[-2:]]
+            el.set("d", "M " + " L ".join(f"{x} {y}" for x, y in points))
+        self.bad("落点不符")
+
+    def test_missing_fanout(self):
+        for g in self.root.iter():
+            paths = [el for el in g if local(el.tag) == "path"]
+            if len(paths) > 1:
+                g.remove(paths[-1])
+                break
+        self.bad("连接不完整")
+
+    def test_displaced_junction(self):
+        next(e for key, e in self.ids.items() if key.startswith("junction-")).set(
+            "cy", "7"
+        )
+        self.bad("落点不符")
+
+    def test_wrong_network(self):
+        self.load("paths")
+        next(e for key, e in self.ids.items() if key.startswith("tag-")).text = "W999"
+        self.bad("文字不符")
+
+    def test_hidden_group(self):
+        self.ids["group-n1"].set("display", "none")
+        self.bad("不可见")
+
+    def test_nc(self):
+        next(e for e in self.ids.values() if e.text == "NC").text = "data"
+        self.bad("文字不符")
+
+
+if __name__ == "__main__":
+    unittest.main()

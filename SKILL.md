@@ -1,79 +1,61 @@
 ---
 name: rtl2diagram
-description: 阅读并理解 Verilog / SystemVerilog 源码，以硬件架构师与科学插画师的视角自主构思并绘制出版级硬件架构 SVG 图；适用于处理器核、SoC、AI 加速器、算术数据通路与外设控制器的架构概念图绘制。Read Verilog/SystemVerilog RTL and draw a publication-quality hardware architecture / block diagram as SVG (paper figure), with SVG linting and PNG export scripts.
+description: 根据 Verilog 或 SystemVerilog RTL 绘制可编辑 SVG。设计模式用于编写和审查 RTL，逐实例核对模块类型、端口与信号接线。展示模式用于论文、报告和 PPT，提炼硬件架构与数据通路。Use for RTL schematics, module instance and port connectivity diagrams, or publication-quality hardware architecture figures.
 ---
 
-# 出版级硬件架构图
+# RTL 设计图与展示图
 
-以硬件架构师兼科学插画师的视角，将 RTL 提炼为论文级架构插图，让读者一眼看清设计要解决什么问题，并沿主路径读懂核心机制。
+先确认用户需要哪种图，再从相同配置下的硬件事实构建相应视图。只读所选模式需要的参考资料。
 
-## 绘图要求
+## 选择模式
 
-用户明确指定的语言、标注、版式和交付格式优先。以下为默认约定。
+| 用户的要求 | 执行方式 |
+|---|---|
+| 设计模式、`design`、逐实例画接线图、对照端口查线 | [设计模式](references/design_mode.md) |
+| 展示模式、`presentation`、论文插图、汇报用架构示意图 | [展示模式](references/presentation_mode.md) |
+| 两种都要 | 解析一次，分别组织、绘制和校验两套图 |
+| 只说“帮我画一下这个 RTL”，上下文也没有明确用途 | 先问“需要逐实例核对接线的设计图，还是用于论文或汇报的展示图？” |
 
-- **忠于 RTL**：功能、层级、配置、互联与流向均须有源码依据；无法确认的细节应省略或注明假设。
-- **只画架构**：只画硬件结构、层级归属、关键配置及数据/控制通路，不附带示例波形、行为表或说明段落。
-- **零代码噪音**：以架构概念命名，图内不出现例化名、内部线网名、编译宏或文件路径。
-- **图内全英文**：标题、标签、参数和图例均采用简洁英文。
-- **SVG 大小不限**：文件体积、代码行数与图元数量均无上限，保留必要的细节、留白与可编辑性。
-- **跨渲染器兼容**：根元素带 `xmlns` 与显式 `viewBox`，首个可见图元为铺满画布的纯白矩形，只用标准 SVG 图元，禁用 DOCTYPE、滤镜、`foreignObject`、HTML、脚本及外部依赖。建议直接写 `fill="#fff"`，背景及其祖先不使用变换、裁剪或透明度。
+明确指定的模式优先。例如“设计模式，放在 PPT 上”仍要保留实例与接线，可通过分页和字号适应投影。若用户同时要求设计模式和隐藏所有实例名，先说明无法逐实例定位，询问保留哪项要求。不要按工程规模猜模式。
 
-## 按任务选读
+## 1. 确定硬件事实
 
-- 小模块可直接读源码，按[展开深度](references/abstraction_guide.md#scope)决定画哪些内部结构。
-- 共享资源、可选分支或流水边界容易混淆时，查[取舍示例](references/abstraction_guide.md#choices)。多文件工程再查解析参数。
-- 需要比较布局时查[构图选择](references/design_patterns.md#layout)。遇到复杂协议再查[通道粒度](references/bus_patterns.md#protocols)。无需顺序通读全部资料。
+核对顶层、文件列表、参数、宏和生效分支。以下命令在用户工程目录执行，`SKILL_DIR` 为本技能所在目录的绝对路径。将 `TOP`、`files.f` 和输出名替换为实际值，也可以用源码文件或目录代替 `-f files.f`。已有文件另取名字。
 
-## 四步工作流
+设计模式或两种都要时，用支持 `--json-only` 的 Verilator 生成完整中间表示（Hardware IR）。工作文件存于临时目录，不要求用户准备 JSON。
 
-在用户工程目录执行命令，将 `SKILL_DIR` 设为本文件所在目录的绝对路径。示例中的输入和输出均相对于当前工程，已有文件请另取文件名。每次外部工具调用默认限时 180 秒，大型工程可调高环境变量 `RTL2DIAGRAM_TIMEOUT`（秒）。
+```sh
+RUN=$(mktemp -d)
+python3 "$SKILL_DIR/scripts/parse_verilog.py" --top TOP -f files.f -o "$RUN/hardware.json"
+```
 
-### 1. 读懂架构
-
-先确认参数覆盖与生效分支，再[追踪一次操作](references/abstraction_guide.md#trace)，从输入被接受直到结果被消费。找到保存状态的单元，核对共享范围、停顿条件与旁路。多文件工程可用[结构摘要](references/arch_ir_schema.md)定位源码。优先复用工程的文件列表和构建参数，以下示例需要支持 `--json-only` 的 Verilator。
+只画展示图时，小模块可直接读源码，多文件工程可按需使用摘要定位源码。
 
 ```sh
 python3 "$SKILL_DIR/scripts/parse_verilog.py" --brief --format md --top TOP -f files.f
+# 已生成完整 IR 时改用下一条，不重复解析。
+python3 "$SKILL_DIR/scripts/parse_verilog.py" --from-ir "$RUN/hardware.json" --brief --format md
 ```
 
-解析失败时按[失败处理表](references/arch_ir_schema.md#troubleshooting)补 `-D` / `-I` / `--top`；仍失败就直接精读源码，并在交付说明里注明。检查摘要警告，回到 RTL 核实参数覆盖、接口方向和未知位宽。
+遇到诊断按[解析指南](references/arch_ir_schema.md#troubleshooting)补全配置，回到 RTL 核实不确定项。外部工具默认限时 180 秒，复杂工程可调整环境变量 `RTL2DIAGRAM_TIMEOUT`（秒）。源码或配置变更后重新解析，结构摘要值不能证明行为未变。
 
-### 2. 策划构图
+## 2. 分别组织视图
 
-起稿时先想清以下问题，无需另交规划文件。
+- **设计图**按完整实例路径展开。保留父层端口、所有直接子实例、原始类型、参数、端口名、网络和局部逻辑。未接、常量、表达式和未知绑定分别处理。不可从摘要反推接线。
+- **展示图**从源码追踪主路径，再决定展开、合并和省略哪些细节。以架构概念命名，保留资源共享、并行度、流水边界和反馈等影响读者判断的机制。默认图内英文，隐藏实例名和内部线网名。
 
-1. 读者看完图应该能解释什么机制？把最多空间留给它。
-2. 哪条主路径能说明它？标出分流、暂存、汇合与结果返回点。
-3. 哪些细节改变读者对行为的判断？展开这些细节，合并功能相同且连接等价的重复项。
-4. 哪种布局最能反映真实拓扑？先试单幅图，需要同时解释系统位置和局部执行时再[分层放大](references/design_patterns.md#zoom-plan)。
-5. 哪些路径会逆向返回或跨越分区？先为它们[安排端口与通道](references/bus_patterns.md#ports)，再定框的位置。
+视图决定要表达的内容，构图决定呈现方式。若发现信息不足，先核实源码；若布局拥挤，调整分区和走线，不可为美观篡改连接。
 
-若仍难取舍，可按具体问题选一张[视觉范例](references/visual_examples.md)，只借鉴布局与视觉表达。
+## 3. 绘制与校验
 
-### 3. 绘制 SVG
+按所选模式的指南完成绘制。设计图用 `design_check.py` 对照原始事实检查可见文字和端口落点；展示图用 `svg_check.py` 校样，并模拟正常路径与一个边界条件。两种模式都要看渲染结果，无法目检时说明原因。
 
-遵循用户的版式与风格要求；未指定时参考[视觉指南](references/visual_style.md)灵活选色——模块按属性语义着色，连线按信号类别全图统一着色，丰富而不花哨。沿主数据流对齐端口，为[返回与旁路](references/bus_patterns.md)预留独立通道。关键连线可用 [`data-from` 和 `data-to`](references/visual_style.md#proofing) 标明两端，便于自动校样。默认只写模块短名，仅对重要或复杂的模块补一行关键规格。
+SVG 保留可编辑文字，根元素含 `xmlns` 和 `viewBox`，首个可见图元为覆盖全画布的白色矩形。只使用标准 SVG 图元，禁用 DOCTYPE、滤镜、`foreignObject`、HTML、脚本和外部依赖。
 
-门电路、算子、存储及 PE/MAC 等常用图元，用脚本直接取几何骨架，不必通读[符号库](references/symbol_library.md)：
+按用户要求交付 SVG 或 PNG。默认用 `TOP.design.svg` 与 `TOP.presentation.svg` 区分两种图。按需导出 PNG，工程图建议按原尺寸放大检查，展示图按论文栏宽或投影尺寸检查。
 
 ```sh
-python3 "$SKILL_DIR/scripts/symbols.py" --list
-python3 "$SKILL_DIR/scripts/symbols.py" "sync fifo" --x 120 --y 80 --scale 1.2 --id fifo_a --color "#2f5d8a" --info
+python3 "$SKILL_DIR/scripts/export_png.py" --svg TOP.design.svg -o TOP.design.png --dpi 144
 ```
 
-### 4. 验证与打磨
-
-按图模拟一次正常操作，再选一个会改变路径或状态的边界条件，如停顿或旁路。对照 RTL 检查是否多画了并行资源、漏掉了返回路径，或把未启用的功能画成常驻硬件。修正后检查 SVG 并导出预览。非英文图省略 `--english-only`。
-
-```sh
-python3 "$SKILL_DIR/scripts/svg_check.py" --svg arch.svg --english-only --warn-instance-names --bbox-check   # 定稿前加 --strict
-python3 "$SKILL_DIR/scripts/export_png.py" --svg arch.svg -o arch.png --dpi 200 --quadrants crops/
-```
-
-边界检查需要 Inkscape。整图导出需要 Inkscape 或 rsvg-convert，裁剪需要 Pillow 或 Inkscape。工具缺失时完成可用检查，注明跳过项。
-
-先按目标栏宽审视全图，再放大核查局部，逐项对照[校样清单](references/visual_style.md#proofing)，修正误读与排版问题后复核。无法目检时如实说明检查范围。
-
-## 交付说明
-
-列出实际交付的文件路径、主要源码和配置宏，说明检查结果、是否目检，以及影响理解的假设、遗漏和未确认项。
+边界检查需要 Inkscape。整图导出需要 Inkscape 或 rsvg-convert，裁剪需要 Pillow 或 Inkscape。交付时说明图纸范围、主要源码、配置、校验与目检结果，并列出未确认项。只交付用户需要的文件。
