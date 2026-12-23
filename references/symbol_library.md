@@ -199,31 +199,18 @@
 
 MUX 为 **64 × 80**，DEMUX 和 Arbiter 为 **64 × 64**。梯形的长边接多路，短边接单路，选择端接下斜边中点。MUX 和 DEMUX 中央分别写 `MUX` 和 `DEMUX`，不标路数比。若需区分用途，可将 `PC MUX` 等功能名称分两行居中排布。分发到选定的一路用 DEMUX，同时送往所有目的端用带分支点的广播线。
 
-### MUX 2:1 · 二选一
+### MUX · 多路选择器
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
   <polygon points="17,2 47,18 47,62 17,78"/>
-  <path d="M0 20 H17 M0 60 H17 M47 40 H64 M32 70 V80"/>
-  <text x="21" y="23" font-size="9" font-style="italic" fill="currentColor" stroke="none">D0</text>
-  <text x="32" y="43.5" text-anchor="middle" font-size="10" fill="currentColor" stroke="none">MUX</text>
-  <text x="21" y="63" font-size="9" font-style="italic" fill="currentColor" stroke="none">D1</text>
-</g>
-```
-
-D0、D1 分别接 `(0,20)`、`(0,60)`，输出接 `(64,40)`，选择端接 `(32,80)`。按 RTL 的实际选择极性标注输入。
-
-### MUX N:1 · 多选一
-
-```svg
-<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <polygon points="17,2 47,18 47,62 17,78"/>
-  <path d="M0 10 H17 M0 30 H17 M0 50 H17 M0 70 H17 M47 40 H64 M32 70 V80"/>
+  <path d="M0 20 H17 M0 60 H17"/>
+  <path d="M47 40 H64 M32 70 V80"/>
   <text x="32" y="43.5" text-anchor="middle" font-size="10" fill="currentColor" stroke="none">MUX</text>
 </g>
 ```
 
-四路示例从 `x=0` 输入，纵坐标为 10、30、50、70。输出接 `(64,40)`，选择端接 `(32,80)`。改为 N 路时，令第 i 路的 `y=10+60i/(N−1)`（i 从 0 起，N ≥ 2）。端口过密时加高梯形。
+默认两路输入接 `(0,20)`、`(0,60)`，输出接 `(64,40)`，选择端接 `(32,80)`。用 `symbols.py mux --inputs N` 调整输入数。第 i 路纵坐标为 `y=80(i+0.5)/N`（i 从 0 起，N ≥ 2），四路时为 10、30、50、70。按实际选择极性连接，不在图元内标输入编号。端口过密时加高梯形。
 
 ### DEMUX 1:N · 一分多
 

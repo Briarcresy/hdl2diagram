@@ -3,7 +3,7 @@
 
 示例：
   python3 scripts/symbols.py --list
-  python3 scripts/symbols.py "mux 2" --x 120 --y 80 --scale 1.5 --color "#2f5d8a" --id mux_sel
+  python3 scripts/symbols.py mux --inputs 2 --x 120 --y 80 --scale 1.5 --color "#2f5d8a" --id mux_sel
   python3 scripts/symbols.py fifo --info      # 附带该符号的尺寸与端口坐标说明
 """
 
@@ -21,8 +21,11 @@ ALIASES = {
     "d-ff": "register",
     "reg": "register",
     "flop": "register",
-    "mux": "mux 2:1",
-    "multiplexer": "mux 2:1",
+    "multiplexer": "mux",
+    "mux 2": "mux",
+    "mux 2:1": "mux",
+    "mux n": "mux",
+    "mux n:1": "mux",
     "adder": "adder",
     "add": "adder",
     "mac": "mac",
@@ -96,7 +99,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument("name", nargs="?", help="符号名，如 adder、mux 2:1、sync fifo")
+    ap.add_argument("name", nargs="?", help="符号名，如 adder、mux、sync fifo")
+    ap.add_argument("--inputs", type=int, help="MUX 输入数，默认 2，至少 2")
     ap.add_argument("--list", action="store_true", help="列出全部符号")
     ap.add_argument("--info", action="store_true", help="同时输出尺寸与端口坐标说明")
     ap.add_argument("--x", type=float, default=0)
@@ -125,7 +129,18 @@ def main(argv=None):
             return 0
         if not args.name:
             ap.error("需要符号名或 --list")
-        title, _, sec, svg, intro, note = find(items, args.name)
+        title, name, sec, svg, intro, note = find(items, args.name)
+        if args.inputs is not None and (name != "MUX" or args.inputs < 2):
+            ap.error("--inputs 仅用于 MUX，输入数至少为 2")
+        if name == "MUX":
+            # 旧版多选一查询仍默认生成四路输入。
+            n = args.inputs or (
+                4 if args.name.strip().lower() in ("mux n", "mux n:1") else 2
+            )
+            if n != 2:
+                leads = " ".join(f"M0 {80 * (i + 0.5) / n:g} H17" for i in range(n))
+                svg = svg.replace("M0 20 H17 M0 60 H17", leads)
+            note += f" 本次生成 {n} 路输入。"
         fragment = render(svg, args.x, args.y, args.scale, args.color, args.ident)
         ET.fromstring(fragment)
     except (KeyError, OSError, ET.ParseError) as exc:

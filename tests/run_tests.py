@@ -216,7 +216,7 @@ for alias in ("dff", "reg", "register", "flop", "pe", "PE"):
 for name, expected in [("sync fifo", "(144,37)"), ("mux n:1", "10、30、50、70")]:
     check(name, expected in run("scripts/symbols.py", name, "--info").stdout)
 for name, labels in [
-    ("mux", ["D0", "MUX", "D1"]),
+    ("mux", ["MUX"]),
     ("mux n:1", ["MUX"]),
     ("demux", ["DEMUX"]),
     ("encoder", ["Encoder"]),
@@ -228,6 +228,23 @@ for name, labels in [
 ]:
     group = ET.fromstring(run("scripts/symbols.py", name).stdout)
     check(name + " 标签", [t.text for t in group.iter("text")] == labels)
+muxes = [
+    line
+    for line in run("scripts/symbols.py", "--list").stdout.splitlines()
+    if line.startswith("MUX")
+]
+check("MUX 唯一条目", len(muxes) == 1)
+for n, alias in [(2, "mux 2:1"), (4, "mux n:1"), (8, None)]:
+    mux = run("scripts/symbols.py", "mux", "--inputs", str(n))
+    check(
+        f"MUX {n} 路输入",
+        mux.stdout.count("H17") == n
+        and (not alias or mux.stdout == run("scripts/symbols.py", alias).stdout),
+    )
+check(
+    "MUX 拒绝单路输入",
+    run("scripts/symbols.py", "mux", "--inputs", "1").returncode != 0,
+)
 ff = ET.fromstring(run("scripts/symbols.py", "dff").stdout).find(".//rect")
 check("D-FF 窄版", float(ff.get("width")) < float(ff.get("height")))
 for flag, value in [
