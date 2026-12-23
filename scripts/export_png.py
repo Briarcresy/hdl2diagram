@@ -13,7 +13,7 @@ except ImportError:
     Image = None
 
 
-def render(svg, out, dpi, area=None):
+def render(svg, out, dpi, area=None, width=None):
     out.parent.mkdir(parents=True, exist_ok=True)
     if shutil.which("inkscape"):
         cmd = [
@@ -21,7 +21,7 @@ def render(svg, out, dpi, area=None):
             svg,
             "--export-type=png",
             f"--export-filename={out}",
-            f"--export-dpi={dpi}",
+            f"--export-width={width}" if width else f"--export-dpi={dpi}",
         ]
         if area:
             cmd.append("--export-area=" + ":".join(map(str, area)))
@@ -46,8 +46,8 @@ def render(svg, out, dpi, area=None):
             "96",
             "-p",
             "96",
-            "-z",
-            str(dpi / 96),
+            "-w" if width else "-z",
+            str(width or dpi / 96),
             "-o",
             out,
             svg,
@@ -63,7 +63,19 @@ def render(svg, out, dpi, area=None):
 def export(args):
     if args.dpi <= 0 or args.svg.resolve() == args.output.resolve():
         raise ValueError("DPI 必须为正，输出路径须与输入不同")
-    w, h = render(args.svg, args.output, args.dpi)
+    if args.width is not None and args.width <= 0:
+        raise ValueError("预览宽度必须为正")
+    full = args.output
+    w, h = render(args.svg, full, args.dpi, width=args.width)
+    if args.width and not Image and (args.crop or args.quadrants):
+        native, _ = render(
+            args.svg,
+            full.parent / "native-size.png"
+            if full.name != "native-size.png"
+            else full.parent / "native.png",
+            96,
+        )
+        args.dpi = 96 * w / native
     jobs = []
     for i, spec in enumerate(args.crop, 1):
         x, y, width, height = map(int, spec.split(","))
@@ -96,7 +108,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--svg", type=Path, required=True)
     parser.add_argument("-o", "--output", type=Path, required=True)
-    parser.add_argument("--dpi", type=int, default=200)
+    size = parser.add_mutually_exclusive_group()
+    size.add_argument("--dpi", type=int, default=200)
+    size.add_argument("--width", type=int, help="按指定像素宽度导出预览")
     parser.add_argument("--crop", action="append", default=[], metavar="x,y,w,h")
     parser.add_argument("--quadrants", type=Path)
     try:

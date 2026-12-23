@@ -75,7 +75,12 @@ def check_font_scale(root, box, warnings):
                     id_fs[item[1:]] = size
                 elif "." in item:
                     tag_part, cls_part = item.split(".", 1)
-                    if not tag_part or tag_part.lower() in ("text", "tspan", "g", "svg"):
+                    if not tag_part or tag_part.lower() in (
+                        "text",
+                        "tspan",
+                        "g",
+                        "svg",
+                    ):
                         cls_fs[cls_part.strip()] = size
                 elif item.lower() in ("text", "tspan", "g", "svg"):
                     tag_fs[item.lower()] = size
@@ -102,7 +107,9 @@ def check_font_scale(root, box, warnings):
         if attr_fs is not None:
             fs = attr_fs
         scale = cur_scale
-        tm = re.search(r"scale\(\s*([\d.]+)(?:\s*[,\s]\s*([\d.]+))?\s*\)", el.get("transform", ""))
+        tm = re.search(
+            r"scale\(\s*([\d.]+)(?:\s*[,\s]\s*([\d.]+))?\s*\)", el.get("transform", "")
+        )
         if tm:
             sx = float(tm.group(1))
             sy = float(tm.group(2) or sx)
@@ -129,6 +136,298 @@ def check_font_scale(root, box, warnings):
         )
 
 
+WHITE = {"white", "#fff", "#ffffff", "rgb(255,255,255)"}
+
+
+def num(value, default=None):
+    match = re.match(r"^\s*(-?[\d.]+)\s*(px)?\s*$", value or "")
+    return float(match.group(1)) if match else default
+
+
+NUMBER = r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
+
+
+def route_points(el):
+    """将线性路径拆成子路径。遇到曲线或无法识别的命令时整条跳过。"""
+    tag = local(el.tag)
+    if tag == "line":
+        coords = [num(el.get(k, "0")) for k in ("x1", "y1", "x2", "y2")]
+        if None in coords:
+            return []
+        return [[tuple(coords[:2]), tuple(coords[2:])]]
+    raw = el.get("points" if tag == "polyline" else "d", "")
+    token = NUMBER + r"|[MmLlHhVvZz]"
+    if re.sub(token + r"|[\s,]", "", raw):
+        return []
+    tokens = re.findall(token, raw)
+    if tag == "polyline":
+        tokens.insert(0, "M")
+    paths = []
+    i = 0
+    x = y = 0
+    cmd = ""
+    while i < len(tokens):
+        if tokens[i].isalpha():
+            cmd = tokens[i]
+            i += 1
+        op = cmd.upper()
+        if not cmd or (not paths and op != "M"):
+            return []
+        if op == "Z":
+            x, y = paths[-1][0]
+            paths[-1].append((x, y))
+            cmd = ""
+            continue
+        n = 1 if op in ("H", "V") else 2
+        values = tokens[i : i + n]
+        if len(values) != n or any(v.isalpha() for v in values):
+            return []
+        i += n
+        if op != "V":
+            x = float(values[0]) + (x if cmd.islower() else 0)
+        if op != "H":
+            y = float(values[-1]) + (y if cmd.islower() else 0)
+        if op == "M":
+            paths.append([])
+            cmd = "l" if cmd == "m" else "L"
+        paths[-1].append((x, y))
+    return paths
+
+
+def route_segments(root, box):
+    """把嵌套平移及缩放换算到 Inkscape 查询所用的画布坐标。"""
+
+    def visit(el, sx, sy, tx, ty):
+        tag = local(el.tag)
+        if tag in {"defs", "marker", "symbol", "clippath", "pattern", "mask"} or (
+            tag == "svg" and el is not root
+        ):
+            return
+        if (
+            el.get("display") == "none"
+            or el.get("visibility") == "hidden"
+            or re.search(r"(?:transform\s*:|display\s*:\s*none)", el.get("style", ""))
+        ):
+            return
+        transform = el.get("transform", "").strip()
+        while transform:
+            match = re.match(
+                r"(translate|scale|matrix)\s*\(([^()]*)\)[,\s]*", transform
+            )
+            if not match:
+                return
+            transform = transform[match.end() :]
+            op, body = match.groups()
+            if re.sub(NUMBER + r"|[\s,]", "", body):
+                return
+            v = list(map(float, re.findall(NUMBER, body)))
+            if op == "matrix":
+                if len(v) != 6 or v[1] or v[2]:
+                    return
+                tx += sx * v[4]
+                ty += sy * v[5]
+                sx *= v[0]
+                sy *= v[3]
+            elif len(v) in (1, 2):
+                if op == "translate":
+                    tx += sx * v[0]
+                    ty += sy * (v[1] if len(v) == 2 else 0)
+                else:
+                    sx *= v[0]
+                    sy *= v[-1]
+            else:
+                return
+        if tag in ("line", "path", "polyline"):
+            paths = route_points(el)
+            segments = []
+            for path in paths:
+                points = [(x * sx + tx, y * sy + ty) for x, y in path]
+                segments.extend((a, b) for a, b in zip(points, points[1:]) if a != b)
+            if segments:
+                yield el, segments
+        for child in el:
+            yield from visit(child, sx, sy, tx, ty)
+
+    yield from visit(root, 1, 1, -box[0], -box[1])
+
+
+def luminance(color):
+    """仅处理明确的 sRGB 实色，无法确定时不给出对比度结论。"""
+    value = {"white": "#fff", "black": "#000"}.get(color.lower(), color)
+    if not re.fullmatch(r"#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?", value):
+        return None
+    digits = value[1:]
+    if len(digits) == 3:
+        digits = "".join(c * 2 for c in digits)
+
+    def linear(c):
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+    return sum(
+        w * linear(c / 255)
+        for w, c in zip((0.2126, 0.7152, 0.0722), bytes.fromhex(digits))
+    )
+
+
+def check_layout(root, bounds, warnings):
+    """只比较作者明确标注为同行、同列、同尺寸或有底板的对象。"""
+    refs = {}
+    colors = {}
+    css_fill = any(
+        local(e.tag) == "style"
+        and re.search(r"\b(?:fill|opacity)\s*:", "".join(e.itertext()), re.I)
+        for e in root.iter()
+    )
+
+    def visit(el, opaque=True):
+        opaque = (
+            opaque
+            and not el.get("style")
+            and all(el.get(k, "1") == "1" for k in ("opacity", "fill-opacity"))
+        )
+        key = el.get("id")
+        if key in bounds and opaque and not css_fill:
+            colors[key] = luminance(el.get("fill", ""))
+        for child in el:
+            visit(child, opaque)
+
+    visit(root)
+    for el in root.iter():
+        key = el.get("id")
+        if key not in bounds:
+            continue
+        x, y, r, b = bounds[key]
+        if local(el.tag) == "rect":
+            for attr, values, issue in (
+                ("data-row", (y,), "顶边未对齐"),
+                ("data-col", (x,), "左边未对齐"),
+                ("data-size", (r - x, b - y), "尺寸不一致"),
+            ):
+                group = el.get(attr)
+                if not group:
+                    continue
+                first, expected = refs.setdefault((attr, group), (key, values))
+                delta = max(abs(a - b) for a, b in zip(expected, values))
+                if delta > 1:
+                    warnings.append(
+                        f"{first} 与 {key} {issue}，最大偏差 {delta:.1f} 个用户单位"
+                    )
+        elif local(el.tag) == "text" and el.get("data-box"):
+            bg = el.get("data-box")
+            fg, base = colors.get(key), colors.get(bg)
+            if fg is not None and base is not None:
+                ratio = (max(fg, base) + 0.05) / (min(fg, base) + 0.05)
+                if ratio < 3:
+                    warnings.append(
+                        f"文字 {key} 与底板 {bg} 对比度偏低（{ratio:.2f}:1）"
+                    )
+
+
+def check_routes(root, box, bounds, labels, descriptions, warnings):
+    modules = {
+        el.get("id")
+        for el in root.iter()
+        if el.get("data-role") == "module" and local(el.tag) == "rect"
+    }
+    # 标签底板必须在连线之后、文字之前绘制，且覆盖整个文字框。
+    order = {el.get("id"): i for i, el in enumerate(root.iter())}
+    plates = {}
+    for el in root.iter():
+        key = el.get("id")
+        if (
+            key not in bounds
+            or local(el.tag) != "rect"
+            or el.get("fill", "").lower() not in WHITE
+            or el.get("style")
+        ):
+            continue
+        if (num(el.get("fill-opacity", "1")) or 0) * (
+            num(el.get("opacity", "1")) or 0
+        ) < 0.9:
+            continue
+        left, top, right, bottom = bounds[key]
+        for label, (x, y, r, b) in labels.items():
+            if (
+                order[key] < order[label]
+                and left <= x
+                and top <= y
+                and right >= r
+                and bottom >= b
+            ):
+                plates[label] = order[key]
+    for el, segments in route_segments(root, box):
+        key = el.get("id")
+        if key not in bounds:
+            continue
+        ends = {el.get("data-from"), el.get("data-to")}
+        for attr, (x, y) in [
+            ("data-from", segments[0][0]),
+            ("data-to", segments[-1][1]),
+        ]:
+            target = el.get(attr)
+            if not target:
+                continue
+            if target not in bounds:
+                warnings.append(f"连线 {key} 找不到端点图元 {target}")
+                continue
+            lft, top, right, bottom = bounds[target]
+            outside = math.hypot(
+                max(lft - x, 0, x - right), max(top - y, 0, y - bottom)
+            )
+            inside = min(x - lft, right - x, y - top, bottom - y)
+            if outside > 3 or inside > 3:
+                issue = "悬空" if outside > 3 else "伸入框内"
+                warnings.append(
+                    f"连线 {key} 的 {attr} 端{issue}，距 {target} 边界 {max(outside, inside):.1f} 个用户单位"
+                )
+        # 仅对明确标注的连线检查穿模，避免把图标轮廓和背景装饰当成总线。
+        tagged = any(ends) or el.get("data-role") in ("wire", "data", "control", "bus")
+        if tagged:
+            for (a, b), (c, d) in zip(segments, segments[1:]):
+                if b != c:
+                    continue
+                dx, dy = b[0] - a[0], b[1] - a[1]
+                ux, uy = d[0] - c[0], d[1] - c[1]
+                if abs(dx * uy - dy * ux) < 1e-6 and dx * ux + dy * uy < 0:
+                    warnings.append(f"连线 {key} 在 ({b[0]:g}, {b[1]:g}) 沿原路折返")
+                    break
+        marked = (
+            el.get("marker-end")
+            or el.get("marker-start")
+            or "marker-" in el.get("style", "")
+        )
+        if (
+            local(el.tag) == "path"
+            and not (tagged or marked)
+            and segments[0][0] == segments[-1][1]
+        ):
+            continue
+        targets = set(labels)
+        if tagged:
+            targets.update((modules - ends) & bounds.keys())
+        for target in sorted(targets):
+            if plates.get(target, -1) > order[key]:
+                continue
+            left, top, right, bottom = bounds[target]
+            for (x, y), (u, v) in segments:
+                horizontal = (
+                    abs(y - v) < 1e-6
+                    and top + 1 < y < bottom - 1
+                    and min(max(x, u), right) - max(min(x, u), left) > 1
+                )
+                vertical = (
+                    abs(x - u) < 1e-6
+                    and left + 1 < x < right - 1
+                    and min(max(y, v), bottom) - max(min(y, v), top) > 1
+                )
+                if horizontal or vertical:
+                    what = "文字" if target in labels else "无关模块"
+                    warnings.append(
+                        f"连线 {key} 可能穿过{what}：{descriptions[target]}"
+                    )
+                    break
+
+
 def geometry(root, box, warnings, info):
     if not shutil.which("inkscape"):
         info.append("未安装 Inkscape，跳过边界检查")
@@ -139,7 +438,11 @@ def geometry(root, box, warnings, info):
     root.set("height", str(h))
     tags = {}
     descriptions = {}
-    used = {el.get("id") for el in root.iter()}
+    used = {
+        el.get(attr)
+        for el in root.iter()
+        for attr in ("id", "data-box", "data-from", "data-to")
+    }
     for i, el in enumerate(root.iter()):
         if (
             local(el.tag)
@@ -153,7 +456,9 @@ def geometry(root, box, warnings, info):
             el.set("id", key)
         tags[key] = local(el.tag)
         label = " ".join("".join(el.itertext()).split()) if tags[key] == "text" else ""
-        descriptions[key] = f"{key} {tags[key]}" + (f" 「{label[:48]}」" if label else "")
+        descriptions[key] = f"{key} {tags[key]}" + (
+            f" 「{label[:48]}」" if label else ""
+        )
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "check.svg"
         ET.ElementTree(root).write(path, encoding="utf-8")
@@ -163,6 +468,7 @@ def geometry(root, box, warnings, info):
     if result.returncode:
         info.append("Inkscape 查询失败，跳过边界检查")
         return
+    bounds = {}
     labels = {}
     for row in result.stdout.splitlines():
         key, *fields = row.rsplit(",", 4)
@@ -176,8 +482,27 @@ def geometry(root, box, warnings, info):
             warnings.append(
                 f"可能超出 viewBox: {descriptions[key]}，{excess} 个用户单位，请内移或扩展画布"
             )
+        bounds[key] = (x, y, right, bottom)
         if tags[key] == "text":
-            labels[key] = (x, y, right, bottom)
+            labels[key] = bounds[key]
+    if not bounds:
+        info.append("Inkscape 未返回图元边界，跳过边界检查")
+        return
+    # 只检查明确标注归属的文字。嵌套框、框外端口名无法由邻近关系可靠判断。
+    owners = {
+        el.get("id"): el.get("data-box") for el in root.iter() if el.get("data-box")
+    }
+    check_layout(root, bounds, warnings)
+    check_routes(root, box, bounds, labels, descriptions, warnings)
+    for key, (x, y, r, b) in labels.items():
+        owner = owners.get(key)
+        if owner:
+            if owner not in bounds:
+                warnings.append(f"{descriptions[key]} 找不到所属框 {owner}")
+            else:
+                left, top, right, bottom = bounds[owner]
+                if min(x - left, y - top, right - r, bottom - b) < -1:
+                    warnings.append(f"文字可能超出所属框 {owner}：{descriptions[key]}")
     for (a, (x, y, r, b)), (c, (u, v, s, t)) in itertools.combinations(
         labels.items(), 2
     ):
@@ -234,7 +559,12 @@ def inspect(args, errors, warnings, info):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--svg", required=True, type=Path)
-    for flag in ("english-only", "warn-instance-names", "bbox-check", "strict"):
+    parser.add_argument(
+        "--english-only",
+        action="store_true",
+        help="检查常见 CJK 字符，英文用词需人工复核",
+    )
+    for flag in ("warn-instance-names", "bbox-check", "strict"):
         parser.add_argument("--" + flag, action="store_true")
     args = parser.parse_args()
     errors, warnings, info = [], [], []
@@ -243,6 +573,7 @@ def main():
     except (ET.ParseError, OSError, ValueError, LookupError) as exc:
         errors.append(str(exc))
     warnings = list(dict.fromkeys(warnings))
+    skipped = ["bbox"] if args.bbox_check and (info or errors) else []
     ok = not errors and not (args.strict and warnings)
     print(
         json.dumps(
@@ -253,6 +584,7 @@ def main():
                 errors=errors,
                 warnings=warnings,
                 info=info,
+                checks_skipped=skipped,
             ),
             ensure_ascii=False,
         )

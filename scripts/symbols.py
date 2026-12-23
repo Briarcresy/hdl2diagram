@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""按名称从 references/symbol_library.md 取出硬件符号的 SVG 片段，免去通读 640 行符号库。
+
+示例：
+  python3 scripts/symbols.py --list
+  python3 scripts/symbols.py "mux 2" --x 120 --y 80 --scale 1.5 --color "#2f5d8a" --id mux_sel
+  python3 scripts/symbols.py fifo --info      # 附带该符号的尺寸与端口坐标说明
+"""
+
+import argparse
+import math
+import xml.etree.ElementTree as ET
+from xml.sax.saxutils import quoteattr
+from pathlib import Path
+import re
+import sys
+
+LIBRARY = Path(__file__).resolve().parent.parent / "references" / "symbol_library.md"
+ALIASES = {
+    "dff": "register",
+    "d-ff": "register",
+    "reg": "register",
+    "flop": "register",
+    "mux": "mux 2:1",
+    "multiplexer": "mux 2:1",
+    "adder": "adder",
+    "add": "adder",
+    "mac": "mac",
+    "pe": "pe",
+    "regfile": "regfile",
+    "fifo": "sync fifo",
+    "xbar": "crossbar",
+    "sram": "sram",
+    "buffer": "buf",
+}
+
+
+def load(path=LIBRARY):
+    """解析符号库，返回 [(标题, 简称, 分节说明, SVG, 符号说明)]。"""
+    text = path.read_text(encoding="utf-8")
+    sections = re.split(r"^## ", text, flags=re.M)[1:]
+    items = []
+    for sec in sections:
+        head, _, body = sec.partition("\n")
+        parts = re.split(r"^### ", body, flags=re.M)
+        intro = parts[0].strip()
+        for part in parts[1:]:
+            title, _, rest = part.partition("\n")
+            svg = re.search(r"```svg\n(.*?)```", rest, re.S)
+            if not svg:
+                continue
+            note = rest.replace(svg.group(0), "").strip()
+            items.append(
+                (
+                    title.strip(),
+                    title.split("·")[0].strip(),
+                    head.strip(),
+                    svg.group(1).rstrip(),
+                    intro,
+                    note,
+                )
+            )
+    notes = {item[1]: item[-1] for item in items}
+    shared = {"Sync FIFO": "Async FIFO", "MUX N:1": "DEMUX 1:N"}
+    return [
+        (*item[:-1], item[-1] or notes.get(shared.get(item[1]), "")) for item in items
+    ]
+
+
+def find(items, query):
+    q = query.strip().lower()
+    q = ALIASES.get(q, q)
+    if q == "register":
+        q = "register / d-ff"
+    exact = [i for i in items if i[1].lower() == q]
+    if exact:
+        return exact[0]
+    hits = [i for i in items if q in i[0].lower()]
+    if len(hits) == 1:
+        return hits[0]
+    if not hits:
+        raise KeyError(f"未找到符号：{query}。用 --list 查看全部。")
+    raise KeyError("匹配到多个符号：" + "；".join(h[1] for h in hits))
+
+
+def render(svg, x, y, scale, color, ident):
+    tf = f"translate({x:g} {y:g})" + (f" scale({scale:g})" if scale != 1 else "")
+    attrs = [f"id={quoteattr(ident)}"] if ident else []
+    attrs.append(f'transform="{tf}"')
+    if color:
+        attrs.append(f"color={quoteattr(color)}")
+    return f"<g {' '.join(attrs)}>\n{svg}\n</g>"
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument("name", nargs="?", help="符号名，如 adder、mux 2:1、sync fifo")
+    ap.add_argument("--list", action="store_true", help="列出全部符号")
+    ap.add_argument("--info", action="store_true", help="同时输出尺寸与端口坐标说明")
+    ap.add_argument("--x", type=float, default=0)
+    ap.add_argument("--y", type=float, default=0)
+    ap.add_argument("--scale", type=float, default=1)
+    ap.add_argument("--color", help="线条与文字颜色（设置外层 color）")
+    ap.add_argument("--id", dest="ident", help="外层 <g> 的 id，须全图唯一")
+    ap.add_argument("--library", type=Path, default=LIBRARY)
+    args = ap.parse_args(argv)
+    if not all(map(math.isfinite, (args.x, args.y, args.scale))):
+        ap.error("坐标和缩放比例必须为有限数")
+    if args.ident is not None and not re.fullmatch(r"[A-Za-z_][\w.:-]*", args.ident):
+        ap.error("请使用以字母或下划线开头的 SVG ID")
+    if args.color and not re.fullmatch(
+        r"#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?|[a-zA-Z]+|rgba?\([0-9.,% ]+\)", args.color
+    ):
+        ap.error("请使用颜色名、十六进制或 RGB 颜色")
+    if args.scale <= 0:
+        print("错误：--scale 必须为正", file=sys.stderr)
+        return 1
+    try:
+        items = load(args.library)
+        if args.list:
+            for title, _, sec, *_ in items:
+                print(f"{title}\t[{sec}]")
+            return 0
+        if not args.name:
+            ap.error("需要符号名或 --list")
+        title, _, sec, svg, intro, note = find(items, args.name)
+        fragment = render(svg, args.x, args.y, args.scale, args.color, args.ident)
+        ET.fromstring(fragment)
+    except (KeyError, OSError, ET.ParseError) as exc:
+        print(f"错误：{exc}", file=sys.stderr)
+        return 1
+    if args.info:
+        print(
+            "<!-- "
+            + f"{title}（{sec}）\n{intro}\n{note}".replace("--", "- -")
+            + "\n-->"
+        )
+    print(fragment)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
