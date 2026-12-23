@@ -182,7 +182,7 @@
 </g>
 ```
 
-两个移位器均从 `(0,24)` 输入数据，移位量接 `(36,48)`，结果从 `(72,24)` 输出。双尖角表示位移方向。固定移位可删去 `M36 44 V48`。需要区分逻辑右移与算术右移时，在图元外注明高位填充方式。
+两个移位器均从 `(0,24)` 输入数据，移位量接 `(36,48)`，结果从 `(72,24)` 输出。双尖角表示位移方向。移位量由信号决定时使用移位器。固定移位若只涉及布线，优先用[线注](bus_patterns.md#bit-operations)。需要区分逻辑右移与算术右移时，在图元外注明高位填充方式。
 
 ### Comparator · 比较器
 
@@ -484,47 +484,9 @@ SRAM、DRAM 和 ROM 共用阵列轮廓，中央图标分别表示双反相器锁
 </g>
 ```
 
-## 8. 位操作与编解码
+## 8. 编码器与译码器
 
-均为 **96 × 48**。位段按标签拼接或截取。高低位顺序、符号位位置和位宽须与 RTL 一致。
-
-### Concat · 位拼接
-
-```svg
-<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <rect x="12" y="4" width="72" height="40"/>
-  <path d="M0 14 H12 M0 34 H12 M84 24 H96 M12 24 H38 M38 4 V44"/>
-  <text x="25" y="18" text-anchor="middle" font-size="11" fill="currentColor" stroke="none">H</text>
-  <text x="25" y="38" text-anchor="middle" font-size="11" fill="currentColor" stroke="none">L</text>
-  <text x="61" y="28" text-anchor="middle" font-size="11" fill="currentColor" stroke="none">Concat</text>
-</g>
-```
-
-高位段接 `(0,14)`，低位段接 `(0,34)`，拼接结果从 `(96,24)` 输出。
-
-### Slice · 位段截取
-
-```svg
-<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <rect x="10" y="4" width="76" height="40"/>
-  <path d="M0 24 H10 M86 24 H96"/>
-  <path d="M20 13 H76 M31 9 V17 M65 9 V17"/>
-  <text x="48" y="34" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">[15:8]</text>
-</g>
-```
-
-### Sign-Ext · 符号扩展
-
-```svg
-<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <rect x="10" y="4" width="76" height="40"/>
-  <path d="M0 24 H10 M86 24 H96"/>
-  <path d="M18 10 H78 V19 H18 Z M48 10 V19 M40 10 V19 M32 10 V19 M24 10 V19" stroke-width="0.8"/>
-  <text x="48" y="36" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Sign-Ext</text>
-</g>
-```
-
-两者均从 `(0,24)` 接入原始字，从 `(96,24)` 输出。Slice 标注保留的位段。Sign-Ext 左侧的小格表示复制到高位的符号位。
+均为 **96 × 48**。拼接、截取和扩展见[位操作与连线标注](bus_patterns.md#bit-operations)。
 
 ### Encoder · 编码器
 

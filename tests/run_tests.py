@@ -180,10 +180,13 @@ check("无输入诊断", "至少一个" in run("scripts/parse_verilog.py").stder
 # symbols
 r = run("scripts/symbols.py", "--list")
 check(
-    "symbols: 列出 40+ 符号",
-    r.returncode == 0 and len(r.stdout.splitlines()) >= 40,
+    "symbols: 列出至少 37 个图元",
+    r.returncode == 0 and len(r.stdout.splitlines()) >= 37,
     r.stdout[:80],
 )
+names = {line.split(" · ")[0] for line in r.stdout.splitlines()}
+check("位操作改用线注", names.isdisjoint({"Concat", "Slice", "Sign-Ext"}))
+check("保留编解码器与左右移位器", {"Encoder", "Decoder", "Left Shift", "Right Shift"} <= names)
 r = run(
     "scripts/symbols.py",
     "mux 2",
