@@ -19,6 +19,11 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
+if __package__:
+    from .rtl_expr import expression, local_logic
+else:
+    from rtl_expr import expression, local_logic
+
 HDL_EXTENSIONS = {".v", ".sv"}
 
 
@@ -237,53 +242,6 @@ def module_items(stmts, prefix=""):
             yield prefix, stmt
 
 
-def extract_expr_refs(node: Any, names) -> tuple[list[str], str]:
-    """递归提取表达式节点中引用的线网名列表与简要表达式文本。"""
-    if isinstance(node, list):
-        refs: list[str] = []
-        texts: list[str] = []
-        for item in node:
-            r, t = extract_expr_refs(item, names)
-            refs.extend(r)
-            if t:
-                texts.append(t)
-        return list(dict.fromkeys(refs)), ", ".join(texts)
-
-    if not isinstance(node, dict):
-        return [], ""
-
-    ntype = node.get("type", "")
-    if ntype == "VARREF":
-        name = names.get(node.get("varp"), node.get("name", ""))
-        return ([name] if name else []), name
-
-    if ntype == "CONST":
-        return [], str(node.get("name", ""))
-
-    if ntype == "SEL":
-        from_refs, from_txt = extract_expr_refs(node.get("fromp", []), names)
-        lsb_refs, lsb_txt = extract_expr_refs(node.get("lsbp", []), names)
-        w_refs, w_txt = extract_expr_refs(node.get("widthp", []), names)
-        expr_txt = f"{from_txt}[{lsb_txt}+:{w_txt}]" if from_txt else ""
-        return list(dict.fromkeys(from_refs + lsb_refs + w_refs)), expr_txt
-
-    if ntype == "CONCAT":
-        l_refs, l_txt = extract_expr_refs(node.get("lhsp", []), names)
-        r_refs, r_txt = extract_expr_refs(node.get("rhsp", []), names)
-        return list(dict.fromkeys(l_refs + r_refs)), f"{{{l_txt}, {r_txt}}}"
-
-    # 通用子节点遍历
-    refs = []
-    texts = []
-    for k, v in node.items():
-        if k.endswith("p") and isinstance(v, (list, dict)):
-            r, t = extract_expr_refs(v, names)
-            refs.extend(r)
-            if t:
-                texts.append(t)
-    return list(dict.fromkeys(refs)), " ".join(texts)
-
-
 def normalize_direction(raw_dir: str | None) -> str:
     """规范化 Verilator 端口方向字段。"""
     mapping = {
@@ -328,6 +286,8 @@ def derive_scope(
     # 2. 处理简单连续赋值（assign lhs = rhs）的线网别名传播
     assign_aliases: dict[str, list[str]] = defaultdict(list)
     for asg in mod_data.get("assigns", []):
+        if asg["kind"] != "alias":
+            continue
         lhs = asg["lhs"]
         for rhs in asg["rhs_refs"]:
             if lhs and rhs and lhs != rhs:
@@ -336,7 +296,7 @@ def derive_scope(
     # 3. 子模块实例端口绑定
     for inst in mod_data["instances"]:
         for pin in inst["pins"]:
-            if pin["kind"] == "unconnected" or not pin["refs"]:
+            if pin["kind"] != "net":
                 continue
             ep = {
                 "instance": inst["instance_name"],
@@ -453,6 +413,7 @@ def derive_scope(
         "nodes": nodes,
         "edges": edges,
         "assigns": mod_data.get("assigns", []),
+        "nets": mod_data["nets"],
     }
 
 
@@ -564,6 +525,33 @@ def build_ir_raw(
             for prefix, st in items
             if st["type"] == "VAR" and st.get("addr")
         }
+        nets = {}
+        for _, st in items:
+            if (
+                st["type"] != "VAR"
+                or st.get("isParam")
+                or st.get("varType") == "GENVAR"
+            ):
+                continue
+            width, dim = resolve_width(st.get("dtypep"), type_map)
+            net = names[st["addr"]]
+            nets[net] = dict(width_bits=width, range=dim, source=source(st))
+            # 常量连续赋值可能已折叠进声明，不能把一般 initial 当成持续驱动。
+            if st.get("isConst") and st.get("valuep"):
+                val = expression(st["valuep"], names, type_map)
+                if val["kind"] == "const":
+                    assigns.append(
+                        dict(
+                            kind="const",
+                            source=source(st["valuep"][0]),
+                            lhs=net,
+                            lhs_expr=net,
+                            outputs=[net],
+                            raw_expr=val["raw_expr"],
+                            rhs_refs=[],
+                            op="CONST",
+                        )
+                    )
         for prefix, st in items:
             stype = st.get("type")
             if stype == "VAR":
@@ -627,22 +615,19 @@ def build_ir_raw(
                             }
                         )
                         continue
-                    refs, raw_expr = extract_expr_refs(exprp, names)
-                    kind = (
-                        "net"
-                        if len(refs) == 1 and raw_expr == refs[0]
-                        else ("expr" if refs else "const")
-                    )
+                    binding = expression(exprp, names, type_map)
+                    if binding["kind"] == "unknown":
+                        warnings.append(
+                            f"{m_name}.{prefix}{st['name']}.{port_name} 的绑定待核实（{source(pin)}）：{binding['raw_expr']}"
+                        )
                     pins.append(
                         {
                             "port": port_name,
                             "direction": pdir,
-                            "kind": kind,
                             "source": source(pin),
                             "range": sp.get("range"),
-                            "refs": refs,
-                            "raw_expr": raw_expr,
                             "width_bits": w_bits,
+                            **binding,
                         }
                     )
                 instances.append(
@@ -657,19 +642,14 @@ def build_ir_raw(
                         "pins": pins,
                     }
                 )
-            elif stype == "ASSIGNW":
-                lhs_refs, _ = extract_expr_refs(st.get("lhsp", []), names)
-                rhs_refs, _ = extract_expr_refs(st.get("rhsp", []), names)
-                if len(lhs_refs) == 1 and rhs_refs:
-                    assigns.append({"lhs": lhs_refs[0], "rhs_refs": rhs_refs})
-            elif stype == "ALWAYS" and st.get("keyword") == "cont_assign":
-                for sub_st in st.get("stmtsp", []):
-                    if sub_st.get("type") in ("ASSIGNW", "ASSIGN"):
-                        lhs_refs, _ = extract_expr_refs(sub_st.get("lhsp", []), names)
-                        rhs_refs, _ = extract_expr_refs(sub_st.get("rhsp", []), names)
-                        if len(lhs_refs) == 1 and rhs_refs:
-                            assigns.append({"lhs": lhs_refs[0], "rhs_refs": rhs_refs})
+            elif stype in ("ALWAYS", "ASSIGNW"):
+                assigns.extend(local_logic(st, names, source, nets, type_map))
 
+        uncertain = [a for a in assigns if a["kind"] == "unknown"]
+        if uncertain:
+            warnings.append(
+                f"作用域 '{m_name}' 有 {len(uncertain)} 处赋值不能完整还原，如 {uncertain[0]['source']}。"
+            )
         modules_by_name[m_name] = {
             "name": m_name,
             "orig_name": modules_by_origin[m_name],
@@ -680,6 +660,7 @@ def build_ir_raw(
             "ports": ports,
             "instances": instances,
             "assigns": assigns,
+            "nets": nets,
         }
 
     # 顶层模块校验
@@ -697,20 +678,18 @@ def build_ir_raw(
         else:
             top_module = next(iter(modules_by_name.keys()))
 
-    # 为顶层以及所有包含子实例的模块生成单层 scope
-    scopes: dict[str, dict[str, Any]] = {}
-    for m_name, m_data in modules_by_name.items():
-        if m_name == top_module or m_data["instances"]:
-            scopes[m_name] = derive_scope(m_data, modules_by_name, warnings)
-
-    # 移除 modules 中冗余的 assigns（已归入 scopes）
+    # 叶模块也可能有本地逻辑。摘要只引用所需字段，详细记录留在作用域。
+    scopes = {
+        name: derive_scope(data, modules_by_name, warnings)
+        for name, data in modules_by_name.items()
+    }
     clean_modules = {
-        k: {mk: mv for mk, mv in v.items() if mk != "assigns"}
-        for k, v in modules_by_name.items()
+        name: {k: v for k, v in data.items() if k not in ("assigns", "nets")}
+        for name, data in modules_by_name.items()
     }
 
     ir_raw: dict[str, Any] = {
-        "schema_version": "2.0",
+        "schema_version": "2.1",
         "parser": {
             "frontend": "verilator --json-only",
             "version": verilator_ver,
@@ -827,6 +806,8 @@ def markdown(data):
             )
         lines.append("- " + " · ".join(parts))
     for scope, groups in data["connections_summary"].items():
+        if not groups:
+            continue
         lines.extend(["", f"## {scope} 连接", ""])
         for group in groups:
             arrow = "→" if group["direction"] == "directed" else "↔"

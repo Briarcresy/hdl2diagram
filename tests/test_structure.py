@@ -39,6 +39,15 @@ class StructureTest(unittest.TestCase):
                 },
             )
 
+    def test_declared_indices(self):
+        scope = parse("ranges")["scopes"]["ranges"]
+        expr = {a["lhs"]: a["raw_expr"] for a in scope["assigns"]}
+        self.assertEqual(expr["u"], "a[6:5]")
+        self.assertEqual(expr["v"], "b[2:3]")
+        self.assertEqual(expr["ph"], "p[2]")
+        self.assertEqual(expr["x"], "m[3]")
+        self.assertEqual(expr["w"], "bits(p)[10]")
+
     def test_generated_paths(self):
         raw = parse("paths")
         inst = raw["modules"]["paths"]["instances"]
@@ -64,7 +73,6 @@ class StructureTest(unittest.TestCase):
             self.assertEqual(inst[2 * j]["pins"][1]["refs"], [wire])
             self.assertEqual(inst[2 * j + 1]["pins"][0]["refs"], [wire])
 
-    @unittest.expectedFailure
     def test_operators_not_wires(self):
         raw = parse("bindings")
         pins = {
