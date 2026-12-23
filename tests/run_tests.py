@@ -222,6 +222,7 @@ for name, labels in [
     ("encoder", ["Encoder"]),
     ("decoder", ["Decoder"]),
     ("arbiter", ["Arbiter"]),
+    ("regfile", ["Register File"]),
     ("counter", ["Counter"]),
     ("mac", ["MAC"]),
     ("alu", ["ALU"]),
