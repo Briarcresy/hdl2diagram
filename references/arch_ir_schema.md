@@ -1,13 +1,13 @@
-# 结构摘要与解析诊断
+# RTL 解析、结构摘要与完整 IR
 
-用摘要定位层级、接口和需要精读的源码。它不能证明模块之间的执行顺序，也不决定图中要画多少个框。
+展示图可用[结构摘要](#fields)定位关键源码。设计图需要[完整 IR](#full)还原每个实例的绑定。遇到报错先查[配置排查表](#troubleshooting)。
 
 ## 命令行参数
 
 在用户工程目录调用，`SKILL_DIR` 指向技能根目录。
 
 ```sh
-python3 "$SKILL_DIR/scripts/parse_verilog.py" [--top TOP] [-I DIR]... [-D MACRO]... [-f FILELIST]... [--brief] [--format json|md] [-o OUT] [INPUT...]
+python3 "$SKILL_DIR/scripts/parse_verilog.py" [--top TOP] [-I DIR]... [-D MACRO]... [-f FILELIST]... [--snapshot-root DIR] [--brief] [--format json|md] [-o OUT] [INPUT...]
 ```
 
 源码按给定顺序读取，`-f` 在原位置展开。列表内可使用带引号的路径、嵌套的 `-f` 或 `-F`，路径均相对于所在列表。支持 `-I inc`、`-D WIDTH=4` 及其紧凑写法，宏和包含目录对本次调用全局生效。遇到不支持的选项，请按行号核对构建脚本。仅扫描目录时会根据 `包名::成员` 推测依赖顺序，无法准确判断条件编译分支。
@@ -21,52 +21,68 @@ python3 "$SKILL_DIR/scripts/parse_verilog.py" [--top TOP] [-I DIR]... [-D MACRO]
 | `--top TOP` | 显式指定顶层模块名（例如 `--top tinyriscv_soc_top`）；省略时自动推断未被引用的顶层模块 |
 | `-I DIR` | 头文件（`` `include ``）额外搜索路径，可重复指定多次（如 `-I rtl/include -I common/`） |
 | `-D MACRO` | 预处理宏定义，可重复指定多次（如 `-D WIDTH=32 -D SYNTHESIS`） |
-| `--brief` | 仅展示模式可直接使用。按模块类型汇总端口、子模块计数、连接概览与抽象提示（默认输出至标准输出） |
+| `--snapshot-root DIR` | [多 Agent 解析](collaboration.md#start)时，给完整 IR 附加快照标识 `snapshot.id`、公共源目录相对路径 `snapshot.base` 和编译配置等信息的校验值 `snapshot.build`。所有编译输入应在快照内，结果在外。不能与 `--brief` 或 `--from-ir` 同用 |
+| `--brief` | 按模块类型汇总端口、子模块计数、连接概览与抽象提示，不能代替设计图所需的完整 IR |
 | `--from-ir FILE` | 搭配 `--brief` 从同次完整 IR 取摘要，不再读取 RTL 或重新配置宏 |
-| `--format json\|md` | `--brief` 概览输出格式：`md` 生成易读的 Markdown 摘要；`json`（默认）生成结构化 JSON 摘要 |
-| `-o OUT` | 将输出写入指定路径 `OUT`；`--brief` 模式下省略 `-o` 时直接输出至标准输出（stdout） |
+| `--format json\|md` | `--brief` 概览输出格式：`md` 生成易读的 Markdown 摘要；`json` 生成结构化摘要。省略该选项时，输出文件名以 `.md` 结尾则生成 Markdown，其余情况生成 JSON |
+| `-o OUT` | 省略时，摘要写到标准输出，完整 IR 写入 `ir_raw.json`。建议为工作文件指定新的临时路径 |
 
 ### 常用调用示例
 
 ```sh
 # 以 Markdown 查看 SoC 结构
-python3 "$SKILL_DIR/scripts/parse_verilog.py" --top tinyriscv_soc_top --brief --format md path/to/tinyriscv/rtl
+python3 "$SKILL_DIR/scripts/parse_verilog.py" --top tinyriscv_soc_top -I path/to/tinyriscv/rtl/core --brief --format md path/to/tinyriscv/rtl
 
 # 带头文件目录解析 SystemVerilog 子系统并输出 JSON 摘要
-python3 "$SKILL_DIR/scripts/parse_verilog.py" --top spi_host_core -I path/to/occamy/include --brief --format json path/to/occamy
+python3 "$SKILL_DIR/scripts/parse_verilog.py" --top spi_host_core -I path/to/occamy --brief --format json path/to/occamy
 ```
 
----
+<a id="fields"></a>
+## 从结构摘要定位源码
+
+先读 Markdown 概览，需要详细字段时看 JSON。摘要按类型汇总，不能独立证明执行顺序和逐实例接线。
+
+| 摘要中的线索 | 回到 RTL 核对什么 | 对展示图的影响 |
+|---|---|---|
+| `top_module`、`module_count`、`scope_count` | 顶层是否符合任务，层级内有哪些模块和接口定义 | 定义数和作用域数都不能当作硬件实例数。 |
+| `modules[*].children` | 按原始类型统计的直接子实例是否采用相同参数、连接与使能条件 | 等价项可[合并并标出数量](design_patterns.md#repeat)。只有一个子实例时也要检查外层是否改变数据、时序或协议。 |
+| `ports.*.examples`、`parameters`、`parameter_values` | 端口只列样本。区分参数名和求值结果，核对数组维度、通道切片和有效位段 | 分清总位宽和每路位宽。未知宽度标为 `?`，不可猜测。 |
+| `connections_summary` | 在同一作用域内按类型和方向查数据来源。`boundary` 表示当前模块边界，`signal_count` 为去重线网数 | 连接多的单元可能只分发控制。确认它实际转发数据后，再考虑将其放在互联中心。信号数不能推算带宽。 |
+| `hints`、`parse_warnings` | 检查重复结构、单端接口、时钟复位提示，优先查重复定义、未解析的方向和多驱动 | 提示用于查源码。若摘要漏掉了表达式或过程内部的连接，按[操作追踪方法](abstraction_guide.md#trace)补全。 |
+
+### 示例：实例数量与有效配置
+
+以默认配置的 `axis_switch` 为例，摘要列出 8 个 `axis_register` 实例。查顶层参数传递和子模块的 `generate` 分支可见，4 路输入的 `REG_TYPE=0` 直接旁路，4 路输出的 `REG_TYPE=2` 使用滑移缓冲。图中只在输出侧画这 4 个缓冲。输入数据端口共 32 位，对应 **4 路各 8 位**。继续查选择和授权条件，才能确定[仲裁与反压路径](bus_patterns.md#topologies)。
+
+### 接口成员与方向
+
+- `interfaces` 单列接口实例，`interface_ports` 记录接口形参和 modport。摘要 JSON 的 `interface_bindings[作用域][接口实例名]` 按数组下标列出端点与成员方向。方向以端口所属模块为准。例如模块的输入端口在内部视图中是信号源。
+- 仅匹配同一作用域、同一接口实例的同一成员。遇到单端接口，查本地赋值、条件编译和跨层映射。`complete` 只表示成员角色可解析。方向仍不明时，不推断连线。Markdown 会合并重复端口诊断，查看摘要 JSON 中的 `parse_warnings` 可读明细。
 
 <a id="full"></a>
-## 设计模式使用完整 IR 2.1
+## 完整 IR 2.1
 
 省略 `--brief` 并用 `-o` 指定工作文件。顶层 `top_module` 及 `config` 记录入口、显式宏和包含目录。`source_files` 和 `source` 以源文件的公共目录为基准。若前端没有提供文件映射，位置可能为空。
 
+`raw_digest` 只对结构字段计算摘要，不覆盖全部源码和配置。不要据此复用其他解析批次的结果。
+
+### 从实例定位到声明
+
 - `modules` 按展开后的定义索引。实例的 `instance_name` 含生成块与下标，`module_type` 用于查特化定义，`orig_module_type` 用于显示原始类型。沿实例递归，不能把定义数量当实例数量。
 - `ports` 和 `interface_ports` 给出声明。`instances[].pins` 保存端口与实际绑定。区分 `net`、`expr`、`const`、`unconnected` 和 `unknown`。`raw_expr` 按展开后的语义重建，常量格式、操作数顺序可能与源码不同；`bits(x)` 表示按扁平位偏移读取多维打包向量。
-- `scopes` 包括叶模块。`nets` 记录位宽与范围。非打包数组的 `width_bits` 留空，按声明顺序读取 `unpacked_dims`，再用 `element_bits` 和 `element_range` 确认每个元素的宽度与位段。
+
+### 从局部逻辑核对线网
+
+- `scopes` 包括叶模块。`nets` 记录位宽与范围。接口成员的局部赋值按展开后的实例路径记录，例如 `link[1].valid`。无法定位的跨层引用见 `scopes[模块].unresolved_refs`。非打包数组的 `width_bits` 留空，按声明顺序读取 `unpacked_dims`，再用 `element_bits` 和 `element_range` 确认每个元素的宽度与位段。
 - `assigns` 保留简单别名、表达式、常量或局部过程的读写集合。过程中的 `write_targets` 按网络列出写入位置。过程内各输入和输出不一定两两相关，详细条件和延迟须回源码确认。
+- `edges` 只汇总可确认的直连和简单别名。将某个表达式的 `refs` 当作直连会丢失运算和位段信息。未知绑定、三态、多驱动与接口方向不全时保留诊断，不能靠无警告推断完整。
+
+### 时钟与复位的判断依据
+
 - 时序过程的 `event_roles` 记录可识别的边沿用途。单一边沿按时钟处理。两个边沿对应不同信号时，若最外层 `if` 只检查其中一个，则将其视为异步复位，另一个视为时钟。普通使能条件不能单独证明复位用途。
 - 单比特网络可带 `signal_role`（`clock`、`reset`，同等证据冲突时为 `single`）。`role_strength` 为 2 表示依据过程，1 表示依据命名。用途可沿直接赋值、简单反相赋值及子模块直连端口向上传递，不合并网络。缺少这些字段时，绘图只按名称辅助判断。
-- `edges` 只汇总可确认的直连和简单别名。将某个表达式的 `refs` 当作直连会丢失运算和位段信息。未知绑定、三态、多驱动与接口方向不全时保留诊断，不能靠无警告推断完整。
-- `raw_digest` 是结构摘要，不覆盖全部源码及配置，不能独立用作跨次缓存依据。两种模式同时绘制时，使用同次完整 IR 的 `--from-ir` 摘要。
-
-<a id="fields"></a>
-## 从摘要定位源码
-
-- `top_module` 是本次解析入口。`module_count` 包括模块和接口类型，不能直接当作芯片上的实例数。`scope_count` 是提取连接的作用域数。
-- `modules[*].children` 按原始类型统计直接子实例。同类型可能有不同参数或特殊连接。只有一个子实例时，还要检查外层是否改变数据、时序或协议。
-- `ports.*.examples` 仅列部分端口。完整列表查原始 IR 或源码。`parameters` 只含参数名，`parameter_values` 列出前端已求值的常量。`?` 表示未知位宽，非打包数组需另查维度。
-- `interfaces` 单列接口实例，`interface_ports` 记录接口形参和 modport。JSON 中的 `interface_bindings[作用域][接口实例名]` 按数组下标分别列出端点和成员方向。方向以端口所属模块为准，在模块边界按相反视角连线。接口成员的局部赋值按展开后的实例路径记录，例如 `link[1].valid`。无法定位的跨层引用记录在 `scopes[模块].unresolved_refs` 中。仅在同一作用域、同一接口实例、同一成员上匹配驱动与接收端。
-- `complete` 只表示角色成员可解析。单端接口可能接入本地逻辑、宏展开的赋值或跨层通路，需查 RTL 确认另一端。未明确的方向不生成连线。Markdown 合并重复端口诊断，JSON 的 `parse_warnings` 保留明细。
-- `connections_summary` 按作用域、模块类型和方向汇总。`boundary` 表示当前模块边界。`signal_count` 是去重线网数，不能用来推算带宽或并行度。连接很多的单元可能是控制器，需核实是否真的转发数据。
-- `hints` 提示重复结构、单端接口和可能省略的时钟复位。`parse_warnings` 包含前端警告与结构提取诊断。优先核对重复定义、未解析的方向和多驱动。
-
-若关键阶段只写在 `always` 或 `assign` 中，按[操作追踪方法](abstraction_guide.md#trace)补全。
 
 <a id="troubleshooting"></a>
-
 ## 常见解析失败与处理
 
 | 现象 | 处理 |
@@ -75,4 +91,4 @@ python3 "$SKILL_DIR/scripts/parse_verilog.py" --top spi_host_core -I path/to/occ
 | `缺少头文件` | 用 `-I` 指向 `*.vh` / `*.svh` 所在目录。 |
 | 找不到 package | 核对文件列表，确保配置宏先于包定义、包定义先于使用者。 |
 | 多个候选顶层 | 根据绘图范围、构建入口和接口指定 `--top`，可选择内部模块。子实例数仅供参考。 |
-| 仍无法解析 | 直接精读源码，在交付说明中注明未使用结构摘要。 |
+| 仍无法解析 | 展示图可直接精读源码，说明未使用摘要及未确认项。设计图按[异常处理](design_mode.md#verification)限定可核实范围。 |

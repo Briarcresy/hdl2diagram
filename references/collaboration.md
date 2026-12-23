@@ -1,0 +1,124 @@
+# 多 Agent 协作绘图
+
+主 Agent 担任协调者，确定模式、范围和验收条件，调用宿主的委派工具启动工作者，回收结果并交付。脚本只生成派工单、核对交接件和推导进度，不会启动模型、分配权限或代替人工读图。
+
+```mermaid
+flowchart TD
+    U[用户目标与模式] --> R[① 核实 RTL 和配置]
+    R --> H[Hardware IR]
+    H --> D[② 组织实例与连接]
+    H --> A[② 抽象架构与数据流]
+    D --> DI[Design IR] --> S[③ 工程绘图]
+    A --> AI[Architecture IR] --> I[③ 出版绘图]
+    S --> DC[接线与图面检查] --> DR[语义审查 + 视觉审查] --> DS[设计图]
+    I --> PC[架构覆盖与图面检查] --> PR[语义审查 + 视觉审查] --> PS[展示图]
+```
+
+只派用户所需的分支。两种图共用一次解析，此后可并行推进。每个分支在视图通过后才绘制，自动检查通过后才发给两位独立审查者。资源紧张时可串行派工，制作角色可兼任。审查者不参与制作，语义和视觉分别由不同 Agent 担任。
+
+<a id="start"></a>
+## 1. 解析一次，确定任务边界
+
+协调者可以兼任解析者。若委派解析，由宿主单独提供用户要求、顶层、编译选项和干净的 RTL。只读项目目录 `RTL` 仅含所需的 RTL 和编译输入，保留相对目录，排除符号链接、历史图纸、文档、评测材料及其他工程。核实嵌套文件列表和头文件均取自快照。工作目录、技能目录和项目目录相互独立。
+
+以下命令由协调者在工作目录执行。将 `SKILL_DIR` 和 `RTL` 设为绝对路径，`ANALYST_ID` 取实际解析者在宿主中的唯一标识。按实际配置替换 `TOP`、文件列表、模式和目标。若解析者已在隔离环境生成完整 IR，取回该文件即可。
+
+```sh
+RUN=$(mktemp -d)
+S="$SKILL_DIR/scripts"
+TEAM="$RUN/team"
+python3 "$S/parse_verilog.py" --snapshot-root "$RTL" --top TOP -f "$RTL/files.f" -o "$RUN/hardware.json"
+python3 "$S/collaborate.py" init --rtl "$RTL" --team "$TEAM" --agent "$ANALYST_ID" \
+  --ir "$RUN/hardware.json" --mode both --goal "核对顶层接线，展示图突出仲裁和返回路径，适合双栏论文通栏" \
+  --packets "$RUN/round1"
+```
+
+- 没有文件列表时可用 `"$RTL"` 替换 `-f "$RTL/files.f"`。指定 `-I`、`-D` 等选项见[解析指南](arch_ir_schema.md)。独立快照允许 `.v .sv .vh .svh .inc .f .flist .vlt .mem .hex .mif` 文件。
+- `--mode` 取 `design`、`presentation` 或 `both`。默认顶层，子层加 `--scope 'TOP.lane[0]'`。设计图册加 `--book`，按需要加 `--recursive` 和 `--page-size 32`。
+- 仅画小型展示图且可以直接核实源码时，允许将 `--ir ...` 换成 `--top TOP --config "默认参数，无额外宏"`。按实情写有效配置和限制。只有用户明确要求时，才用 `--allow-non-english` 或 `--allow-rtl-names` 放宽相应展示图检查。
+- `--goal` 记录必要的读者、范围、图幅、语言和交付要求，避免写入无关上下文。快照、配置、范围或目标改变后重新初始化。旧任务不能替新版本背书。
+
+<a id="dispatch"></a>
+## 2. 派工与回收
+
+1. 查看每个 `branches.<mode>.tasks`，为每项待办找到 `round1/<mode>/<role>/`。通过宿主实际委派，不重复启动尚在执行的同一项任务。可并行处理不同的待办。
+2. 使用全新上下文，只挂载本角色的派工包及只读技能脚本和指南。工作者只能访问分配给自己的输入，项目目录若存在，只含本次 RTL。禁止访问协调目录、其他派工包、历史成图、父对话和评测答案。只开放 `out/` 和私有临时目录写入。复制文件或切换工作目录不能隔离权限，宿主无法限制访问时按[入口](../SKILL.md)处理。
+3. 给每位工作者一句话即可。例如“请按 rtl2diagram 的协作指南和当前 task.json 独立完成分配的角色，只将指定产物写到 out/，遇到证据缺口请直接告知协调者。”
+4. 协调者保留原始 `task.json`，将各角色的 `out/` 带回对应派工包，逐份执行 `submit`。使用宿主返回的真实 Agent ID，不接受工作者自行声明的身份。每批回收后调用 `next`，为新一轮选择未使用过的目录。
+
+```sh
+python3 "$S/collaborate.py" submit --team "$TEAM" --rtl "$RTL" --agent "$WORKER_ID" --packet "$RUN/round1/design/structure"
+python3 "$S/collaborate.py" next --team "$TEAM" --rtl "$RTL" --packets "$RUN/round2"
+```
+
+`received` 只表示已收件，验收看 `next`。每次提交指定一个角色包，不能把整个轮次目录交给工作者。无需导出新包时省略 `--packets`。脚本按当前待办核对派工单、回执和内容版本，拒收过期任务或重复交件。身份真实性与权限隔离仍由宿主保证。
+
+<a id="roles"></a>
+## 3. 工作者按角色执行
+
+以本角色包为工作目录。先读 `task.json` 和 `in/request.json`，只做 `role` 指定的工作。只将 `output` 指定的一项写入 `out/`，不派生其他 Agent。中间图、日志和校样放在私有临时目录。遇到冲突或阻塞时报告位置和所缺证据，交协调者处理。
+
+| 角色 | 任务与产物 |
+|---|---|
+| `structure` 结构整理 | 对照 `project/` 和完整 IR 核实范围、端口与实际绑定，生成 `out/view.json`。未知绑定保留在视图中 |
+| `architecture` 架构抽象 | 精读 `project/`，按[架构交接规范](architecture_ir.md)生成 `out/architecture.json`。必要时从完整 IR 提取摘要定位源码 |
+| `schematic` 工程绘图 | 从 Design IR 生成 `out/diagram.svg`。图册改从完整 IR 逐页构建视图，生成 `out/book/`。详见[设计模式](design_mode.md) |
+| `illustration` 出版绘图 | 从 `in/presentation/architecture.json` 自主构图，按[展示模式](presentation_mode.md#presentation-rules)画 `out/diagram.svg`，保留架构 ID。缺少依据时退回架构师 |
+| `semantic` 语义审查 | 用 RTL 和同版成图独立核对，交 `out/semantic.json` |
+| `visual` 视觉审查 | 只看任务要求和同版成图，实际渲染后交 `out/visual.json` |
+
+工程图命令分别在对应角色包中运行。`S` 指向只读技能的 `scripts/`，`SCOPE`、`SIZE` 对应请求中的 `scope` 和 `book.size`。图册在 `book.recursive` 为真时另加 `--recursive`。
+
+```sh
+# structure
+python3 "$S/design_view.py" --ir in/hardware.json --scope "$SCOPE" -o out/view.json
+# schematic，单张图
+python3 "$S/render_design.py" --view in/design/view.json -o out/diagram.svg
+# schematic，图册
+python3 "$S/design_book.py" --ir in/hardware.json --scope "$SCOPE" --page-size "$SIZE" -o out/book
+```
+
+<a id="review"></a>
+## 4. 两位审查者各自给出证据
+
+- **语义**先从图上推演一次正常操作和一次边界情况，再回到源码查证。设计图核实实例类型、端口实参和跨页连接，展示图核实资源数量、共享关系和路径方向。写清源码位置和图上对应处，不能照抄架构师的预期。
+- **视觉**按[目检步骤](visual_style.md#proofing)实际渲染，检查目标尺寸全图及高清局部。设计图逐页查端口、网名、图例与页间标号，展示图查主次、走线、留白和缩印可读性。不能渲染或没看完时明示范围。
+- 两人不交换意见。将 `task.json` 的 `role` 与 `revision` 原样写入报告。语义报告填写 `normal`、`corner` 和可追溯的源码位置 `rtl`。无法定位证据时只能报 `partial` 并说明原因。视觉报告改用 `overview`、`detail`，不填 `rtl`。以下是返工报告的格式示例。
+
+```json
+{
+  "role": "semantic",
+  "revision": "从 task.json 原样取值",
+  "verdict": "revise",
+  "rtl": ["stages.sv:2-5", "stages.sv:11-13"],
+  "normal": "两条数据通路都在上升沿推进，图上三级寄存器的连接与源码一致。",
+  "corner": "图中给首级标了复位清零。源码没有复位分支，流水线填满前不能保证输出为零。",
+  "findings": [
+    {"stage": "view", "at": "pair1", "issue": "架构视图多写了复位清零", "expected": "去掉无依据的复位属性和图上对应标注"}
+  ]
+}
+```
+
+通过填 `pass`，核查不全填 `partial` 并补 `reason`，两者的 `findings` 均填 `[]`。发现实际错误填 `revise`，每项写清阶段、位置、问题和验收条件。无法完成审查时不要编造观察或代签报告。
+
+<a id="finish"></a>
+## 5. 返工与交付
+
+以各分支状态为准。除共用解析有误外，一个分支返工时，另一个可继续。任务级 `blocked` 先核实输入、身份或派工单，`work` 表示仍有待办。`revise` 按最早出错的阶段处理。
+
+| 阶段 | 协调者的处理 |
+|---|---|
+| `analysis` | 核对顶层、编译选项与实际源码，重新解析，在新目录初始化所有受影响的分支 |
+| `view` | 重新派给结构整理者或架构师。图册的视图由工程绘图者一并重建 |
+| `drawing` | 保留已核实的视图，只重派绘图 |
+| `review` | 只重派报告不合格的审查任务，另一份有效报告仍保留 |
+
+`next --packets` 在 `revise` 时也会导出可返工的待办，此时命令返回非零，仍应读取 JSON。按 `task.json` 的 `feedback` 修正问题，返工任务只写 `out/`。若由审查意见触发，输入中附有本角色上次通过自动检查的版本。先核对意见与源码是否一致，切勿为了通过审查而改写事实。用 `submit` 回收时，脚本将原件移入协调目录的 `history/`，不接收未修改的返工件。不要手动改回执或覆盖文件。
+
+视图改变会换用新的绘图目录，成图改变需重新完成两项审查。若 Design IR 已与脚本生成结果一致，仍发现接线有误，应回查作用域、配置和解析结果，不要手改视图。相同问题反复出现时回查上游依据，无法消除的限制如实报告。
+
+```sh
+python3 "$S/collaborate.py" next --team "$TEAM" --rtl "$RTL" --strict
+```
+
+普通检查在 `blocked` 或 `revise` 时返回非零。严格检查要求所有分支都达到 `ready`。按各分支的 `candidate` 提取终版，按用户需要另导出 PNG。`partial` 表示仍有未确认项、自动检查缺失或独立审查受限，列明 `limitations`，只作参考图。缺少独立报告时保留 `work`。若某位审查者报 `partial`，待缺少的条件补齐后，可按返回的待办仅补做该项审查。脚本只能检查交接件和身份记录，最终由协调者核实报告是否言之有据，再按[交付要求](../SKILL.md)答复。

@@ -10,7 +10,7 @@
 
 ## 1. 基础逻辑门
 
-逻辑门沿用 IEEE 符号中按轮廓区分功能的画法。全部为 **72 × 48**，输出均为 `(72,24)`。单输入接 `(0,24)`，双输入从上到下接 `(0,14)`、`(0,34)`。三态缓冲器的高有效使能接 `(34,48)`。
+逻辑门沿用 IEEE 符号中按轮廓区分功能的画法。全部为 **72 × 48**，输出均为 `(72,24)`。单输入接 `(0,24)`，双输入从上到下接 `(0,14)`、`(0,34)`。
 
 取反小圆的圆心为 `(58,24)`，半径 4。左端紧贴门体，输出从右端 `(62,24)` 引出。OR 的输入线止于凹弧，XOR 在其左侧再加一道平行弧，输入线穿过附加弧接到门体。
 
@@ -20,15 +20,6 @@
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
   <polygon points="14,4 54,24 14,44"/>
   <path d="M0 24 H14 M54 24 H72"/>
-</g>
-```
-
-### Tri-state BUF · 三态缓冲器
-
-```svg
-<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <polygon points="14,4 54,24 14,44"/>
-  <path d="M0 24 H14 M54 24 H72 M34 34 V48"/>
 </g>
 ```
 
@@ -103,7 +94,7 @@
 
 ## 2. 算术、移位与比较
 
-全部为 **72 × 48**，结果接 `(72,24)`。双操作数 A、B 分别接 `(0,12)`、`(0,36)`，减法和除法按 A − B、A ÷ B 排列。乘加器的第三个操作数 C 从 `(36,48)` 输入。仅在 RTL 确有累加反馈时才画回路。
+除下文的 ALU 外，本节图元均为 **72 × 48**，结果接 `(72,24)`。双操作数 A、B 分别接 `(0,12)`、`(0,36)`，减法和除法按 A − B、A ÷ B 排列。乘加器的第三个操作数 C 从 `(36,48)` 输入。仅在 RTL 确有累加反馈时才画回路。
 
 ### Adder · 加法器
 
@@ -155,23 +146,23 @@
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
   <circle cx="36" cy="24" r="20"/>
   <path d="M0 12 H20 M0 36 H20 M56 24 H72 M36 44 V48"/>
-  <path d="M23 19 L33 29 M23 29 L33 19 M38 24 H50 M44 18 V30" stroke-width="2"/>
+  <text x="36" y="28" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">MAC</text>
 </g>
 ```
 
-### ALU / Adder · 斜边运算单元
+### ALU · 算术逻辑单元
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <polygon points="12,2 60,12 60,36 12,46 12,31 24,24 12,17"/>
-  <path d="M0 12 H12 M0 36 H12 M60 24 H72"/>
-  <text x="40" y="28" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">ALU</text>
+  <polygon points="20,2 52,20 52,40 20,58 20,39 27,30 20,21"/>
+  <path d="M0 14 H20 M0 46 H20 M52 30 H72"/>
+  <text x="39.5" y="33.5" text-anchor="middle" font-size="10" fill="currentColor" stroke="none">ALU</text>
 </g>
 ```
 
-两个操作数接在缺口两侧。专用加法器可将 `ALU` 替换为 `+`。若要突出运算选择，在组内补入 `<path d="M36 48 V41"/>`，选择端接 `(36,48)`。
+**72 × 60**。两个操作数分别接 `(0,14)`、`(0,46)`，结果接 `(72,30)`。专用加法器可将 `ALU` 替换为 `+`。若要突出运算选择，在组内补入 `<path d="M36 60 V49"/>`，选择端接 `(36,60)`。
 
-### Shifter · 移位器
+### Left Shift · 左移器
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
@@ -181,7 +172,17 @@
 </g>
 ```
 
-数据接 `(0,24)`，移位量接 `(36,48)`。图示左移 `<<`，右移 `>>` 时只给最后一条路径加 `transform="rotate(180 36 24)"`。固定移位可删去 `M36 44 V48`。
+### Right Shift · 右移器
+
+```svg
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <circle cx="36" cy="24" r="20"/>
+  <path d="M0 24 H16 M36 44 V48 M56 24 H72"/>
+  <path d="M38 17 L46 24 38 31 M27 17 L35 24 27 31" stroke-width="2"/>
+</g>
+```
+
+两个移位器均从 `(0,24)` 输入数据，移位量接 `(36,48)`，结果从 `(72,24)` 输出。双尖角表示位移方向。移位量由信号决定时使用移位器。固定移位若只涉及布线，优先用[线注](bus_patterns.md#bit-operations)。需要区分逻辑右移与算术右移时，在图元外注明高位填充方式。
 
 ### Comparator · 比较器
 
@@ -193,58 +194,51 @@
 </g>
 ```
 
-单一判定可将 `CMP` 换为 `&lt;`、`=` 或 `&gt;`。多种判定同时输出时，分别标明各路条件。
+上方输入为 A，下方为 B。先核对 RTL 中的操作数顺序、符号属性和实际输出，再选择画法。以下变体均为 **72 × 48**。
+
+- **固定条件，单路输出**：优先在圆内写关系符号。`--compare` 的 `eq/ne/lt/le/gt/ge` 分别对应 `= ≠ < ≤ > ≥`。例如 `cmp --compare lt` 表示 A < B。若有符号与无符号比较会影响理解，在图旁注明。
+- **同时输出多种结果**：用矩形分列各项条件。`--compare multi` 从上到下输出 A > B、A = B、A < B，锚点为 `(72,10)`、`(72,24)`、`(72,38)`。只画 RTL 实际提供的结果，按需删减并重新对齐。
+- **运行时选择条件**：用圆形 `CMP`，以 `--compare selectable` 从底部 `(36,48)` 接入选择信号，右侧只输出选中的结果。若只知道比较功能，沿用无选择端的通用图元，不推断具体条件。
 
 ## 3. 选择、分发与互联
 
-本节前四个符号均为 **64 × 64**。梯形的长边接多路，短边接单路，选择端接下斜边中点，外端为 `(32,64)`。分发到选定的一路用 DEMUX，同时送往所有目的端用带分支点的广播线。
+MUX 和 DEMUX 均为 **64 × 80**，Arbiter 为 **64 × 64**。两种梯形互为镜像，长边接多路，短边接单路，选择端接下斜边中点。梯形内部留白，不加文字或箭头。分发到选定的一路用 DEMUX，同时送往所有目的端用带分支点的广播线。
 
-### MUX 2:1 · 二选一
-
-```svg
-<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <polygon points="12,4 52,16 52,48 12,60"/>
-  <path d="M0 16 H12 M0 48 H12 M52 32 H64 M32 54 V64"/>
-  <text x="21" y="21" text-anchor="middle" font-size="11" fill="currentColor" stroke="none">0</text>
-  <text x="21" y="51" text-anchor="middle" font-size="11" fill="currentColor" stroke="none">1</text>
-</g>
-```
-
-输入 0、1 分别接 `(0,16)`、`(0,48)`，输出接 `(64,32)`。数字按实际选择极性排列。
-
-### MUX N:1 · 多选一
+### MUX · 多路选择器
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <polygon points="12,4 52,16 52,48 12,60"/>
-  <path d="M0 8 H12 M0 24 H12 M0 40 H12 M0 56 H12 M52 32 H64 M32 54 V64"/>
-  <text x="31" y="36" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">4:1</text>
+  <polygon points="17,2 47,18 47,62 17,78"/>
+  <path d="M0 20 H17 M0 60 H17"/>
+  <path d="M47 40 H64 M32 70 V80"/>
 </g>
 ```
 
-### DEMUX 1:N · 一分多
+默认两路输入接 `(0,20)`、`(0,60)`，输出接 `(64,40)`，选择端接 `(32,80)`。用 `symbols.py mux --inputs N` 调整输入数。第 i 路纵坐标为 `y=80(i+0.5)/N`（i 从 0 起，N ≥ 2），四路时为 10、30、50、70。按实际选择极性连接，不在图元内标输入编号。端口过密时加高梯形。
+
+### DEMUX · 分路器
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <polygon points="12,16 52,4 52,60 12,48"/>
-  <path d="M0 32 H12 M52 8 H64 M52 24 H64 M52 40 H64 M52 56 H64 M32 54 V64"/>
-  <text x="33" y="36" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">1:4</text>
+  <polygon points="17,18 47,2 47,78 17,62"/>
+  <path d="M0 40 H17"/>
+  <path d="M47 20 H64 M47 60 H64 M32 70 V80"/>
 </g>
 ```
 
-四路示例的多路端纵坐标均为 8、24、40、56。MUX 从 `x=0` 输入，在 `(64,32)` 输出。DEMUX 从 `(0,32)` 输入，在 `x=64` 输出。改为 N 路时，令第 i 路的 `y=8+48i/(N−1)`（i 从 0 起，N ≥ 2），同步修改路数标注。端口过密时加高梯形。
+输入接 `(0,40)`，默认两路输出接 `(64,20)`、`(64,60)`，选择端接 `(32,80)`。用 `symbols.py demux --outputs N` 调整输出数。输出端纵坐标按 MUX 输入端的公式计算。
 
 ### Arbiter · 仲裁器
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <rect x="14" y="4" width="36" height="56"/>
-  <path d="M0 8 H14 M0 24 H14 M0 40 H14 M0 56 H14 M50 32 H64"/>
-  <text x="32" y="36" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Arb</text>
+  <rect x="8" y="4" width="48" height="56"/>
+  <path d="M0 8 H8 M0 24 H8 M0 40 H8 M0 56 H8 M56 32 H64"/>
+  <text x="32" y="36" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Arbiter</text>
 </g>
 ```
 
-四路请求接 `x=0`，纵坐标同四选一。授权向量或获选编号从 `(64,32)` 输出。若仲裁器只产生选择信号，将此端接到 MUX 选择端，数据另接 MUX 各输入。
+四路请求接 `x=0`，纵坐标为 8、24、40、56。授权向量或获选编号从 `(64,32)` 输出。若仲裁器只产生选择信号，将此端接到 MUX 选择端，数据另接 MUX 各输入。
 
 ### Crossbar · 交叉开关
 
@@ -252,12 +246,16 @@
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
   <rect x="12" y="4" width="104" height="56"/>
   <path d="M0 16 H12 M0 48 H12 M116 16 H128 M116 48 H128"/>
-  <path d="M20 16 V48 L56 16 V48 Z" stroke-width="0.8" stroke-opacity="0.65"/>
-  <text x="86" y="36" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">Xbar</text>
+  <path d="M23 20 H58 M23 44 H58 M23 20 L58 44 M23 44 L58 20" stroke-width="1.1"/>
+  <circle cx="23" cy="20" r="2.3" fill="currentColor"/>
+  <circle cx="58" cy="20" r="2.3" fill="currentColor"/>
+  <circle cx="23" cy="44" r="2.3" fill="currentColor"/>
+  <circle cx="58" cy="44" r="2.3" fill="currentColor"/>
+  <text x="87" y="36" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">Xbar</text>
 </g>
 ```
 
-**128 × 64**。左侧输入接 `(0,16)`、`(0,48)`，右侧输出接 `(128,16)`、`(128,48)`。内部交叉线表示可选路由，交点不加实心圆。扩展时两侧按实际输入、输出路数分别排布。
+**128 × 64**。左侧输入接 `(0,16)`、`(0,48)`，右侧输出接 `(128,16)`、`(128,48)`。四个圆点表示路由端点，直线和斜线分别表示直通与交叉两种可选路径。中央交点不相连。扩展时两侧按实际输入、输出路数分别排布。
 
 ## 4. 时序与缓冲
 
@@ -267,14 +265,42 @@
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <rect x="12" y="4" width="48" height="48"/>
-  <path d="M0 20 H12 M60 20 H72 M0 40 H12 M12 34 L21 40 12 46"/>
-  <text x="23" y="24" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">D</text>
-  <text x="49" y="24" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Q</text>
+  <rect x="18" y="4" width="36" height="48"/>
+  <path d="M0 20 H18 M54 20 H72 M0 40 H18 M18 34 L27 40 18 46"/>
+  <text x="27" y="24" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">D</text>
+  <text x="45" y="24" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Q</text>
 </g>
 ```
 
-**72 × 56**。D 接 `(0,20)`，Q 接 `(72,20)`，上升沿时钟接 `(0,40)`。简画流水寄存器时可删去时钟引线和三角，只留数据通路。
+**72 × 56**。D 接 `(0,20)`，Q 接 `(72,20)`，上升沿时钟接 `(0,40)`。多路数据在同一流水级边界一起寄存时，可用下方的 Pipeline Register。
+
+### Latch · 锁存器
+
+```svg
+<g fill="none" stroke="currentColor" stroke-width="1.2">
+  <rect x="20" y="4" width="40" height="48"/>
+  <path d="M0 19 H20 M60 19 H80 M0 40 H20"/>
+  <g fill="currentColor" stroke="none" text-anchor="middle" font-size="10">
+    <text x="29" y="22.5">D</text>
+    <text x="51" y="22.5">Q</text>
+    <text x="29" y="43" font-size="8">EN</text>
+  </g>
+</g>
+```
+
+**80 × 56**。D 接 `(0,19)`，Q 接 `(80,19)`，使能 EN 接左下方 `(0,40)`。图示为高电平透明的锁存器，使能端不画时钟三角。
+
+### Pipeline Register · 流水线寄存器
+
+```svg
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <rect x="40" y="2" width="20" height="79"/>
+  <path d="M0 16 H40 M60 16 H100 M0 33 H40 M60 33 H100 M0 50 H40 M60 50 H100"/>
+  <path d="M50 81 V90 M44.5 81 L50 74 55.5 81"/>
+</g>
+```
+
+**100 × 90**。输入接左侧 `x=0`，输出接右侧 `x=100`，逐路对齐 `y=16,33,50`。底部上升沿时钟接 `(50,90)`。按实际通路数增减引线，跨越该级但未寄存的旁路应绕开竖条。
 
 ### Shift Register · 移位寄存器
 
@@ -295,11 +321,11 @@
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
   <rect x="12" y="4" width="64" height="40"/>
   <path d="M0 24 H12 M76 24 H88"/>
-  <text x="44" y="28" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Count +1</text>
+  <text x="44" y="28" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Counter</text>
 </g>
 ```
 
-**88 × 48**。计数使能接 `(0,24)`，计数值接 `(88,24)`。按实际步长和方向修改 `+1`。
+**88 × 48**。计数使能接 `(0,24)`，计数值接 `(88,24)`。
 
 ### Sync FIFO · 同步队列
 
@@ -318,147 +344,107 @@
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
   <rect x="12" y="4" width="120" height="48"/>
   <path d="M0 37 H12 M132 37 H144"/>
-  <path d="M12 22 H132 M32 22 V52 M52 22 V52 M92 22 V52 M112 22 V52" stroke-width="0.8"/>
-  <path d="M72 4 V52" stroke-dasharray="4 3"/>
-  <text x="42" y="17" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Wr Clk</text>
-  <text x="102" y="17" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Rd Clk</text>
+  <path d="M12 22 H132 M32 22 V52 M52 22 V52 M72 22 V52 M92 22 V52 M112 22 V52" stroke-width="0.8"/>
+  <text x="72" y="17" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Async FIFO</text>
 </g>
 ```
 
-两种 FIFO 均为 **144 × 56**，写入端接 `(0,37)`，读出端接 `(144,37)`。异步队列的竖虚线区分读写时钟域，不表示存储容量对半分配。无需展开同步逻辑时，保留这条分界线和两侧域名即可。
+两种 FIFO 共用 **144 × 56** 的队列样式，只用 `Sync FIFO` 和 `Async FIFO` 区分。写入端接 `(0,37)`，读出端接 `(144,37)`。需要强调跨时钟域时，在写入端和读出端外侧标明实际时钟域。
 
-## 5. 存储器与检索
+## 5. 存储器与缓存
 
 均为 **144 × 80**。默认按端口合并地址、数据与控制信号。需要分开画读写通路时，按 RTL 增减引线。
 
 | 图元 | 输入锚点 | 输出锚点 |
 |---|---|---|
 | SRAM / DRAM | 请求 `(0,50)` | 读出数据 `(144,50)` |
-| 双 Bank SRAM | 两路请求 `(42,0)`、`(102,0)` | 两路读出数据 `(42,80)`、`(102,80)` |
 | ROM | 只读地址 `(0,50)` | 读出数据 `(144,50)` |
 | RegFile | 写端口 `(0,22)`、`(0,58)`，读地址 `(52,0)`、`(92,0)` | 读数据 `(144,22)`、`(144,58)` |
 | Cache | 查询 `(0,50)` | 响应 `(144,50)` |
-| CAM | 检索键 `(0,50)` | 各行匹配位 `(144,32)`、`(144,50)`、`(144,68)` |
-| Tag Array | 组索引 `(0,50)` | 两路标签 `(144,37)`、`(144,63)` |
+
+SRAM、DRAM 和 ROM 共用阵列轮廓，中央图标分别表示双反相器锁存、电容储存与周期刷新、正常工作时只读。图标只用于辨认存储类型，不代表额外的 RTL 实例或端口，横线数量也不表示容量。
 
 ### SRAM · 单存储体
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
   <rect x="12" y="4" width="120" height="72"/>
-  <path d="M0 50 H12 M132 50 H144"/>
-  <path d="M12 24 H132 M12 34 H132 M12 44 H132 M12 56 H132 M12 66 H132" stroke-width="0.8"/>
-  <text x="72" y="18" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">SRAM</text>
+  <path d="M0 50 H12 M132 50 H144 M12 24 H132"/>
+  <path d="M12 37 H50 M94 37 H132 M12 50 H50 M94 50 H132 M12 63 H50 M94 63 H132" stroke-width="0.8"/>
+  <text x="72" y="19" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">SRAM</text>
+  <path d="M58 42 H66 M78 42 H86 V58 H78 M66 58 H58 V42"/>
+  <path d="M66 37 L75 42 66 47 Z M78 53 L69 58 78 63 Z"/>
+  <circle cx="76.5" cy="42" r="1.5"/>
+  <circle cx="67.5" cy="58" r="1.5"/>
 </g>
 ```
-
-### Banked SRAM · 多存储体
-
-```svg
-<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <rect x="12" y="8" width="120" height="64"/>
-  <path d="M42 0 V8 M102 0 V8 M42 72 V80 M102 72 V80 M72 8 V72"/>
-  <path d="M12 28 H132 M12 39 H132 M12 50 H132 M12 61 H132" stroke-width="0.8"/>
-  <text x="42" y="22" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Bank 0</text>
-  <text x="102" y="22" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Bank 1</text>
-</g>
-```
-
-每个 Bank 占一列，独立端口沿列中心上下对齐。若多个 Bank 共用接口，应在外侧画出实际的选路或仲裁逻辑。
 
 ### ROM · 只读存储器
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
   <rect x="12" y="4" width="120" height="72"/>
-  <path d="M0 50 H12 M132 50 H144"/>
-  <path d="M12 24 H132 M44 24 V76 M100 24 V76 M44 37 H100 M44 50 H100 M44 63 H100" stroke-width="0.8"/>
-  <text x="72" y="18" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">ROM</text>
-  <text x="28" y="54" text-anchor="middle" font-size="11" fill="currentColor" stroke="none">Addr</text>
-  <text x="116" y="54" text-anchor="middle" font-size="11" fill="currentColor" stroke="none">Data</text>
+  <path d="M0 50 H12 M132 50 H144 M12 24 H132"/>
+  <path d="M12 37 H50 M94 37 H132 M12 50 H50 M94 50 H132 M12 63 H50 M94 63 H132" stroke-width="0.8"/>
+  <text x="72" y="19" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">ROM</text>
+  <path d="M65 47 V43 A7 7 0 0 1 79 43 V47" stroke-width="1.8"/>
+  <rect x="61" y="47" width="22" height="16" rx="2" stroke-width="1.5"/>
+  <circle cx="72" cy="54" r="1.8" fill="currentColor" stroke="none"/>
+  <path d="M72 54 V58" stroke-width="1.8"/>
 </g>
 ```
 
-### DRAM · 外部存储器
-
-```svg
-<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <path d="M20 10 V4 H132 V38 M16 16 V10 H128 V42"/>
-  <rect x="12" y="16" width="112" height="60"/>
-  <path d="M0 50 H12 M124 50 H144"/>
-  <text x="68" y="50" text-anchor="middle" font-size="14" fill="currentColor" stroke="none">DRAM</text>
-</g>
-```
-
-将外部存储器放在芯片边界之外。叠片轮廓仅作识别，片数与通道数另按实际配置标注。
-
-### RegFile · 多端口寄存器堆
-
-```svg
-<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <rect x="12" y="8" width="120" height="64"/>
-  <path d="M0 22 H12 M0 58 H12 M52 0 V8 M92 0 V8 M132 22 H144 M132 58 H144"/>
-  <rect x="44" y="32" width="56" height="32" stroke-width="0.8"/>
-  <path d="M44 40 H100 M44 48 H100 M44 56 H100" stroke-width="0.8"/>
-  <text x="72" y="24" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">RegFile</text>
-  <text x="28" y="26" text-anchor="middle" font-size="11" fill="currentColor" stroke="none">W0</text>
-  <text x="28" y="62" text-anchor="middle" font-size="11" fill="currentColor" stroke="none">W1</text>
-  <text x="116" y="26" text-anchor="middle" font-size="11" fill="currentColor" stroke="none">R0</text>
-  <text x="116" y="62" text-anchor="middle" font-size="11" fill="currentColor" stroke="none">R1</text>
-</g>
-```
-
-### Cache · 组相联缓存
+### DRAM · 动态随机存储器
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
   <rect x="12" y="4" width="120" height="72"/>
-  <path d="M0 50 H12 M132 50 H144"/>
-  <path d="M12 24 H132 M18 50 H126 M66 24 V76 M88 24 V76" stroke-width="0.8"/>
-  <text x="72" y="18" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Cache</text>
-  <text x="39" y="41" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Way 0</text>
-  <text x="39" y="67" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Way 1</text>
-  <text x="77" y="41" text-anchor="middle" font-size="11" fill="currentColor" stroke="none">T</text>
-  <text x="77" y="67" text-anchor="middle" font-size="11" fill="currentColor" stroke="none">T</text>
-  <text x="110" y="41" text-anchor="middle" font-size="11" fill="currentColor" stroke="none">Data</text>
-  <text x="110" y="67" text-anchor="middle" font-size="11" fill="currentColor" stroke="none">Data</text>
+  <path d="M0 50 H12 M132 50 H144 M12 24 H132"/>
+  <path d="M12 37 H50 M94 37 H132 M12 50 H50 M94 50 H132 M12 63 H50 M94 63 H132" stroke-width="0.8"/>
+  <text x="72" y="19" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">DRAM</text>
+  <path d="M72 40 V48 M65 48 H79 M65 52 H79 M72 52 V60" stroke-width="1.6"/>
+  <path d="M86 52 A14 14 0 1 1 83 41.34 M83 35 V41.34 H76.66" stroke-width="1.5"/>
 </g>
 ```
 
-**Bank 按列分，Way 按行排。** 此处只展开一个组，横向每行是一条候选缓存行，`T` 表示标签。两种结构并存时，在每个 Bank 列内重复 Way 行。若展开命中选择，将各路标签比较结果送入选择逻辑，再由 MUX 输出命中行的数据。
+按实际集成位置放置 DRAM。仅在确认是片外存储器时将其画在芯片边界之外，片数与通道数按实际配置标注。
 
-### CAM · 内容寻址存储器
+### RegFile · 寄存器堆
+
+```svg
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <rect x="40" y="8" width="64" height="64"/>
+  <path d="M0 22 H40 M0 58 H40 M52 0 V8 M92 0 V8 M104 22 H144 M104 58 H144"/>
+  <text x="72" y="23" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">Reg File</text>
+  <g stroke-width="0.85">
+    <rect x="56" y="28" width="32" height="11"/>
+    <rect x="56" y="42" width="32" height="11"/>
+    <rect x="56" y="56" width="32" height="11"/>
+  </g>
+</g>
+```
+
+小方框居中排成一列，每格表示一个寄存器。格数和尺寸仅作示意，不代表实际寄存器数量和位宽。图内不标端口编号。按 RTL 调整读写端口数量，需要时在框外标明地址、数据、写使能及位宽。
+
+### Cache · 高速缓存
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
   <rect x="12" y="4" width="120" height="72"/>
-  <path d="M0 50 H24 M24 32 V68 M24 32 H42 M24 50 H42 M24 68 H42 M82 32 H95.5 M82 50 H95.5 M82 68 H95.5 M108.5 32 H144 M108.5 50 H144 M108.5 68 H144"/>
-  <path d="M12 23 H132 M42 23 V76 M82 23 V76 M42 41 H82 M42 59 H82" stroke-width="0.8"/>
-  <text x="72" y="18" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">CAM</text>
-  <circle cx="102" cy="32" r="6.5"/>
-  <circle cx="102" cy="50" r="6.5"/>
-  <circle cx="102" cy="68" r="6.5"/>
-  <path d="M99 30 H105 M99 34 H105 M99 48 H105 M99 52 H105 M99 66 H105 M99 70 H105"/>
-  <circle cx="24" cy="50" r="2" fill="currentColor"/>
+  <path d="M0 50 H12 M132 50 H144 M12 24 H132"/>
+  <text x="72" y="19" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">Cache</text>
+  <g stroke-width="0.85">
+    <rect x="25" y="30" width="94" height="10"/>
+    <rect x="25" y="45" width="94" height="10"/>
+    <rect x="25" y="60" width="94" height="10"/>
+    <path d="M48 30 V40 M48 45 V55 M48 60 V70"/>
+  </g>
 </g>
 ```
 
-### Tag Array · 标签阵列
+每行左侧是标签，右侧是数据。行数仅作示意，不代表相联度。需要展示未命中、回填或写回时，按 RTL 另画相应路径。
 
-```svg
-<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <rect x="12" y="4" width="120" height="72"/>
-  <path d="M0 50 H12 M132 37 H144 M132 63 H144"/>
-  <path d="M12 24 H132 M18 50 H132 M64 24 V76" stroke-width="0.8"/>
-  <text x="72" y="18" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Tag Array</text>
-  <text x="38" y="41" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Way 0</text>
-  <text x="38" y="67" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Way 1</text>
-  <text x="98" y="41" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Tag</text>
-  <text x="98" y="67" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Tag</text>
-</g>
-```
-
-CAM 用同一检索键并行比较各行。标签阵列先按组索引读出各路标签，再按实际结构外接比较器，与请求标签比较。只有在模块内部完成比较时，才将端口标成命中信号。
+展开组相联缓存时，可将一个组的各路（Way）按行排列。若同时分为多个存储体（Bank），可将各 Bank 按列排布。需要展开命中选择时，结合有效位和标签比较结果，画出实际的数据选择逻辑。
 
 ## 6. 处理单元与归约
 
@@ -501,20 +487,6 @@ CAM 用同一检索键并行比较各行。标签阵列先按组索引读出各�
 
 **144 × 144**。以 2 × 2 邻域展示逐级转发。A 沿行从 `x=0` 到 `144`，行中心为 `y=36,108`。B 沿列从 `y=0` 到 `144`，列中心为 `x=36,108`。这里只画操作数的传递，结果读出另接。若数据由共享总线广播，改用分支线。
 
-### Dot Product · 双路点积
-
-```svg
-<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <circle cx="32" cy="24" r="15"/>
-  <circle cx="32" cy="72" r="15"/>
-  <circle cx="88" cy="48" r="15"/>
-  <path d="M0 15 H20 M0 33 H20 M0 63 H20 M0 81 H20 M47 24 H60 L76 39 M47 72 H60 L76 57 M103 48 H120"/>
-  <path d="M26 18 L38 30 M26 30 L38 18 M26 66 L38 78 M26 78 L38 66 M80 48 H96 M88 40 V56" stroke-width="1.8"/>
-</g>
-```
-
-**120 × 96**。四个输入均在 `x=0`，沿 `y=15,33,63,81` 依次接 A₀、B₀、A₁、B₁。`(120,48)` 输出 A₀ × B₀ + A₁ × B₁。
-
 ### Adder Tree · 四输入归约树
 
 ```svg
@@ -527,11 +499,11 @@ CAM 用同一检索键并行比较各行。标签阵列先按组索引读出各�
 </g>
 ```
 
-**120 × 96**，锚点同点积。每一级将相邻两项合并。最大值归约可将各圆中的加号换成 `Max`。只有相邻级之间确有寄存器时才插入寄存器符号。
+**120 × 96**。四路输入接 `x=0`，纵坐标依次为 15、33、63、81，结果从 `(120,48)` 输出。每一级将相邻两项合并。最大值归约可将各圆中的加号换成 `Max`。只有相邻级之间确有寄存器时才插入寄存器符号。
 
 ## 7. 非线性算子
 
-均为 **96 × 48**，输入接 `(0,24)`，输出接 `(96,24)`。ReLU 和 exp 可逐元素计算。Softmax 在指定维度上归一化，输入与输出均表示一组数据。
+**96 × 48**，输入接 `(0,24)`，输出接 `(96,24)`。
 
 ### ReLU · 修正线性单元
 
@@ -544,68 +516,9 @@ CAM 用同一检索键并行比较各行。标签阵列先按组索引读出各�
 </g>
 ```
 
-### exp · 指数函数
+## 8. 编解码与查表
 
-```svg
-<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <rect x="10" y="4" width="76" height="40"/>
-  <path d="M0 24 H10 M86 24 H96"/>
-  <path d="M17 34 C34 34 38 28 42 12" stroke-width="2"/>
-  <text x="63" y="28" text-anchor="middle" font-size="14" fill="currentColor" stroke="none">exp</text>
-</g>
-```
-
-### Softmax · 归一化指数函数
-
-```svg
-<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <rect x="10" y="4" width="76" height="40"/>
-  <path d="M0 24 H10 M86 24 H96"/>
-  <text x="48" y="28" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">Softmax</text>
-</g>
-```
-
-## 8. 位操作、编解码与比较选择
-
-均为 **96 × 48**。位段按标签拼接或截取。高低位顺序、符号位位置和位宽须与 RTL 一致。
-
-### Concat · 位拼接
-
-```svg
-<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <rect x="12" y="4" width="72" height="40"/>
-  <path d="M0 14 H12 M0 34 H12 M84 24 H96 M12 24 H38 M38 4 V44"/>
-  <text x="25" y="18" text-anchor="middle" font-size="11" fill="currentColor" stroke="none">H</text>
-  <text x="25" y="38" text-anchor="middle" font-size="11" fill="currentColor" stroke="none">L</text>
-  <text x="61" y="28" text-anchor="middle" font-size="11" fill="currentColor" stroke="none">Concat</text>
-</g>
-```
-
-高位段接 `(0,14)`，低位段接 `(0,34)`，拼接结果从 `(96,24)` 输出。
-
-### Slice · 位段截取
-
-```svg
-<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <rect x="10" y="4" width="76" height="40"/>
-  <path d="M0 24 H10 M86 24 H96"/>
-  <path d="M20 13 H76 M31 9 V17 M65 9 V17"/>
-  <text x="48" y="34" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">[15:8]</text>
-</g>
-```
-
-### Sign-Ext · 符号扩展
-
-```svg
-<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <rect x="10" y="4" width="76" height="40"/>
-  <path d="M0 24 H10 M86 24 H96"/>
-  <path d="M18 10 H78 V19 H18 Z M48 10 V19 M40 10 V19 M32 10 V19 M24 10 V19" stroke-width="0.8"/>
-  <text x="48" y="36" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Sign-Ext</text>
-</g>
-```
-
-两者均从 `(0,24)` 接入原始字，从 `(96,24)` 输出。Slice 标注保留的位段。Sign-Ext 左侧的小格表示复制到高位的符号位。
+编码器和译码器均为 **96 × 48**。拼接、截取和扩展见[位操作与连线标注](bus_patterns.md#bit-operations)。
 
 ### Encoder · 编码器
 
@@ -613,7 +526,7 @@ CAM 用同一检索键并行比较各行。标签阵列先按组索引读出各�
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
   <rect x="12" y="4" width="72" height="40"/>
   <path d="M0 9 H12 M0 19 H12 M0 29 H12 M0 39 H12 M84 16 H96 M84 32 H96"/>
-  <text x="48" y="28" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Enc 4:2</text>
+  <text x="48" y="28" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Encoder</text>
 </g>
 ```
 
@@ -623,20 +536,21 @@ CAM 用同一检索键并行比较各行。标签阵列先按组索引读出各�
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
   <rect x="12" y="4" width="72" height="40"/>
   <path d="M0 16 H12 M0 32 H12 M84 9 H96 M84 19 H96 M84 29 H96 M84 39 H96"/>
-  <text x="48" y="28" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Dec 2:4</text>
+  <text x="48" y="28" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Decoder</text>
 </g>
 ```
 
 左侧 `x=0` 输入，右侧 `x=96` 输出。四线侧接 `y=9,19,29,39`，两线侧接 `y=16,32`。图示为独热码与二进制码的转换。涉及多请求竞争时，按实际功能标明优先编码或仲裁。
 
-### Compare & Select · 比较选择
+### LUT · 查找表
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <path d="M0 12 H12 M0 36 H12 M84 24 H96"/>
-  <rect x="12" y="4" width="72" height="40"/>
-  <text x="48" y="29" text-anchor="middle" font-size="14" fill="currentColor" stroke="none">Max</text>
+  <rect x="23" y="4" width="70" height="64"/>
+  <path d="M0 28 H23 M0 39 H23 M0 50 H23 M93 39 H116"/>
+  <path d="M34 24 H82 V60 H34 Z M50 24 V60 M34 33 H82 M34 42 H82 M34 51 H82" stroke-width="0.75"/>
+  <text x="58" y="19" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">LUT</text>
 </g>
 ```
 
-A、B 接 `(0,12)`、`(0,36)`，`(96,24)` 输出所选数据。取较小值时改标 `Min`。若输出只是判定结果，使用第 2 节的比较器。
+**116 × 72**。输入接 `(0,28)`、`(0,39)`、`(0,50)`，结果接 `(116,39)`。表格左列示意索引，右列示意查找结果，行数不代表容量。按 RTL 调整输入数量，地址总线可合并到中间输入端。

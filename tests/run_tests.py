@@ -180,10 +180,13 @@ check("无输入诊断", "至少一个" in run("scripts/parse_verilog.py").stder
 # symbols
 r = run("scripts/symbols.py", "--list")
 check(
-    "symbols: 列出 40+ 符号",
+    "symbols: 列出至少 40 个图元",
     r.returncode == 0 and len(r.stdout.splitlines()) >= 40,
     r.stdout[:80],
 )
+names = {line.split(" · ")[0] for line in r.stdout.splitlines()}
+check("位操作改用线注", names.isdisjoint({"Concat", "Slice", "Sign-Ext"}))
+check("保留编解码器与左右移位器", {"Encoder", "Decoder", "Left Shift", "Right Shift"} <= names)
 r = run(
     "scripts/symbols.py",
     "mux 2",
@@ -213,8 +216,90 @@ for alias in ("dff", "reg", "register", "flop", "pe", "PE"):
         and ("Register / D-FF" if alias.lower() != "pe" else "PE ·") in r.stdout,
         r.stderr,
     )
-for name, expected in [("sync fifo", "(144,37)"), ("mux n:1", "8、24、40、56")]:
+for name, expected in [("sync fifo", "(144,37)"), ("mux n:1", "10、30、50、70")]:
     check(name, expected in run("scripts/symbols.py", name, "--info").stdout)
+for name, labels in [
+    ("mux", []),
+    ("mux n:1", []),
+    ("demux", []),
+    ("encoder", ["Encoder"]),
+    ("decoder", ["Decoder"]),
+    ("arbiter", ["Arbiter"]),
+    ("regfile", ["Reg File"]),
+    ("cache", ["Cache"]),
+    ("counter", ["Counter"]),
+    ("mac", ["MAC"]),
+    ("alu", ["ALU"]),
+]:
+    group = ET.fromstring(run("scripts/symbols.py", name).stdout)
+    check(name + " 标签", [t.text for t in group.iter("text")] == labels)
+for symbol, labels, anchor in [
+    ("Latch", ["D", "Q", "EN"], "(0,40)"),
+    ("Pipeline Register", [], "(50,90)"),
+    ("LUT", ["LUT"], "(116,39)"),
+]:
+    result = run("scripts/symbols.py", symbol, "--info")
+    group = ET.fromstring(result.stdout)
+    check(symbol + " 标签与锚点", [t.text for t in group.iter("text")] == labels and anchor in result.stdout)
+for mode, label in zip(("eq", "ne", "lt", "le", "gt", "ge"), "=≠<≤>≥"):
+    cmp_svg = ET.fromstring(run("scripts/symbols.py", "cmp", "--compare", mode).stdout)
+    check("比较器 " + mode, cmp_svg.find(".//text").text == label and cmp_svg.find(".//circle") is not None)
+multi = ET.fromstring(run("scripts/symbols.py", "cmp", "--compare", "multi").stdout)
+check("比较器三路输出", multi.find(".//rect") is not None and
+      [t.text for t in multi.iter("text")] == ["A > B", "A = B", "A < B"])
+selectable = run("scripts/symbols.py", "cmp", "--compare", "selectable").stdout
+check("比较器选择端", "M36 44 V48" in selectable and ">CMP<" in selectable)
+check("其他图元拒绝比较条件", run("scripts/symbols.py", "adder", "--compare", "eq").returncode != 0)
+muxes = [
+    line
+    for line in run("scripts/symbols.py", "--list").stdout.splitlines()
+    if line.startswith("MUX")
+]
+check("MUX 唯一条目", len(muxes) == 1)
+for n, alias in [(2, "mux 2:1"), (4, "mux n:1"), (8, None)]:
+    mux = run("scripts/symbols.py", "mux", "--inputs", str(n))
+    check(
+        f"MUX {n} 路输入",
+        mux.stdout.count("H17") == n
+        and (not alias or mux.stdout == run("scripts/symbols.py", alias).stdout),
+    )
+check(
+    "MUX 拒绝单路输入",
+    run("scripts/symbols.py", "mux", "--inputs", "1").returncode != 0,
+)
+sync = run("scripts/symbols.py", "sync fifo").stdout
+async_fifo = run("scripts/symbols.py", "async fifo").stdout
+check(
+    "FIFO 仅标签不同",
+    "Sync FIFO" in sync and sync.replace("Sync FIFO", "Async FIFO") == async_fifo,
+)
+left = run("scripts/symbols.py", "left shift").stdout
+right = run("scripts/symbols.py", "right shift").stdout
+check(
+    "移位方向",
+    "L26 24" in left
+    and "L46 24" in right
+    and run("scripts/symbols.py", "shifter").stdout == left,
+)
+demux = run("scripts/symbols.py", "demux").stdout
+check("DEMUX 镜像双输出", "17,18 47,2 47,78 17,62" in demux and demux.count("H64") == 2)
+four = run("scripts/symbols.py", "demux", "--outputs", "4").stdout
+check(
+    "DEMUX 四输出兼容旧名称",
+    four.count("H64") == 4 and four == run("scripts/symbols.py", "demux 1:n").stdout,
+)
+check(
+    "DEMUX 拒绝单路输出",
+    run("scripts/symbols.py", "demux", "--outputs", "1").returncode != 0,
+)
+xbar = run("scripts/symbols.py", "xbar").stdout
+check(
+    "Xbar 直通和交叉",
+    xbar.count("<circle") == 4
+    and "M23 20 H58 M23 44 H58 M23 20 L58 44 M23 44 L58 20" in xbar,
+)
+ff = ET.fromstring(run("scripts/symbols.py", "dff").stdout).find(".//rect")
+check("D-FF 窄版", float(ff.get("width")) < float(ff.get("height")))
 for flag, value in [
     ("--id", "a&b"),
     ("--scale", "nan"),
@@ -451,7 +536,7 @@ with tempfile.TemporaryDirectory() as directory:
 
 print(f"\n{sum(results)}/{len(results)} 通过")
 # 将同一入口用于解析、设计视图与实际出图。缺少外部工程时由 unittest 列出跳过项。
-print("开始运行解析与设计图专项测试", flush=True)
+print("开始运行解析、双模式绘图与协作专项测试", flush=True)
 suite = subprocess.run(
     [PY, "-m", "unittest", "discover", "-s", "tests", "-v"], cwd=ROOT
 )

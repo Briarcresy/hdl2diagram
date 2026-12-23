@@ -21,9 +21,11 @@ from pathlib import Path
 from typing import Any
 
 if __package__:
+    from .rtl_snapshot import snapshot_binding, require_inside, snapshot
     from .rtl_timing import annotate_timing, name_role
     from .rtl_expr import expression, local_logic, walk
 else:
+    from rtl_snapshot import snapshot_binding, require_inside, snapshot
     from rtl_timing import annotate_timing, name_role
     from rtl_expr import expression, local_logic, walk
 
@@ -87,7 +89,7 @@ def order_files(files: list[Path]) -> list[Path]:
     return ordered
 
 
-def expand_lists(tokens, lists, stack=()):
+def expand_lists(tokens, lists, stack=(), snapshot_root=None):
     """在原位置展开文件列表。列表内路径相对于列表所在目录。"""
     it = iter(tokens)
     for token in it:
@@ -105,6 +107,8 @@ def expand_lists(tokens, lists, stack=()):
         if not name:
             raise ValueError("缺少文件列表路径")
         path = Path(name).resolve()
+        if snapshot_root is not None:
+            require_inside(snapshot_root, [path])
         if path in stack:
             raise ValueError(f"文件列表循环引用：{path}")
         lists.add(path)
@@ -125,7 +129,10 @@ def expand_lists(tokens, lists, stack=()):
                             raise ValueError(f"{flag} 缺少参数")
                         if flag in ("-f", "-F"):
                             yield from expand_lists(
-                                [flag, relative(val)], lists, stack + (path,)
+                                [flag, relative(val)],
+                                lists,
+                                stack + (path,),
+                                snapshot_root,
                             )
                         else:
                             yield flag + (relative(val) if flag == "-I" else val)
@@ -647,11 +654,16 @@ def build_ir_raw(
     verilator_bin: str = "verilator",
     incdirs=(),
     defines=(),
+    snapshot_root=None,
 ) -> dict[str, Any]:
     """执行完整解析流程并返回 ir_raw 字典。"""
     if shutil.which(verilator_bin) is None:
         raise RuntimeError(f"未找到 Verilator 可执行文件：{verilator_bin}")
 
+    if snapshot_root is not None:
+        snapshot_root = Path(snapshot_root).resolve()
+        require_inside(snapshot_root, [*inputs, *incdirs])
+        source_key, _ = snapshot(snapshot_root)
     files = list(dict.fromkeys(collect_files(inputs)))
     # 显式目录优先，随后按稳定顺序搜索源文件和头文件目录。
     search = [Path(d).resolve() for d in incdirs]
@@ -673,6 +685,13 @@ def build_ir_raw(
     ast = run_verilator_json(
         files, top_override, verilator_bin, dict.fromkeys(search), defines
     )
+    if snapshot_root is not None:
+        require_inside(
+            snapshot_root,
+            (p for p in ast.get("source_map", {}).values() if not p.startswith("<")),
+        )
+        if snapshot(snapshot_root)[0] != source_key:
+            raise ValueError("解析期间 RTL 快照发生变化，请重新解析")
     type_map = build_type_map(ast)
     warnings: list[str] = list(ast["frontend_warnings"])
 
@@ -970,6 +989,10 @@ def build_ir_raw(
         "parse_warnings": warnings,
     }
     ir_raw["raw_digest"] = compute_canonical_digest(ir_raw)
+    if snapshot_root is not None:
+        ir_raw["snapshot"] = snapshot_binding(
+            ir_raw, source_key, root.relative_to(snapshot_root).as_posix()
+        )
     return ir_raw
 
 
@@ -1224,16 +1247,40 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--from-ir", type=Path, help="从本次完整 IR 取摘要，不重复解析 RTL"
     )
+    parser.add_argument(
+        "--snapshot-root",
+        type=Path,
+        help="协作时记录独立 RTL 快照的版本，仅用于完整 IR",
+    )
     parser.add_argument("--brief", action="store_true", help="按模块类型汇总端口与连接")
     parser.add_argument("--format", choices=["json", "md"], help="概览格式，默认 JSON")
+    # 先取快照边界，避免为了展开 -f 而预先读取外部或嵌套的文件列表。
+    tokens = sys.argv[1:] if argv is None else argv
+    boundary = Parser(add_help=False, allow_abbrev=False)
+    boundary.add_argument("--snapshot-root", type=Path)
+    root = boundary.parse_known_args(tokens)[0].snapshot_root
     lists = set()
     try:
         args = parser.parse_intermixed_args(
-            list(expand_lists(sys.argv[1:] if argv is None else argv, lists))
+            list(
+                expand_lists(
+                    tokens, lists, snapshot_root=root.resolve() if root else None
+                )
+            )
         )
     except (OSError, ValueError) as exc:
         print(f"错误：{exc}", file=sys.stderr)
         return 1
+    if args.snapshot_root is not None:
+        root = args.snapshot_root.resolve()
+        if args.from_ir or args.brief:
+            parser.error("--snapshot-root 仅用于从 RTL 生成完整 IR")
+        if Path(args.output or "ir_raw.json").resolve().is_relative_to(root):
+            parser.error("请将 IR 输出到 RTL 快照之外")
+        try:
+            require_inside(root, lists)
+        except ValueError as exc:
+            parser.error(str(exc))
     if args.format == "md" and not args.brief:
         parser.error("Markdown 需要 --brief")
     if args.from_ir:
@@ -1265,6 +1312,7 @@ def main(argv: list[str] | None = None) -> int:
                 verilator_bin=args.verilator,
                 incdirs=args.incdir,
                 defines=args.define,
+                snapshot_root=args.snapshot_root,
             )
             if args.brief:
                 data = brief(ir_raw)
