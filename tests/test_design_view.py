@@ -117,6 +117,23 @@ class Views(unittest.TestCase):
             pins["u", "d"]["net"], {p["net"] for p in gate["pins"] if p["dir"] == "in"}
         )
 
+    def test_interface_assignments(self):
+        raw = parse("ifields")
+        for scope in ("ifields", "ifields.r", "ifields.s"):
+            self.assertFalse(build_view(raw, scope)["issues"])
+        pins = lookup(build_view(raw))
+        self.assertEqual(pins["a", "b"]["net"], pins["r", "link.ready"]["net"])
+        self.assertNotEqual(pins["a", "a"]["net"], pins["s", "req.valid"]["net"])
+
+    def test_unknown_path(self):
+        v = build_view(parse("xrefs"))
+        self.assertIn("u.hidden", str(v["issues"]))
+        raw = parse("duplex")
+        raw["modules"][raw["modules"]["duplex"]["instances"][0]["module_type"]][
+            "parameters"
+        ][0]["value"] = None
+        self.assertIn("参数值待核实", str(build_view(raw)["issues"]))
+
     def test_interface(self):
         raw = build_ir_raw([str(ROOT / "tests/fixtures/interfaces.sv")])
         v = build_view(raw)
@@ -126,6 +143,7 @@ class Views(unittest.TestCase):
         self.assertEqual(p["s", "out[1].req"]["net"], p["d", "inp.req"]["net"])
         self.assertNotEqual(p["s", "out[0].req"]["net"], p["d", "inp.req"]["net"])
         self.assertEqual(p["monitor", "plain"]["dir"], "?")
+        self.assertIn("?", port_text(p["monitor", "plain"]))
         self.assertTrue(v["issues"])
 
 

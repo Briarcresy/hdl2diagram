@@ -139,6 +139,10 @@ class Sheet:
         self.nets = {}
         self.pins = {}
         self.issues = [w for w in raw["parse_warnings"] if w.startswith("%Warning")]
+        self.issues.extend(
+            f"{name} 的层次引用待核实（{source}）"
+            for name, source in self.data.get("unresolved_refs", {}).items()
+        )
         self.interfaces = []
 
     def node(self, kind, name, typ, source="", params=None):
@@ -157,6 +161,7 @@ class Sheet:
 
     def pin(self, node, name, direction, meta, wire, kind="net", label=None, key=None):
         width = meta.get("width_bits")
+        issue_count = len(self.issues)
         p = dict(
             id=f"p{len(self.pins) + 1}",
             name=name,
@@ -210,6 +215,8 @@ class Sheet:
             self.issues.append(f"{node['name']}.{name} 的位宽待核实")
         if kind == "unknown" or direction == "?":
             self.issues.append(f"{node['name']}.{name} 的方向或绑定待核实")
+        if len(self.issues) > issue_count:
+            p["pending"] = True
         self.pins[p["id"]] = p
         node["pins"].append(p)
 
@@ -357,12 +364,22 @@ class Sheet:
         for net in self.nets.values():
             pins = [self.pins[k] for k in net["pins"]]
             drivers = [p for p in pins if p["dir"] == "out"]
+            issue_count = len(self.issues)
             if not drivers and all(p["dir"] == "in" for p in pins):
                 self.issues.append(f"{net['name']} 的驱动端待核实")
             if len(drivers) > 1 and not split_drivers(
                 net["name"], self.data["nets"].get(net["name"], {}), drivers
             ):
                 self.issues.append(f"{net['name']} 有多个驱动端，需核实位段或使能条件")
+            if len(self.issues) > issue_count:
+                for p in pins:
+                    p["pending"] = True
+        for name, params in [(self.scope, parameters(self.mod))] + [
+            (n["name"], n["params"]) for n in self.nodes
+        ]:
+            for param in params:
+                if param.endswith(" = ?"):
+                    self.issues.append(f"{name} 的参数值待核实（{param}）")
         return dict(
             version=1,
             top=self.raw["top_module"],

@@ -18,6 +18,11 @@ def signal_kind(pin):
 
 
 def port_text(pin):
+    mark = " ?" if pin.get("pending") else " ↔" if pin["dir"] == "io" else ""
+    return port_declaration(pin) + mark
+
+
+def port_declaration(pin):
     if pin["kind"] == "slice" and pin["label"] == pin["name"]:
         width = pin["width"]
         suffix = (
