@@ -192,6 +192,9 @@ class Sheet:
             )
         if wire is not None:
             decl = self.data["nets"].get(wire, {})
+            role = decl.get("signal_role") if kind == "net" else meta.get("signal_role")
+            if role and kind in ("net", "expr"):
+                p["signal_role"] = role
             net = self.nets.setdefault(
                 key or wire,
                 dict(
@@ -307,8 +310,8 @@ class Sheet:
             inst["source"],
             parameters(sub) if sub else [],
         )
+        contents = self.raw["scopes"].get(inst["module_type"], {})
         if sub:
-            contents = self.raw["scopes"].get(inst["module_type"], {})
             node["has_clocked_logic"] = any(
                 a["kind"] == "seq" for a in contents.get("assigns", ())
             )
@@ -319,7 +322,12 @@ class Sheet:
         if len(pins) != len(inst["pins"]):
             raise ValueError(f"{name} 存在重名端口，不能核对绑定")
         for port, decl in decls.items():
-            self.binding(node, port, decl, pins.pop(port, {}))
+            pin = pins.pop(port, {})
+            if pin.get("kind") == "expr":
+                # 运算结果接到形参，不能把形参的用途套到每一个操作数上。
+                formal = contents.get("nets", {}).get(port, {})
+                decl = {**decl, "signal_role": formal.get("signal_role")}
+            self.binding(node, port, decl, pin)
         for port, pin in pins.items():
             self.pin(node, port, "?", pin, None, "unknown", pin["raw_expr"] or "?")
 

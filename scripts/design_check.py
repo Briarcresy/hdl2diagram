@@ -13,11 +13,31 @@ import xml.etree.ElementTree as ET
 
 if __package__:
     from . import svg_check
-    from .design_layout import port_text
+    from .design_layout import port_text, signal_kind
+    from .design_legend import (
+        GROUPS,
+        MARKS,
+        PAGES,
+        PALETTE,
+        PORTS,
+        SIGNALS,
+        line_width,
+        pin_color,
+    )
     from .design_view import build_view, read_json, resolve
 else:
     import svg_check
-    from design_layout import port_text
+    from design_layout import port_text, signal_kind
+    from design_legend import (
+        GROUPS,
+        MARKS,
+        PAGES,
+        PALETTE,
+        PORTS,
+        SIGNALS,
+        line_width,
+        pin_color,
+    )
     from design_view import build_view, read_json, resolve
 
 
@@ -99,6 +119,39 @@ class Drawing:
                 self.errors.append(f"{key} 不在所属模块 {box} 内")
         return coord(el)
 
+    def legend(self):
+        group = self.require("legend", "g")
+        for title, entries in GROUPS.items():
+            self.text("legend-" + title.lower(), title.upper())
+            for kind, label in entries.items():
+                key = "sample-" + kind
+                self.text("key-" + kind, label)
+                mark = self.require(key, "text" if kind in MARKS else "rect")
+                if mark not in group or self.ids["key-" + kind] not in group:
+                    self.errors.append(f"{kind} 不在图例中")
+                if kind in MARKS:
+                    self.text(key, MARKS[kind])
+                    if kind in PORTS and mark.get("fill") != PORTS[kind]:
+                        self.errors.append(f"{kind} 端口图例颜色不符")
+                    continue
+                if min(coord(mark, "width", "height")) <= 0 or invisible(
+                    mark.get("fill")
+                ):
+                    self.errors.append(f"{kind} 图例不可见")
+                if (
+                    kind in PALETTE
+                    and (mark.get("fill"), mark.get("stroke")) != PALETTE[kind]
+                ):
+                    self.errors.append(f"{kind} 模块图例颜色不符")
+                if kind in SIGNALS and (
+                    mark.get("fill") != SIGNALS[kind]
+                    or float(mark.get("height")) != line_width(kind)
+                ):
+                    self.errors.append(f"{kind} 导线图例颜色或线宽不符")
+        self.require("sample-dot", "rect")
+        if self.view["pages"] > 1:
+            self.text("key-pages", PAGES)
+
     def validate(self):
         body = self.require("drawing", "g")
         if not re.fullmatch(r"translate\(-?\d+ -?\d+\)", body.get("transform", "")):
@@ -169,6 +222,7 @@ class Drawing:
             or self.root.get("data-scope") != self.view["scope"]
         ):
             self.errors.append("作用域标识不符")
+        self.legend()
         self.text("scope", self.view["scope"])
         count = sum(n["kind"] == "instance" for n in self.view["nodes"])
         self.text("count", f"Instances  {count}   /   Nets  {len(self.view['nets'])}")
@@ -222,6 +276,8 @@ class Drawing:
         k = node["id"]
         box = self.require(k, "rect")
         group = self.require("group-" + k, "g")
+        if box.get("stroke") != PALETTE[node["kind"]][1]:
+            self.errors.append(f"{k} 模块边框颜色与图例不符")
         if box not in group or group not in members or group.get("data-node-id") != k:
             raise ValueError(f"模块 {k} 不在预期位置")
         for field in ("name", "type"):
@@ -249,6 +305,11 @@ class Drawing:
                 or dot.get("data-direction") != p["dir"]
             ):
                 self.errors.append(f"{ident} 的端口归属、方向或网络不符")
+            color = pin_color(p)
+            if dot.get("stroke") != color or any(
+                a.get("fill") != color for a in only(pg, "polygon")
+            ):
+                self.errors.append(f"{ident} 端口颜色与图例不符")
             px, py = coord(dot, "cx", "cy")
             sign = 1 if p["dir"] == "out" else -1
             if (
@@ -280,6 +341,11 @@ class Drawing:
                 self.labels.add(pid)
                 ax, ay = self.text("tag-" + pid, p["net"].upper())
                 stubs = only(pg, "line")
+                if (
+                    any(line.get("stroke") != color for line in stubs)
+                    or self.ids["tag-" + pid].get("fill") != color
+                ):
+                    self.errors.append(f"{ident} 网络标号颜色与图例不符")
                 self.stubs.update(stubs)
                 if (
                     len(stubs) != 1
@@ -310,6 +376,11 @@ class Drawing:
             self.points[pt] = key
             junctions[wid].add(key)
 
+        drivers = {
+            p["net"]: signal_kind(p)
+            for p in self.pins.values()
+            if p["dir"] == "out" and p["net"]
+        }
         links = defaultdict(lambda: defaultdict(set))
         tracks = defaultdict(list)
         markers = defaultdict(list)
@@ -333,6 +404,12 @@ class Drawing:
             ):
                 self.errors.append(f"导线 {key} 不是可核对的正交折线")
                 continue
+            kind = drivers.get(wid)
+            if kind and (
+                el.get("stroke") != SIGNALS[kind]
+                or float(el.get("stroke-width", 1)) != line_width(kind)
+            ):
+                self.errors.append(f"{key} 导线颜色或线宽与图例不符")
             pts = paths[0]
             for u, v in zip(pts, pts[1:]):
                 axis = int(u[1] == v[1])

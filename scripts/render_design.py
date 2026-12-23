@@ -8,9 +8,29 @@ import xml.etree.ElementTree as ET
 
 if __package__:
     from .design_layout import layout, lines, port_text, side, signal_kind
+    from .design_legend import (
+        GROUPS,
+        MARKS,
+        PAGES,
+        PALETTE,
+        PORTS,
+        SIGNALS,
+        line_width,
+        pin_color,
+    )
     from .design_view import create_file, read_json
 else:
     from design_layout import layout, lines, port_text, side, signal_kind
+    from design_legend import (
+        GROUPS,
+        MARKS,
+        PAGES,
+        PALETTE,
+        PORTS,
+        SIGNALS,
+        line_width,
+        pin_color,
+    )
     from design_view import create_file, read_json
 
 
@@ -18,18 +38,6 @@ INK = "#122b46"
 SLATE = "#415c75"
 BORDER = "#9db2c4"
 PAPER = "#ffffff"
-PALETTE = {
-    "instance": ("#e3effc", "#225b98"),
-    "boundary": ("#eff3f7", "#425b71"),
-    "interface": ("#e4f6f4", "#0b746b"),
-    "logic": ("#e6f6f2", "#106b62"),
-}
-SIGNALS = {
-    "bus": "#135eaa",
-    "single": "#586e86",
-    "clock": "#00776f",
-    "reset": "#b44c24",
-}
 
 
 def put(parent, tag, **attrs):
@@ -152,13 +160,7 @@ def block_svg(parent, b, labels):
         align = "end" if sign == 1 else "start"
         tx = px - 16 * sign
         pid = p["id"]
-        color = SIGNALS[signal_kind(p)]
-        if p["kind"] in ("unknown", "nc", "const"):
-            color = {"unknown": "#ad5011", "nc": "#6b7280", "const": "#7951a7"}[
-                p["kind"]
-            ]
-        if p.get("pending"):
-            color = "#ad5011"
+        color = pin_color(p)
         pg = put(g, "g", id="pin-" + pid, data_pin_id=pid, data_net_id=p["net"] or "")
         put(pg, "title").text = p["source"] or node["source"]
         # 即使信号名与端口同名，也保留一个可独立定位的可见端口名。
@@ -293,13 +295,106 @@ def traces(parent, drawing):
                     d=path,
                     fill="none",
                     stroke=color,
-                    stroke_width=2.5 if kind == "bus" else 1.55,
+                    stroke_width=line_width(kind),
                     stroke_linejoin="round",
                     data_role="wire",
                     data_net_id=wire,
                     data_from=ends[a],
                     data_to=ends[dest],
                 )
+
+
+def legend(root, width, top, columns, paged):
+    # 示例只用矩形和文字，避免将图例误计为实际端口、连接点或导线。
+    group = put(root, "g", id="legend")
+    put(group, "rect", x=36, y=top, width=width - 72, height=1, fill=BORDER)
+    span = (width - 72) // columns
+    for i, (title, entries) in enumerate(GROUPS.items()):
+        row, col = divmod(i, columns)
+        x0, y = 36 + col * span, top + 27 + row * 32
+        text(group, "legend-" + title.lower(), title.upper(), x0, y, 13, INK, True)
+        for j, (kind, label) in enumerate(entries.items()):
+            x = x0 + 96 + j * ((span - 96) // len(entries))
+            key = "sample-" + kind
+            if kind in PALETTE:
+                light, dark = PALETTE[kind]
+                put(
+                    group,
+                    "rect",
+                    id=key,
+                    x=x - 12,
+                    y=y - 12,
+                    width=24,
+                    height=14,
+                    fill=light,
+                    stroke=dark,
+                    stroke_width=1.5,
+                    rx=2,
+                )
+                put(group, "rect", x=x - 12, y=y - 10, width=3, height=10, fill=dark)
+            elif kind in SIGNALS:
+                h = line_width(kind)
+                put(
+                    group,
+                    "rect",
+                    id=key,
+                    x=x - 13,
+                    y=y - 5 - h / 2,
+                    width=26,
+                    height=h,
+                    fill=SIGNALS[kind],
+                )
+            elif kind in MARKS:
+                if kind == "net":
+                    put(
+                        group,
+                        "rect",
+                        x=x - 14,
+                        y=y - 15,
+                        width=28,
+                        height=20,
+                        rx=4,
+                        fill="#f0f5fa",
+                        stroke=BORDER,
+                    )
+                text(
+                    group,
+                    key,
+                    MARKS[kind],
+                    x,
+                    y,
+                    16 if kind == "io" else 13,
+                    PORTS.get(kind, SLATE),
+                    True,
+                    "middle",
+                )
+            else:
+                put(
+                    group,
+                    "rect",
+                    id=key,
+                    x=x - 13,
+                    y=y - 6,
+                    width=26,
+                    height=2,
+                    fill=SLATE,
+                )
+                put(group, "rect", x=x - 1, y=y - 14, width=2, height=18, fill=SLATE)
+                if kind == "junction":
+                    put(
+                        group,
+                        "rect",
+                        id="sample-dot",
+                        x=x - 4,
+                        y=y - 9,
+                        width=8,
+                        height=8,
+                        rx=4,
+                        fill=SLATE,
+                    )
+            text(group, "key-" + kind, label, x + 24, y, 13, SLATE)
+    if paged:
+        text(group, "key-pages", PAGES, 36, y + 34, 13, SLATE)
 
 
 def render(view, fixed=()):
@@ -337,7 +432,9 @@ def render(view, fixed=()):
             for idx, part in enumerate(items):
                 crossrefs.append((net["id"], idx, part, 36 + col * cell, cy + idx * 20))
         cy += nlines * 20 + 4
-    height = cy + 76 if cross else top + drawing["height"] + 76
+    footer = (cy if cross else top + drawing["height"]) + 10
+    legend_columns = 2 if width >= 1850 else 1
+    height = footer + 32 * (len(GROUPS) // legend_columns) + 52
     root = ET.Element(
         "svg",
         {
@@ -410,23 +507,7 @@ def render(view, fixed=()):
         )
         for key, idx, part, x, y in crossrefs:
             text(root, f"cross-{key}-{idx}", part, x, y, 13, SLATE)
-    put(root, "rect", x=36, y=height - 66, width=width - 72, height=1, fill=BORDER)
-    for j, (kind, label) in enumerate(
-        [("bus", "Bus"), ("single", "Signal"), ("clock", "Clock"), ("reset", "Reset")]
-    ):
-        x = 36 + 118 * j
-        put(
-            root,
-            "rect",
-            x=x,
-            y=height - 36,
-            width=26,
-            height=3 if j == 0 else 2,
-            fill=SIGNALS[kind],
-        )
-        text(root, "key-" + kind, label, x + 34, height - 30, 13, SLATE)
-    if drawing["labels"]:
-        text(root, "net-key", "W#  Net ID", 510, height - 30, 13, SLATE)
+    legend(root, width, footer, legend_columns, view["pages"] > 1)
     issue_count = len(view["issues"])
     foot = f"Pending checks  {issue_count}" if issue_count else view["source"]
     text(
@@ -434,7 +515,7 @@ def render(view, fixed=()):
         "source",
         foot,
         width - 36,
-        height - 30,
+        height - 23,
         13,
         "#a44915" if issue_count else SLATE,
         anchor="end",

@@ -47,6 +47,8 @@ python3 "$SKILL_DIR/scripts/parse_verilog.py" --top spi_host_core -I path/to/occ
 - `ports` 和 `interface_ports` 给出声明。`instances[].pins` 保存端口与实际绑定。区分 `net`、`expr`、`const`、`unconnected` 和 `unknown`。`raw_expr` 按展开后的语义重建，常量格式、操作数顺序可能与源码不同；`bits(x)` 表示按扁平位偏移读取多维打包向量。
 - `scopes` 包括叶模块。`nets` 记录位宽与范围。非打包数组的 `width_bits` 留空，按声明顺序读取 `unpacked_dims`，再用 `element_bits` 和 `element_range` 确认每个元素的宽度与位段。
 - `assigns` 保留简单别名、表达式、常量或局部过程的读写集合。过程中的 `write_targets` 按网络列出写入位置。过程内各输入和输出不一定两两相关，详细条件和延迟须回源码确认。
+- 时序过程的 `event_roles` 记录可识别的边沿用途。单一边沿按时钟处理。两个边沿对应不同信号时，若最外层 `if` 只检查其中一个，则将其视为异步复位，另一个视为时钟。普通使能条件不能单独证明复位用途。
+- 单比特网络可带 `signal_role`（`clock`、`reset`，同等证据冲突时为 `single`）。`role_strength` 为 2 表示依据过程，1 表示依据命名。用途可沿直接赋值、简单反相赋值及子模块直连端口向上传递，不合并网络。缺少这些字段时，绘图只按名称辅助判断。
 - `edges` 只汇总可确认的直连和简单别名。将某个表达式的 `refs` 当作直连会丢失运算和位段信息。未知绑定、三态、多驱动与接口方向不全时保留诊断，不能靠无警告推断完整。
 - `raw_digest` 是结构摘要，不覆盖全部源码及配置，不能独立用作跨次缓存依据。两种模式同时绘制时，使用同次完整 IR 的 `--from-ir` 摘要。
 

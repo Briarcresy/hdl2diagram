@@ -43,6 +43,51 @@ class SchematicTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "不符"):
             audit(self.raw, self.v, self.svg)
 
+    def test_legend(self):
+        entries = {key for key in self.ids if key.startswith("key-")}
+        self.assertEqual(len(entries), 16)
+        self.ids["legend"].remove(self.ids["key-nc"])
+        self.bad("key-nc")
+
+    def test_legend_color(self):
+        self.ids["sample-clock"].set("fill", self.ids["sample-reset"].get("fill"))
+        self.bad("导线图例颜色")
+
+    def test_timing_colors(self):
+        self.load("timing")
+        expected = {
+            "pulse": "clock",
+            "forwarded": "clock",
+            "hold_n": "reset",
+            "run": "reset",
+            "clk_en": "single",
+            "reset_done": "single",
+            "bus_clk": "bus",
+        }
+        nets = {w["name"]: w["id"] for w in self.v["nets"]}
+        for name, kind in expected.items():
+            color = self.ids["sample-" + kind].get("fill")
+            paths = [e for e in self.ids["net-" + nets[name]] if local(e.tag) == "path"]
+            self.assertTrue(paths, name)
+            for path in paths:
+                self.assertEqual(path.get("stroke"), color, name)
+            for node in self.v["nodes"]:
+                for pin in node["pins"]:
+                    if pin["net"] == nets[name]:
+                        self.assertEqual(self.ids[pin["id"]].get("stroke"), color, name)
+        self.ids["route-" + nets["forwarded"] + "-1"].set("stroke", "#b44c24")
+        self.bad("导线颜色")
+
+    def test_expression_role(self):
+        raw = parse("bindings")
+        # 用子模块的复位形参接收 ~en，只应给运算结果标色。
+        raw["scopes"]["sink"]["nets"]["sel"]["signal_role"] = "reset"
+        view = build_view(raw)
+        pins = [pin for node in view["nodes"] for pin in node["pins"]]
+        result = [pin.get("signal_role") for pin in pins if pin["label"] == "~en"]
+        self.assertEqual(result, ["reset", "reset"])
+        self.assertFalse(any(p.get("signal_role") for p in pins if p["label"] == "en"))
+
     def test_title(self):
         next(e for e in self.ids.values() if e.text == "left").text = "right"
         self.bad("文字不符")
