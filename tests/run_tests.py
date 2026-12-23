@@ -233,6 +233,15 @@ for name, labels in [
 ]:
     group = ET.fromstring(run("scripts/symbols.py", name).stdout)
     check(name + " 标签", [t.text for t in group.iter("text")] == labels)
+for mode, label in zip(("eq", "ne", "lt", "le", "gt", "ge"), "=≠<≤>≥"):
+    cmp_svg = ET.fromstring(run("scripts/symbols.py", "cmp", "--compare", mode).stdout)
+    check("比较器 " + mode, cmp_svg.find(".//text").text == label and cmp_svg.find(".//circle") is not None)
+multi = ET.fromstring(run("scripts/symbols.py", "cmp", "--compare", "multi").stdout)
+check("比较器三路输出", multi.find(".//rect") is not None and
+      [t.text for t in multi.iter("text")] == ["A > B", "A = B", "A < B"])
+selectable = run("scripts/symbols.py", "cmp", "--compare", "selectable").stdout
+check("比较器选择端", "M36 44 V48" in selectable and ">CMP<" in selectable)
+check("其他图元拒绝比较条件", run("scripts/symbols.py", "adder", "--compare", "eq").returncode != 0)
 muxes = [
     line
     for line in run("scripts/symbols.py", "--list").stdout.splitlines()

@@ -10,13 +10,15 @@
 import argparse
 import math
 import xml.etree.ElementTree as ET
-from xml.sax.saxutils import quoteattr
+from xml.sax.saxutils import escape, quoteattr
 from pathlib import Path
 import re
 import sys
 
 LIBRARY = Path(__file__).resolve().parent.parent / "references" / "symbol_library.md"
+RELATIONS = {"eq": "=", "ne": "≠", "lt": "<", "le": "≤", "gt": ">", "ge": "≥"}
 ALIASES = {
+    "cmp": "comparator",
     "dff": "register",
     "d-ff": "register",
     "reg": "register",
@@ -94,6 +96,24 @@ def find(items, query):
     raise KeyError("匹配到多个符号：" + "；".join(h[1] for h in hits))
 
 
+def comparator_variant(svg, mode):
+    if mode == "multi":
+        return """<g fill="none" stroke="currentColor" stroke-width="1.2">
+  <rect x="12" y="2" width="48" height="44"/>
+  <path d="M0 12 H12 M0 36 H12 M60 10 H72 M60 24 H72 M60 38 H72"/>
+  <g fill="currentColor" stroke="none" text-anchor="middle" font-size="11">
+    <text x="36" y="14">A &gt; B</text>
+    <text x="36" y="28">A = B</text>
+    <text x="36" y="42">A &lt; B</text>
+  </g>
+</g>"""
+    if mode == "selectable":
+        return svg.replace("</g>", '<path d="M36 44 V48"/></g>', 1)
+    return svg.replace('y="28"', 'y="30"').replace('font-size="12"', 'font-size="18"').replace(
+        ">CMP</text>", f">{escape(RELATIONS[mode])}</text>"
+    )
+
+
 def render(svg, x, y, scale, color, ident):
     tf = f"translate({x:g} {y:g})" + (f" scale({scale:g})" if scale != 1 else "")
     attrs = [f"id={quoteattr(ident)}"] if ident else []
@@ -108,6 +128,8 @@ def main(argv=None):
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument("name", nargs="?", help="符号名，如 adder、mux、sync fifo")
+    ap.add_argument("--compare", choices=[*RELATIONS, "multi", "selectable"],
+                    help="比较器的固定条件、三路结果或运行时选择")
     ap.add_argument("--inputs", type=int, help="MUX 输入数，默认 2，至少 2")
     ap.add_argument("--outputs", type=int, help="DEMUX 输出数，默认 2，至少 2")
     ap.add_argument("--list", action="store_true", help="列出全部符号")
@@ -139,6 +161,12 @@ def main(argv=None):
         if not args.name:
             ap.error("需要符号名或 --list")
         title, name, sec, svg, intro, note = find(items, args.name)
+        if args.compare:
+            if name != "Comparator":
+                ap.error("--compare 仅用于比较器")
+            svg = comparator_variant(svg, args.compare)
+            if args.compare == "multi":
+                intro = "72 × 48，A、B 分别接 (0,12)、(0,36)。三路输出见下文。"
         if args.inputs is not None and (name != "MUX" or args.inputs < 2):
             ap.error("--inputs 仅用于 MUX，输入数至少为 2")
         if args.outputs is not None and (name != "DEMUX" or args.outputs < 2):
