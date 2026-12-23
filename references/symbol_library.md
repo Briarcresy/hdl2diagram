@@ -163,9 +163,9 @@
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <polygon points="16,2 56,12 56,48 16,58 16,39 26,30 16,21"/>
-  <path d="M0 14 H16 M0 46 H16 M56 30 H72"/>
-  <text x="41" y="34" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">ALU</text>
+  <polygon points="20,2 52,12 52,48 20,58 20,39 27,30 20,21"/>
+  <path d="M0 14 H20 M0 46 H20 M52 30 H72"/>
+  <text x="39.5" y="33.5" text-anchor="middle" font-size="10" fill="currentColor" stroke="none">ALU</text>
 </g>
 ```
 
@@ -197,7 +197,7 @@
 
 ## 3. 选择、分发与互联
 
-MUX 为 **64 × 80**，DEMUX 和 Arbiter 为 **64 × 64**。梯形的长边接多路，短边接单路，选择端接下斜边中点。MUX 中央只写 `MUX`，不标路数比。若需区分用途，可将 `PC MUX` 等功能名称分两行居中排布。分发到选定的一路用 DEMUX，同时送往所有目的端用带分支点的广播线。
+MUX 为 **64 × 80**，DEMUX 和 Arbiter 为 **64 × 64**。梯形的长边接多路，短边接单路，选择端接下斜边中点。MUX 和 DEMUX 中央分别写 `MUX` 和 `DEMUX`，不标路数比。若需区分用途，可将 `PC MUX` 等功能名称分两行居中排布。分发到选定的一路用 DEMUX，同时送往所有目的端用带分支点的广播线。
 
 ### MUX 2:1 · 二选一
 
@@ -231,23 +231,23 @@ D0、D1 分别接 `(0,20)`、`(0,60)`，输出接 `(64,40)`，选择端接 `(32,
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
   <polygon points="12,16 52,4 52,60 12,48"/>
   <path d="M0 32 H12 M52 8 H64 M52 24 H64 M52 40 H64 M52 56 H64 M32 54 V64"/>
-  <text x="33" y="36" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">1:4</text>
+  <text x="32" y="35" text-anchor="middle" font-size="9" fill="currentColor" stroke="none">DEMUX</text>
 </g>
 ```
 
-四路示例从 `(0,32)` 输入，在 `x=64` 输出，纵坐标为 8、24、40、56，选择端接 `(32,64)`。改为 N 路时，令第 i 路的 `y=8+48i/(N−1)`（i 从 0 起，N ≥ 2），同步修改路数标注。端口过密时加高梯形。
+四路示例从 `(0,32)` 输入，在 `x=64` 输出，纵坐标为 8、24、40、56，选择端接 `(32,64)`。改为 N 路时，令第 i 路的 `y=8+48i/(N−1)`（i 从 0 起，N ≥ 2）。端口过密时加高梯形。
 
 ### Arbiter · 仲裁器
 
 ```svg
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <rect x="14" y="4" width="36" height="56"/>
-  <path d="M0 8 H14 M0 24 H14 M0 40 H14 M0 56 H14 M50 32 H64"/>
-  <text x="32" y="36" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Arb</text>
+  <rect x="8" y="4" width="48" height="56"/>
+  <path d="M0 8 H8 M0 24 H8 M0 40 H8 M0 56 H8 M56 32 H64"/>
+  <text x="32" y="36" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Arbiter</text>
 </g>
 ```
 
-四路请求接 `x=0`，纵坐标同四选一。授权向量或获选编号从 `(64,32)` 输出。若仲裁器只产生选择信号，将此端接到 MUX 选择端，数据另接 MUX 各输入。
+四路请求接 `x=0`，纵坐标为 8、24、40、56。授权向量或获选编号从 `(64,32)` 输出。若仲裁器只产生选择信号，将此端接到 MUX 选择端，数据另接 MUX 各输入。
 
 ### Crossbar · 交叉开关
 
@@ -616,7 +616,7 @@ CAM 用同一检索键并行比较各行。标签阵列先按组索引读出各�
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
   <rect x="12" y="4" width="72" height="40"/>
   <path d="M0 9 H12 M0 19 H12 M0 29 H12 M0 39 H12 M84 16 H96 M84 32 H96"/>
-  <text x="48" y="28" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Enc 4:2</text>
+  <text x="48" y="28" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Encoder</text>
 </g>
 ```
 
@@ -626,7 +626,7 @@ CAM 用同一检索键并行比较各行。标签阵列先按组索引读出各�
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
   <rect x="12" y="4" width="72" height="40"/>
   <path d="M0 16 H12 M0 32 H12 M84 9 H96 M84 19 H96 M84 29 H96 M84 39 H96"/>
-  <text x="48" y="28" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Dec 2:4</text>
+  <text x="48" y="28" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Decoder</text>
 </g>
 ```
 

@@ -218,6 +218,10 @@ for name, expected in [("sync fifo", "(144,37)"), ("mux n:1", "10、30、50、70
 for name, labels in [
     ("mux", ["D0", "MUX", "D1"]),
     ("mux n:1", ["MUX"]),
+    ("demux", ["DEMUX"]),
+    ("encoder", ["Encoder"]),
+    ("decoder", ["Decoder"]),
+    ("arbiter", ["Arbiter"]),
     ("counter", ["Counter"]),
     ("mac", ["MAC"]),
     ("alu", ["ALU"]),
