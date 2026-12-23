@@ -11,7 +11,7 @@
 在 `rtl2diagram/` 目录下调用：
 
 ```sh
-python3 scripts/parse_verilog.py [--top TOP] [-I DIR]... [-D MACRO]... [--brief] [--format json|md] [-o OUT] INPUT...
+python3 scripts/parse_verilog.py [--top TOP] [-I DIR]... [-D MACRO]... [-f FILELIST]... [--brief] [--format json|md] [-o OUT] [INPUT...]
 ```
 
 ### 参数说明
@@ -19,6 +19,7 @@ python3 scripts/parse_verilog.py [--top TOP] [-I DIR]... [-D MACRO]... [--brief]
 | 参数 | 说明 |
 |---|---|
 | `INPUT...` | 一个或多个 Verilog / SystemVerilog 源文件（`.v` / `.sv`）或源码目录路径 |
+| `-f, --filelist F` | 读取 `.f` 文件列表（支持 `+incdir+`、`+define+`、`-I`、`-D`，相对路径以 `.f` 所在目录为准），可重复；可与 `INPUT` 混用 |
 | `--top TOP` | 显式指定顶层模块名（例如 `--top tinyriscv_soc_top`）；省略时自动推断未被引用的顶层模块 |
 | `-I DIR` | 头文件（`` `include ``）额外搜索路径，可重复指定多次（如 `-I rtl/include -I common/`） |
 | `-D MACRO` | 预处理宏定义，可重复指定多次（如 `-D WIDTH=32 -D SYNTHESIS`） |
@@ -30,10 +31,10 @@ python3 scripts/parse_verilog.py [--top TOP] [-I DIR]... [-D MACRO]... [--brief]
 
 ```sh
 # 快速浏览 SoC 工程的 Markdown 架构摸底摘要
-python3 scripts/parse_verilog.py --top tinyriscv_soc_top --brief --format md ../test_cases/open_source/tinyriscv/rtl
+python3 scripts/parse_verilog.py --top tinyriscv_soc_top --brief --format md path/to/tinyriscv/rtl
 
 # 带头文件目录解析 SystemVerilog 子系统并输出 JSON 摘要
-python3 scripts/parse_verilog.py --top spi_host_core -I ../test_cases/open_source/occamy --brief --format json ../test_cases/open_source/occamy
+python3 scripts/parse_verilog.py --top spi_host_core -I path/to/occamy/include --brief --format json path/to/occamy
 ```
 
 ---
@@ -109,3 +110,15 @@ python3 scripts/parse_verilog.py --top spi_host_core -I ../test_cases/open_sourc
 - **单文件模块内部的算术与控制子阶段**：例如浮点加法器内部的解包、指数比较、有符号尾数加减与舍入打包，或处理器执行级内部的 ALU、分支判断与前推多路选择器，往往全部写在单个 `module` 的 `always` / `assign` 逻辑中而未拆分子模块。唯有精读源码，才能将这些真实计算阶段准确画成内部功能块或算子微图元。
 - **执行因果与阶段顺序**：通过阅读 FSM 状态转移条件与控制信号语义，排准流水级从左到右（或带圈编号 `(1)`–`(N)` 故事线）的先后次序。
 - **从代码变量名到领域概念名的语义提炼**：结合源码注释、结构体/包定义（如 `spi_host_cmd_pkg`）与参数赋值，将晦涩的代码标识符转化为地道、简洁的英文架构术语。
+
+---
+
+## 四、常见解析失败与处理
+
+| 现象 | 处理 |
+|---|---|
+| `宏未定义` / `Define or directive not defined` | 工程依赖配置宏（如 Vortex 的 `-D VX_CFG_XLEN=32 -D VX_CFG_XLEN_32`）；从构建脚本或配置头文件中确认后用 `-D` 补充。 |
+| `缺少头文件` | 用 `-I` 指向 `*.vh` / `*.svh` 所在目录。 |
+| 找不到 package | 脚本已自动把 package 文件按依赖顺序提前；仍报错时确认 package 源文件在输入范围内。 |
+| 多个候选顶层 | 按提示列出的子实例数，用 `--top` 指定设计入口。 |
+| 仍无法解析 | 不必强求：改为直接精读源码，在交付说明中注明未使用结构摘要。 |

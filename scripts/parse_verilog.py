@@ -44,6 +44,66 @@ def collect_files(inputs: list[str]) -> list[Path]:
     return files
 
 
+def order_files(files: list[Path]) -> list[Path]:
+    """把 package 文件按依赖顺序提前，Verilator 要求 package 先于使用者。"""
+    pkg_re = re.compile(r"^\s*package\s+(\w+)", re.M)
+    texts, defined = {}, {}
+    for f in files:
+        try:
+            texts[f] = re.sub(r"//.*", "", f.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            texts[f] = ""
+        for name in pkg_re.findall(texts[f]):
+            defined[name] = f
+    pkgs = list(dict.fromkeys(defined.values()))
+    ordered, state = [], {}
+
+    def visit(f: Path) -> None:
+        if state.get(f):
+            return
+        state[f] = True
+        for name, owner in defined.items():
+            if owner != f and re.search(rf"\b{name}\s*::|import\s+{name}\b", texts[f]):
+                visit(owner)
+        ordered.append(f)
+
+    for f in pkgs:
+        visit(f)
+    return ordered + [f for f in files if f not in set(ordered)]
+
+
+def read_filelist(path: str) -> tuple[list[str], list[str], list[str]]:
+    """解析 .f 文件，返回 (源文件, 头文件目录, 宏定义)。相对路径以 .f 所在目录为基准。"""
+    fl = Path(path)
+    if not fl.is_file():
+        raise FileNotFoundError(f"文件列表不存在：{fl}")
+    base = fl.resolve().parent
+    srcs: list[str] = []
+    incs: list[str] = []
+    defs: list[str] = []
+
+    def rel(v: str) -> str:
+        v = os.path.expandvars(v)
+        return v if os.path.isabs(v) else str(base / v)
+
+    for raw in fl.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = re.sub(r"//.*|#.*", "", raw).strip()
+        for tok in line.split():
+            if tok.startswith("+incdir+"):
+                incs.extend(rel(d) for d in tok[8:].split("+") if d)
+            elif tok.startswith("+define+"):
+                defs.extend(d for d in tok[8:].split("+") if d)
+            elif tok.startswith("-I") and len(tok) > 2:
+                incs.append(rel(tok[2:]))
+            elif tok.startswith("-D") and len(tok) > 2:
+                defs.append(tok[2:])
+            elif tok.startswith(("-", "+")):
+                continue
+            else:
+                srcs.append(rel(tok))
+    return srcs, incs, defs
+
+
 def get_verilator_version(verilator_bin: str) -> str:
     """获取本机 Verilator 版本字符串。"""
     proc = subprocess.run(
@@ -90,10 +150,17 @@ def run_verilator_json(
             if location:
                 path, line, column = location.groups()
                 detail = f"，请检查 {path} 第 {line} 行第 {column} 列"
-            if "syntax error" in err_msg:
-                detail += "（语法错误）"
-            elif "Cannot find include file" in err_msg:
+            if "Cannot find include file" in err_msg:
                 detail += "（缺少头文件，请使用 -I 指定目录）"
+            elif "directive not defined" in err_msg:
+                detail += "（宏未定义，请用 -D 补充，如 -D NAME=值）"
+            elif "syntax error" in err_msg:
+                detail += "（语法错误，若同时有宏或 package 报错，请先处理它们）"
+            elif "Package/class" in err_msg and "not found" in err_msg:
+                detail += "（找不到 package，请确认其源文件已在输入中）"
+            errs = [l.strip() for l in err_msg.splitlines() if l.startswith("%Error")]
+            if errs:
+                detail += "\nVerilator 原始报错（前 5 条）：\n  " + "\n  ".join(errs[:5])
             elif top_override and "top module" in err_msg:
                 detail += f"（无法找到顶层模块 {top_override}）"
             raise RuntimeError(
@@ -383,7 +450,7 @@ def build_ir_raw(
     if shutil.which(verilator_bin) is None:
         raise RuntimeError(f"未找到 Verilator 可执行文件：{verilator_bin}")
 
-    files = list(dict.fromkeys(collect_files(inputs)))
+    files = order_files(list(dict.fromkeys(collect_files(inputs))))
     # 显式目录优先，随后按稳定顺序搜索源文件和头文件目录。
     search = [Path(d).resolve() for d in incdirs]
     for directory in search:
@@ -561,8 +628,13 @@ def build_ir_raw(
         if len(top_candidates) == 1:
             top_module = top_candidates[0]
         elif len(top_candidates) > 1:
+            detail = "；".join(
+                f"{c}（{len(modules_by_name[c]['instances'])} 个子实例）"
+                for c in top_candidates
+            )
             raise ValueError(
-                f"检测到多个候选顶层模块 {top_candidates}，请使用 --top 显式指定。"
+                f"检测到多个候选顶层模块：{detail}。请使用 --top 显式指定，"
+                "通常取子实例最多、且为设计入口的那个。"
             )
         else:
             top_module = next(iter(modules_by_name.keys()))
@@ -742,7 +814,15 @@ def main(argv: list[str] | None = None) -> int:
         help="预处理宏定义，可重复",
     )
     parser.add_argument(
-        "inputs", metavar="路径", nargs="+", help="一个或多个 .v/.sv 文件或目录"
+        "-f",
+        "--filelist",
+        action="append",
+        default=[],
+        metavar="文件",
+        help="读取 .f 文件列表（支持 +incdir+ / +define+ / -I / -D），可重复",
+    )
+    parser.add_argument(
+        "inputs", metavar="路径", nargs="*", help="一个或多个 .v/.sv 文件或目录"
     )
     parser.add_argument(
         "-o",
@@ -764,6 +844,17 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.format == "md" and not args.brief:
         parser.error("Markdown 需要 --brief")
+    try:
+        for fl in args.filelist:
+            srcs, incs, defs = read_filelist(fl)
+            args.inputs.extend(srcs)
+            args.incdir.extend(incs)
+            args.define.extend(defs)
+    except OSError as exc:
+        print(f"错误：{exc}", file=sys.stderr)
+        return 1
+    if not args.inputs:
+        parser.error("需要至少一个源码路径或 -f 文件列表")
 
     try:
         ir_raw = build_ir_raw(

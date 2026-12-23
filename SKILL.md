@@ -1,6 +1,6 @@
 ---
 name: rtl2diagram
-description: 阅读并理解 Verilog / SystemVerilog 源码，以硬件架构师与科学插画师的视角自主构思并绘制出版级硬件架构 SVG 图；适用于处理器核、SoC、AI 加速器、算术数据通路与外设控制器的架构概念图绘制。
+description: 阅读并理解 Verilog / SystemVerilog 源码，以硬件架构师与科学插画师的视角自主构思并绘制出版级硬件架构 SVG 图；适用于处理器核、SoC、AI 加速器、算术数据通路与外设控制器的架构概念图绘制。Read Verilog/SystemVerilog RTL and draw a publication-quality hardware architecture / block diagram as SVG (paper figure), with SVG linting and PNG export scripts.
 ---
 
 # 出版级硬件架构图
@@ -14,13 +14,19 @@ description: 阅读并理解 Verilog / SystemVerilog 源码，以硬件架构师
 - **零代码噪音**：以架构概念命名，图内不出现例化名、内部线网名、编译宏或文件路径。
 - **图内全英文**：标题、标签、参数和图例均采用简洁英文。
 - **SVG 大小不限**：文件体积、代码行数与图元数量均无上限，保留必要的细节、留白与可编辑性。
-- **跨渲染器兼容**：使用显式 `viewBox`、纯白背景矩形和标准 SVG 图元，禁用 DOCTYPE、滤镜、HTML、脚本及外部依赖。
+- **跨渲染器兼容**：根元素带 `xmlns` 与显式 `viewBox`，首个可见图元为铺满画布的纯白矩形，只用标准 SVG 图元，禁用 DOCTYPE、滤镜、`foreignObject`、HTML、脚本及外部依赖。`svg_check.py` 会把这些违规直接报为错误。
 
 ## 四步工作流
 
 ### 1. 读懂架构
 
-从顶层精读关键 RTL，顺着一条典型的数据流一路查到结果返回，核实实际配置与资源归属。面对陌生工程时，可借助[结构摘要](references/arch_ir_schema.md)定位源码。参照[抽象指南](references/abstraction_guide.md#scope)，按实际结构的复杂程度决定展开深度和画布大小。
+从顶层精读关键 RTL，顺着一条典型的数据流一路查到结果返回，核实实际配置与资源归属。面对多文件或陌生工程，先运行结构摘要定位源码：
+
+```sh
+python3 scripts/parse_verilog.py --brief --format md [--top TOP] [-I INC]... [-D NAME=VAL]... [-f files.f] <rtl 目录或文件>
+```
+
+解析失败时按[失败处理表](references/arch_ir_schema.md#四常见解析失败与处理)补 `-D` / `-I` / `--top`；仍失败就直接精读源码，并在交付说明里注明。参照[抽象指南](references/abstraction_guide.md#scope)，按实际结构的复杂程度决定展开深度和画布大小。只给了单个小模块时，直接精读并展开到内部微结构即可。
 
 ### 2. 策划构图
 
@@ -28,8 +34,26 @@ description: 阅读并理解 Verilog / SystemVerilog 源码，以硬件架构师
 
 ### 3. 绘制 SVG
 
-遵循用户的版式与风格要求；未指定时参考[视觉指南](references/visual_style.md)灵活选色——模块按属性语义着色，连线按信号类别全图统一着色，丰富而不花哨。沿主数据流对齐端口，为[返回与旁路](references/bus_patterns.md)预留独立通道；常用门电路、算子、存储及 PE/MAC 等可复用[硬件符号库](references/symbol_library.md)的几何骨架，默认只写模块短名，仅对重要或复杂的模块补一行关键规格。
+遵循用户的版式与风格要求；未指定时参考[视觉指南](references/visual_style.md)灵活选色——模块按属性语义着色，连线按信号类别全图统一着色，丰富而不花哨。沿主数据流对齐端口，为[返回与旁路](references/bus_patterns.md)预留独立通道；默认只写模块短名，仅对重要或复杂的模块补一行关键规格。
+
+门电路、算子、存储及 PE/MAC 等常用图元，用脚本直接取几何骨架，不必通读[符号库](references/symbol_library.md)：
+
+```sh
+python3 scripts/symbols.py --list
+python3 scripts/symbols.py "sync fifo" --x 120 --y 80 --scale 1.2 --id fifo_a --color "#2f5d8a" --info
+```
 
 ### 4. 验证与打磨
 
-对照 RTL 顺读主路径、回溯响应与反馈链路。按[检查与渲染步骤](references/visual_style.md#proofing)运行 `scripts/svg_check.py` 并导出 PNG，先按目标栏宽审视全图，再放大核查局部，修正误读与排版问题后复核。无法目检时如实说明检查范围。
+对照 RTL 顺读主路径、回溯响应与反馈链路，然后依次运行：
+
+```sh
+python3 scripts/svg_check.py --svg arch.svg --english-only --warn-instance-names --bbox-check   # 定稿前加 --strict
+python3 scripts/export_png.py --svg arch.svg -o arch.png --dpi 200 --quadrants crops/
+```
+
+先按目标栏宽审视全图，再放大核查局部，逐项对照[校样清单](references/visual_style.md#proofing)，修正误读与排版问题后复核。无法目检时如实说明检查范围。
+
+## 交付说明
+
+最终回复须包含：SVG（及 PNG）路径；`svg_check.py` 结果（含已处理的警告）；所依据的主要源文件和所用的配置宏；做过的假设与省略的细节；是否已目检图像。

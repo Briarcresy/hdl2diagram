@@ -129,6 +129,87 @@ def check_font_scale(root, box, warnings):
         )
 
 
+SVG_NS = "http://www.w3.org/2000/svg"
+WHITE = {"white", "#fff", "#ffffff", "#fffffe", "rgb(255,255,255)"}
+BANNED_TAGS = {"filter": "<filter>", "foreignobject": "<foreignObject>"}
+
+
+def num(value, default=None):
+    match = re.match(r"^\s*(-?[\d.]+)\s*(px)?\s*$", value or "")
+    return float(match.group(1)) if match else default
+
+
+def first_visible(root):
+    """返回第一个可见图元，穿透纯分组 <g>。"""
+    for el in root:
+        tag = local(el.tag)
+        if tag in ("defs", "style", "title", "desc", "metadata"):
+            continue
+        if tag == "g":
+            inner = first_visible(el)
+            if inner is not None:
+                return inner
+            continue
+        return el
+    return None
+
+
+def style_fill(el):
+    fill = el.get("fill")
+    match = re.search(r"fill\s*:\s*([^;]+)", el.get("style", ""), re.I)
+    if match:
+        fill = match.group(1)
+    return re.sub(r"\s", "", (fill or "").lower())
+
+
+def check_hard_rules(root, box, errors, warnings):
+    """核对 SKILL.md 中的跨渲染器硬性要求。"""
+    x, y, w, h = box
+    if not root.tag.startswith("{" + SVG_NS + "}"):
+        errors.append(f'根元素缺少 xmlns="{SVG_NS}"')
+    ids = {el.get("id") for el in root.iter() if el.get("id")}
+    for el in root.iter():
+        tag = local(el.tag)
+        if tag in BANNED_TAGS:
+            errors.append(f"禁用元素 {BANNED_TAGS[tag]}")
+        if "filter" in el.attrib or re.search(r"filter\s*:", el.get("style", ""), re.I):
+            errors.append("禁用 filter 属性/样式")
+        refs = re.findall(r"url\(\s*['\"]?#([^)'\"\s]+)", " ".join(el.attrib.values()))
+        if tag == "style":
+            refs += re.findall(r"url\(\s*['\"]?#([^)'\"\s]+)", "".join(el.itertext()))
+        for attr, value in el.attrib.items():
+            if local(attr) == "href" and value.startswith("#"):
+                refs.append(value[1:])
+        for ref in refs:
+            if ref not in ids:
+                errors.append(f"引用了不存在的 id: #{ref}")
+    width, height = num(root.get("width")), num(root.get("height"))
+    if width and height and abs(width / height - w / h) > 0.02 * (w / h):
+        errors.append(
+            f"width/height ({width:g}×{height:g}) 与 viewBox ({w:g}×{h:g}) 比例不一致"
+        )
+    elif (root.get("width") or root.get("height")) and not (width and height):
+        if not str(root.get("width", "")).endswith("%"):
+            warnings.append("width/height 缺失或使用了非像素单位，建议与 viewBox 同比例")
+    bg = first_visible(root)
+    ok = False
+    if bg is not None and local(bg.tag) == "rect" and style_fill(bg) in WHITE:
+        bx, by = num(bg.get("x"), 0), num(bg.get("y"), 0)
+        bw, bh = bg.get("width", ""), bg.get("height", "")
+        bw = w if bw.strip() == "100%" else num(bw)
+        bh = h if bh.strip() == "100%" else num(bh)
+        ok = (
+            bw is not None
+            and bh is not None
+            and bx <= x + 1
+            and by <= y + 1
+            and bx + bw >= x + w - 1
+            and by + bh >= y + h - 1
+        )
+    if not ok:
+        errors.append("首个可见图元必须是铺满 viewBox 的纯白背景 <rect>")
+
+
 def geometry(root, box, warnings, info):
     if not shutil.which("inkscape"):
         info.append("未安装 Inkscape，跳过边界检查")
@@ -196,9 +277,10 @@ def inspect(args, errors, warnings, info):
     if re.search(rb"<!DOCTYPE|<\?xml-stylesheet", raw.replace(b"\0", b""), re.I):
         raise ValueError("不允许外部样式表或 DOCTYPE")
     root = ET.fromstring(raw)
-    if root.tag not in ("svg", "{http://www.w3.org/2000/svg}svg"):
+    if local(root.tag) != "svg":
         raise ValueError("根节点必须为 svg")
     box = viewbox(root)
+    check_hard_rules(root, box, errors, warnings)
     ids = set()
     for el in root.iter():
         tag = local(el.tag)

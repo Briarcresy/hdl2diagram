@@ -43,7 +43,7 @@
 
 ### 1. 流水线功能域色带流（Pipeline Zone Flow）
 
-- **代表作参考**：`boom_architecture.png`、`cva6_architecture.png`、`3dgs_realtime_architecture.png`、`ibex_architecture.svg`
+- **代表作参考**：[`3dgs_realtime_architecture.png`](figures/3dgs_realtime_architecture.png)
 - **核心视觉手法**：
   - **大色块功能域分区**：用高明度、低饱和度的柔和色带（可无边框或仅配淡细虚线分界），按处理阶段将画布划分为清晰的功能区。既可**横向推进**（如 CVA6 从左至右划分 `Speculative Regime | Frontend | ID | Issue | OoO WB | Commit` 竖向色带；3DGS 从左至右展开 `Stage 0 -> Stage 1 -> Stage 2 -> Stage 3`），也可**纵向推进**（如 BOOM 自上而下排列 `FrontEnd -> Execute -> Load/Store Unit`）。
   - **共享存储侧置/顶置，消除穿模长线**：多个流水级共同访问的共享缓存或外部访存控制器，切忌塞在画布中央，而应抽离至与主流水线正交的一侧（如 BOOM 将青蓝色 `L2` 区纵贯画布右侧，前端 I-Cache 取指与底端 D-Cache 回填分别从上下两端水平直连 L2；CVA6 将 `Cache Subsystem` 横跨顶部，将异常与分支预测冲刷反馈集中收束在底部通道）。
@@ -54,7 +54,7 @@
 
 ### 2. 多层级并排放大钻取（Hierarchical Side-by-Side Zoom-In）
 
-- **代表作参考**：`hybriddnn_architecture.png`、`eyeriss_v2_architecture.png`、`ara2_architecture.png`、`neural_pim_architecture.png`、`gaurast_architecture.png`
+- **代表作参考**：[`hybriddnn_architecture.png`](figures/hybriddnn_architecture.png)、[`neural_pim_architecture.png`](figures/neural_pim_architecture.png)
 - **核心视觉手法**：
   - **多尺度分栏并列**：避免在顶层小框内硬塞三四层嵌套导致文字过小难以辨认，改为从左至右（或从上至下）并排展示 2～3 个抽象层级：
     - 例如 HybridDNN：左侧冷灰底 `FPGA Chip` 展示片上缓冲与 `LOAD / COMP / SAVE / CTRL` 四大模块协同 -> 中间暖黄底放大 `COMP Module` 内部的转换分流与 `GEMM Core` 二维阵列 -> 右上暖粉底再次放大单个 `GEMM Core` 内部的 `Broadcast -> MAC Grid -> Accumulation`。
@@ -69,7 +69,7 @@
 
 ### 3. 编号数据流故事线（Numbered Dataflow Story）
 
-- **代表作参考**：`spatten_architecture.png`、`star_architecture.png`、`snitch_architecture.png`
+- **代表作参考**：[`spatten_architecture.png`](figures/spatten_architecture.png)
 - **核心视觉手法**：
   - **带圈序号引导阅读动线**：当电路包含多步协同调度、统计反馈环路、动态稀疏剪枝或多阶段片外访存交互时，静态框图容易让读者迷失起点。在关键硬件单元或通路上放置清晰的序号徽章（`(1)`–`(14)`，推荐在 SVG 中用 `<circle>` + `<text>` 绘制高对比度圆徽章），按先后顺序引导视线看懂整条处理流程。
   - **正向主计算流与反向反馈流空间解耦**：
@@ -81,7 +81,7 @@
 
 ### 4. 富含领域微图元的密集微架构（Dense Micro-Architecture with Domain Glyphs）
 
-- **代表作参考**：`scarf_architecture.png`、`spatten_architecture.png`、`s2_engine_architecture.png`、`ara2_architecture.png`
+- **代表作参考**：[`scarf_architecture.png`](figures/scarf_architecture.png)、[`spatten_architecture.png`](figures/spatten_architecture.png)
 - **核心视觉手法**：
   - **用硬件原生微图元代替枯燥矩形**：在算术单元与加速器微架构中，直接绘出运算拓扑与存储结构的几何象形符号，让读者无需阅读冗长文字即可一眼看懂电路实质（具体 SVG 画法见 [出版级视觉风格指南](visual_style.md)）：
     - **圆形算子网络**：用带 `+`、`×`、`÷`、`<<`、`exp` 符号的小圆圈配紧凑直线（含自然的**对角斜线箭头**）直接画出加法树（Adder Tree）、点积乘加（MAC/FMA）、归一化除法链（如 SCARF 的 `SoftMax`、`Add Tree`、`CovBuilder`）。
@@ -95,7 +95,7 @@
 
 ### 5. SoC 总线脊柱与众核层次拓扑（SoC Fabric & Manycore Hierarchy）
 
-- **代表作参考**：`opentitan_earlgrey_architecture.svg`、`nvdla_architecture.svg`、`corundum_architecture.svg`、`mempool_architecture.png`、`snitch_architecture.png`
+- **代表作参考**：本包未附带对应图片，按本节文字描述构思即可
 - **核心视觉手法**：
   - **中心互联脊柱（Crossbar / Bus Matrix Spine）**：
     - 在多主多从 SoC 中，把片上总线或交叉开关画成贯穿画布的横条或竖条脊柱，所有主设备（CPU Core、DMA、Debug Loader）和从设备（ROM、SRAM、UART、SPI、GPIO、Timer）沿脊柱两侧整齐插接，以极短的正交箭头直连脊柱，彻底避免跨画布的杂乱交叉长线。
