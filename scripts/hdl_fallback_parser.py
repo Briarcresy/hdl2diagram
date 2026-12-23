@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import ast as py_ast
 import hashlib
 import json
 import os
@@ -587,6 +588,396 @@ def extract_scala_instances_and_edges(
 
 
 # =============================================================================
+# 2B. VHDL (.vhd / .vhdl) 零依赖静态解析器
+# =============================================================================
+
+VHDL_KEYWORDS = {
+    "entity", "architecture", "component", "port", "generic", "map", "begin",
+    "end", "is", "of", "in", "out", "inout", "buffer", "signal", "variable",
+    "constant", "type", "subtype", "process", "if", "then", "else", "elsif",
+    "case", "when", "others", "for", "loop", "generate", "with", "select",
+    "open", "null", "true", "false", "downto", "to", "and", "or", "not", "xor",
+}
+
+
+def strip_vhdl_comments(text: str) -> str:
+    return re.sub(r"--[^\n]*", "", text)
+
+
+def eval_vhdl_type_width(type_expr: str, env: dict[str, int]) -> int | None:
+    t = type_expr.strip()
+    if re.search(r"\b(?:std_logic|std_ulogic|bit|boolean)\b", t, re.I) and "vector" not in t.lower():
+        return 1
+    m = re.search(r"\(\s*([^)]+?)\s+(downto|to)\s+([^)]+?)\s*\)", t, re.I)
+    if m:
+        hi = safe_eval_int(m.group(1), env)
+        lo = safe_eval_int(m.group(3), env)
+        if hi is not None and lo is not None:
+            return abs(hi - lo) + 1
+    return None
+
+
+def parse_vhdl_file(path: Path, rel_path: str) -> list[dict[str, Any]]:
+    raw_text = path.read_text(encoding="utf-8", errors="ignore")
+    text = strip_vhdl_comments(raw_text)
+    entities: dict[str, dict[str, Any]] = {}
+
+    # 1. 解析 entity 块
+    ent_re = re.compile(
+        r"\bentity\s+([A-Za-z_][A-Za-z0-9_]*)\s+is\b([\s\S]*?)\bend\s+(?:entity\s+)?\1?\s*;",
+        re.I,
+    )
+    for em in ent_re.finditer(text):
+        ename = em.group(1)
+        ebody = em.group(2)
+        param_env: dict[str, int] = {}
+        parameters: list[dict[str, Any]] = []
+        ports: list[dict[str, Any]] = []
+
+        # generic (...)
+        gm = re.search(r"\bgeneric\s*\(", ebody, re.I)
+        if gm:
+            g_open = gm.end() - 1
+            g_close = find_matching_delim(ebody, g_open, "(", ")")
+            if g_close != -1:
+                gblock = ebody[g_open + 1:g_close]
+                for item in split_top_level(gblock, ";"):
+                    pm = re.match(
+                        r"([A-Za-z0-9_,\s]+)\s*:\s*[^:]+?(?::=\s*(.+))?$",
+                        item.strip(),
+                    )
+                    if not pm:
+                        continue
+                    default = pm.group(2).strip() if pm.group(2) else None
+                    for raw_n in pm.group(1).split(","):
+                        pname = raw_n.strip()
+                        if pname:
+                            if default:
+                                val = safe_eval_int(default, param_env)
+                                if val is not None:
+                                    param_env[pname] = val
+                            parameters.append({"name": pname, "default": default})
+
+        # port (...)
+        pm_head = re.search(r"\bport\s*\(", ebody, re.I)
+        if pm_head:
+            p_open = pm_head.end() - 1
+            p_close = find_matching_delim(ebody, p_open, "(", ")")
+            if p_close != -1:
+                pblock = ebody[p_open + 1:p_close]
+                for item in split_top_level(pblock, ";"):
+                    pm = re.match(
+                        r"([A-Za-z0-9_,\s]+)\s*:\s*(in|out|inout|buffer)\s+(.+)$",
+                        item.strip(),
+                        re.I,
+                    )
+                    if not pm:
+                        continue
+                    raw_dir = pm.group(2).lower()
+                    direction = "input" if raw_dir == "in" else ("inout" if raw_dir == "inout" else "output")
+                    width = eval_vhdl_type_width(pm.group(3), param_env)
+                    for raw_n in pm.group(1).split(","):
+                        pname = raw_n.strip()
+                        if pname:
+                            ports.append({"name": pname, "direction": direction, "width_bits": width})
+
+        entities[ename.lower()] = {
+            "name": ename,
+            "orig_name": ename,
+            "lang": "vhdl",
+            "loc": rel_path,
+            "parameters": parameters,
+            "ports": ports,
+            "instances": [],
+            "raw_body": "",
+            "blackbox_rtl": None,
+        }
+
+    # 2. 解析 architecture 块中的例化（支持 entity work.Foo 与 component Foo）
+    arch_re = re.compile(
+        r"\barchitecture\s+[A-Za-z_][A-Za-z0-9_]*\s+of\s+([A-Za-z_][A-Za-z0-9_]*)\s+is\b([\s\S]*?)\bend\s+(?:architecture\s+)?[A-Za-z0-9_]*\s*;",
+        re.I,
+    )
+    inst_re = re.compile(
+        r"([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(?:entity\s+[A-Za-z_][A-Za-z0-9_]*\.|component\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*(?:\([^)]*\))?\s*(?:generic\s+map\s*\((?:[^()]|\([^()]*\))*\)\s*)?port\s+map\s*\(",
+        re.I,
+    )
+    for am in arch_re.finditer(text):
+        ename_l = am.group(1).lower()
+        abody = am.group(2)
+        mod = entities.get(ename_l)
+        if not mod:
+            continue
+        mod["raw_body"] = abody
+        for im in inst_re.finditer(abody):
+            iname = im.group(1)
+            mtype = im.group(2)
+            if iname.lower() in VHDL_KEYWORDS or mtype.lower() in VHDL_KEYWORDS:
+                continue
+            p_open = im.end() - 1
+            p_close = find_matching_delim(abody, p_open, "(", ")")
+            if p_close == -1:
+                continue
+            pmap_str = abody[p_open + 1:p_close]
+            conns: list[dict[str, Any]] = []
+            for item in split_top_level(pmap_str, ","):
+                if "=>" not in item:
+                    continue
+                pin, sig_expr = item.split("=>", 1)
+                pin_name = re.split(r"[\s(]", pin.strip())[0]
+                sigs = [
+                    tok for tok in re.findall(r"\b([A-Za-z_][A-Za-z0-9_]*)\b", sig_expr)
+                    if tok.lower() not in VHDL_KEYWORDS
+                ]
+                if pin_name and sigs:
+                    conns.append({"pin": pin_name, "signals": sigs})
+            # 检测前方是否处于 for ... generate 循环中
+            prefix = abody[max(0, im.start() - 160):im.start()]
+            gm = re.search(r"\bfor\s+[A-Za-z_][A-Za-z0-9_]*\s+in\s+([^)]+?)\s+generate\b", prefix, re.I)
+            count_hint = gm.group(1).strip() if gm else None
+            mod["instances"].append(
+                {
+                    "instance_name": iname,
+                    "module_type": mtype,
+                    "orig_module_type": mtype,
+                    "count_hint": count_hint,
+                    "connections": conns,
+                }
+            )
+
+    return list(entities.values())
+
+
+# =============================================================================
+# 2C. Python HDL (Amaranth / nMigen / MyHDL) 基于标准库 ast 的静态解析器
+# =============================================================================
+
+def is_hdl_python_file(path: Path) -> bool:
+    """快速判断 .py 文件是否为 Amaranth / nMigen / MyHDL 硬件描述文件（忽略普通 Python 脚本）。"""
+    try:
+        head = path.read_text(encoding="utf-8", errors="ignore")[:4000]
+    except OSError:
+        return False
+    return bool(re.search(r"\b(?:import|from)\s+(?:amaranth|nmigen|myhdl)\b", head))
+
+
+def _py_const_int(node: py_ast.AST | None) -> int | None:
+    if isinstance(node, py_ast.Constant) and isinstance(node.value, int):
+        return node.value
+    return None
+
+
+def parse_python_hdl_file(path: Path, rel_path: str) -> list[dict[str, Any]]:
+    if not is_hdl_python_file(path):
+        return []
+    src = path.read_text(encoding="utf-8", errors="ignore")
+    try:
+        tree = py_ast.parse(src, filename=str(path))
+    except SyntaxError:
+        return []
+
+    lang = "myhdl" if re.search(r"\bmyhdl\b", src) else "amaranth"
+    modules: list[dict[str, Any]] = []
+
+    if lang == "amaranth":
+        for node in tree.body:
+            if not isinstance(node, py_ast.ClassDef):
+                continue
+            bases = {
+                (b.id if isinstance(b, py_ast.Name) else getattr(b, "attr", ""))
+                for b in node.bases
+            }
+            if not (bases & {"Elaboratable", "Component", "Module"}):
+                continue
+            parameters: list[dict[str, Any]] = []
+            ports: list[dict[str, Any]] = []
+            instances: list[dict[str, Any]] = []
+            seen_ports: set[str] = set()
+
+            for item in node.body:
+                if isinstance(item, py_ast.FunctionDef) and item.name == "__init__":
+                    defaults = [None] * (len(item.args.args) - len(item.args.defaults)) + list(item.args.defaults)
+                    for arg, dval in zip(item.args.args, defaults):
+                        if arg.arg == "self":
+                            continue
+                        parameters.append({"name": arg.arg, "default": py_ast.unparse(dval) if dval else None})
+                    for sub in py_ast.walk(item):
+                        if isinstance(sub, py_ast.Assign) and isinstance(sub.value, py_ast.Call):
+                            fn = sub.value.func
+                            fname = fn.id if isinstance(fn, py_ast.Name) else getattr(fn, "attr", "")
+                            if fname == "Signal":
+                                w = _py_const_int(sub.value.args[0]) if sub.value.args else 1
+                                for tgt in sub.targets:
+                                    if isinstance(tgt, py_ast.Attribute) and isinstance(tgt.value, py_ast.Name) and tgt.value.id == "self":
+                                        pname = tgt.attr
+                                        if pname not in seen_ports:
+                                            seen_ports.add(pname)
+                                            pdir = "output" if re.search(r"(?:^out|_o$|_out$|result|resp)", pname, re.I) else "input"
+                                            ports.append({"name": pname, "direction": pdir, "width_bits": w})
+                elif isinstance(item, py_ast.FunctionDef) and item.name == "elaborate":
+                    for sub in py_ast.walk(item):
+                        if isinstance(sub, py_ast.Assign) and isinstance(sub.value, py_ast.Call):
+                            for tgt in sub.targets:
+                                # m.submodules.foo = Bar(...) 或 m.submodules += Bar(...)
+                                is_submod = False
+                                iname = ""
+                                if isinstance(tgt, py_ast.Attribute) and isinstance(tgt.value, py_ast.Attribute) and tgt.value.attr == "submodules":
+                                    is_submod = True
+                                    iname = tgt.attr
+                                elif isinstance(tgt, py_ast.Subscript) and isinstance(tgt.value, py_ast.Attribute) and tgt.value.attr == "submodules":
+                                    is_submod = True
+                                    iname = py_ast.unparse(tgt.slice)
+                                if is_submod:
+                                    cfunc = sub.value.func
+                                    mtype = cfunc.id if isinstance(cfunc, py_ast.Name) else getattr(cfunc, "attr", "")
+                                    if mtype:
+                                        instances.append(
+                                            {
+                                                "instance_name": iname or mtype.lower(),
+                                                "module_type": mtype,
+                                                "orig_module_type": mtype,
+                                                "count_hint": None,
+                                                "connections": [],
+                                            }
+                                        )
+            modules.append(
+                {
+                    "name": node.name,
+                    "orig_name": node.name,
+                    "lang": "amaranth",
+                    "loc": rel_path,
+                    "parameters": parameters,
+                    "ports": ports,
+                    "instances": instances,
+                    "raw_body": src,
+                    "blackbox_rtl": None,
+                }
+            )
+    else:
+        # MyHDL: @block def Foo(a, b, out): ...
+        for node in tree.body:
+            if not isinstance(node, py_ast.FunctionDef):
+                continue
+            decs = {
+                (d.id if isinstance(d, py_ast.Name) else getattr(d, "attr", ""))
+                for d in node.decorator_list
+            }
+            if "block" not in decs:
+                continue
+            ports = [
+                {
+                    "name": a.arg,
+                    "direction": "output" if re.search(r"(?:^out|_o$|_out$|result)", a.arg, re.I) else "input",
+                    "width_bits": None,
+                }
+                for a in node.args.args
+            ]
+            modules.append(
+                {
+                    "name": node.name,
+                    "orig_name": node.name,
+                    "lang": "myhdl",
+                    "loc": rel_path,
+                    "parameters": [],
+                    "ports": ports,
+                    "instances": [],
+                    "raw_body": py_ast.unparse(node),
+                    "blackbox_rtl": None,
+                }
+            )
+    return modules
+
+
+# =============================================================================
+# 2D. Bluespec SystemVerilog (.bsv) 零依赖静态解析器
+# =============================================================================
+
+def parse_bsv_file(path: Path, rel_path: str) -> list[dict[str, Any]]:
+    raw_text = path.read_text(encoding="utf-8", errors="ignore")
+    text = strip_comments(raw_text)
+    modules: list[dict[str, Any]] = []
+
+    # 解析 interface 方法作为端口线索
+    ifcs: dict[str, list[dict[str, Any]]] = {}
+    ifc_re = re.compile(r"\binterface\s+([A-Za-z_][A-Za-z0-9_]*)\b[^;]*;([\s\S]*?)\bendinterface\b")
+    for im in ifc_re.finditer(text):
+        iname, ibody = im.group(1), im.group(2)
+        mports: list[dict[str, Any]] = []
+        for mm in re.finditer(r"\bmethod\s+([^\n;]+);", ibody):
+            decl = mm.group(1).strip()
+            nm = re.search(r"([A-Za-z_][A-Za-z0-9_]*)\s*(?:\(|$)", decl)
+            if nm:
+                pdir = "input" if decl.startswith("Action") and not decl.startswith("ActionValue") else "output"
+                wm = re.search(r"Bit#\s*\(\s*(\d+)\s*\)", decl)
+                mports.append({"name": nm.group(1), "direction": pdir, "width_bits": int(wm.group(1)) if wm else None})
+        ifcs[iname] = mports
+
+    mod_re = re.compile(
+        r"\bmodule\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:#\s*\(([^)]*)\))?\s*\(([^)]*)\)\s*;([\s\S]*?)\bendmodule\b"
+    )
+    for mm in mod_re.finditer(text):
+        mname = mm.group(1)
+        param_str = mm.group(2) or ""
+        ifc_str = mm.group(3).strip()
+        mbody = mm.group(4)
+
+        parameters = [
+            {"name": p.strip().split()[-1], "default": None}
+            for p in split_top_level(param_str, ",")
+            if p.strip()
+        ]
+        ifc_name = ifc_str.split("#")[0].split()[-1] if ifc_str else ""
+        ports = list(ifcs.get(ifc_name, []))
+
+        instances: list[dict[str, Any]] = []
+        # 匹配 `Type inst <- mkSub(...);` 或 `let inst <- replicateM(N, mkSub);`
+        for inst_m in re.finditer(
+            r"(?:[A-Za-z_][A-Za-z0-9_#<>(),\s]*?)\b([A-Za-z_][A-Za-z0-9_]*)\s*<-\s*([^\n;]+);",
+            mbody,
+        ):
+            iname = inst_m.group(1)
+            rhs = inst_m.group(2).strip()
+            rep = re.search(r"replicateM\s*\(\s*([^,]+)\s*,\s*([A-Za-z_][A-Za-z0-9_]*)", rhs)
+            if rep:
+                instances.append(
+                    {
+                        "instance_name": iname,
+                        "module_type": rep.group(2),
+                        "orig_module_type": rep.group(2),
+                        "count_hint": rep.group(1).strip(),
+                        "connections": [],
+                    }
+                )
+            else:
+                cm = re.match(r"([A-Za-z_][A-Za-z0-9_]*)", rhs)
+                if cm and cm.group(1) not in ("mkReg", "mkRegU", "mkDWire", "mkWire", "mkPulseWire"):
+                    instances.append(
+                        {
+                            "instance_name": iname,
+                            "module_type": cm.group(1),
+                            "orig_module_type": cm.group(1),
+                            "count_hint": None,
+                            "connections": [],
+                        }
+                    )
+
+        modules.append(
+            {
+                "name": mname,
+                "orig_name": mname,
+                "lang": "bsv",
+                "loc": rel_path,
+                "parameters": parameters,
+                "ports": ports,
+                "instances": instances,
+                "raw_body": mbody,
+                "blackbox_rtl": None,
+            }
+        )
+    return modules
+
+
+# =============================================================================
 # 3. 作用域连接推导与 IR 汇总
 # =============================================================================
 
@@ -613,7 +1004,7 @@ def derive_fallback_scope(
             }
         )
 
-    if mod["lang"] == "verilog":
+    if mod["lang"] in ("verilog", "vhdl"):
         # 按共享线网将 boundary 和各子实例关联起来
         net_users: dict[str, list[tuple[str, str, str, str]]] = defaultdict(list)
         for pname, pinfo in port_map.items():
@@ -727,12 +1118,29 @@ def build_ir_fallback(
             for m in mods:
                 langs_seen.add(m["lang"])
             parsed_modules.extend(mods)
+        elif ext in (".vhd", ".vhdl"):
+            mods = parse_vhdl_file(f, rel)
+            if mods:
+                langs_seen.add("vhdl")
+                parsed_modules.extend(mods)
+        elif ext == ".py":
+            mods = parse_python_hdl_file(f, rel)
+            for m in mods:
+                langs_seen.add(m["lang"])
+            parsed_modules.extend(mods)
+        elif ext == ".bsv":
+            mods = parse_bsv_file(f, rel)
+            if mods:
+                langs_seen.add("bsv")
+                parsed_modules.extend(mods)
 
     if skipped_tests:
         warnings.append(f"已自动跳过 {len(skipped_tests)} 个测试/仿真文件（如需解析请直接指定单文件）")
 
     if not parsed_modules:
-        raise ValueError("未能从输入文件中解析出任何 Verilog/SystemVerilog/SpinalHDL/Chisel 模块。")
+        raise ValueError(
+            "未能从输入文件中解析出任何 Verilog/SV/SpinalHDL/Chisel/VHDL/Amaranth/MyHDL/BSV 模块。"
+        )
 
     modules_by_name: dict[str, dict[str, Any]] = {}
     for m in parsed_modules:

@@ -17,18 +17,33 @@ except ImportError:
 
 
 def find_headless_browser():
-    """查找本机可用的 Chromium / Edge / Chrome 可执行文件（用于无 Inkscape/rsvg 环境兜底）。"""
-    for name in ("msedge", "chrome", "chromium", "chromium-browser", "google-chrome"):
+    """跨平台（Windows / macOS / Linux）查找可用的 Chromium / Edge / Chrome 可执行文件。"""
+    for name in (
+        "msedge",
+        "microsoft-edge",
+        "microsoft-edge-stable",
+        "chrome",
+        "google-chrome",
+        "google-chrome-stable",
+        "chromium",
+        "chromium-browser",
+    ):
         found = shutil.which(name)
         if found:
             return found
-    win_candidates = [
+    platform_candidates = [
+        # Windows
         Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"),
         Path(r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"),
         Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
         Path(r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"),
+        # macOS
+        Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"),
+        Path("/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"),
+        Path("/Applications/Chromium.app/Contents/MacOS/Chromium"),
+        Path("/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"),
     ]
-    for p in win_candidates:
+    for p in platform_candidates:
         if p.is_file():
             return str(p)
     return None

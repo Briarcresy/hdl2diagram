@@ -1,6 +1,6 @@
 ---
 name: rtl2diagram
-description: 阅读并理解 Verilog / SystemVerilog / SpinalHDL / Chisel 源码，以硬件架构师与科学插画师的视角自主构思并绘制出版级硬件架构 SVG 图；适用于处理器核、SoC、AI 加速器、算术数据通路与外设控制器的架构概念图绘制。
+description: 阅读并理解 Verilog / SystemVerilog / SpinalHDL / Chisel / VHDL / Amaranth / MyHDL / Bluespec 源码，以硬件架构师与科学插画师的视角自主构思并绘制出版级硬件架构 SVG 图；全流程原生适配 Windows / macOS / Linux。
 ---
 
 # 出版级硬件架构图
@@ -21,7 +21,7 @@ description: 阅读并理解 Verilog / SystemVerilog / SpinalHDL / Chisel 源码
 
 ### 1. 读懂架构
 
-从顶层精读关键 RTL（含 Verilog/SV、SpinalHDL/Chisel 及混合 BlackBox 源码），顺着一条典型的数据流一路查到结果返回，核实实际配置与资源归属。面对陌生工程时，可借助[结构摘要](references/arch_ir_schema.md)定位源码（支持无 Verilator 降级与 `.scala` 解析）。参照[抽象指南](references/abstraction_guide.md#scope)，按实际结构的复杂程度决定展开深度和画布大小。
+从顶层精读关键 RTL（支持 Verilog/SV、SpinalHDL/Chisel、VHDL、Amaranth/MyHDL、Bluespec 及混合 BlackBox 源码），顺着一条典型的数据流一路查到结果返回，核实实际配置与资源归属。面对陌生工程时，可借助[结构摘要](references/arch_ir_schema.md)定位源码（跨平台自动路由 `pyslang` → `verilator` → 零依赖多语言解析器）。参照[抽象指南](references/abstraction_guide.md#scope)，按实际结构的复杂程度决定展开深度和画布大小。
 
 ### 2. 策划构图
 

@@ -19,11 +19,14 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
-HDL_EXTENSIONS = {".v", ".sv", ".scala"}
+HDL_EXTENSIONS = {".v", ".sv", ".scala", ".vhd", ".vhdl", ".bsv", ".py"}
+VERILOG_EXTENSIONS = {".v", ".sv"}
 
 
 def collect_files(inputs: list[str]) -> list[Path]:
-    """收集输入路径下的所有 .v / .sv / .scala 文件。"""
+    """收集输入路径下的所有 HDL 源文件（.v/.sv/.scala/.vhd/.vhdl/.bsv 及 Amaranth/MyHDL .py）。"""
+    from hdl_fallback_parser import is_hdl_python_file
+
     files: list[Path] = []
     for raw in inputs:
         p = Path(raw)
@@ -32,15 +35,15 @@ def collect_files(inputs: list[str]) -> list[Path]:
         if p.is_file():
             files.append(p.resolve())
         else:
-            files.extend(
-                sorted(
-                    f.resolve()
-                    for f in p.rglob("*")
-                    if f.suffix.lower() in HDL_EXTENSIONS
-                )
-            )
+            for f in sorted(p.rglob("*")):
+                ext = f.suffix.lower()
+                if ext not in HDL_EXTENSIONS or not f.is_file():
+                    continue
+                if ext == ".py" and not is_hdl_python_file(f):
+                    continue
+                files.append(f.resolve())
     if not files:
-        raise ValueError("未在输入路径中找到任何 .v、.sv 或 .scala 文件。")
+        raise ValueError("未在输入路径中找到任何支持的 HDL 源文件（.v/.sv/.scala/.vhd/.vhdl/.bsv 或 Amaranth/MyHDL .py）。")
     return files
 
 
@@ -380,25 +383,33 @@ def build_ir_raw(
     defines=(),
     backend: str = "auto",
 ) -> dict[str, Any]:
-    """执行完整解析流程并返回 ir_raw 字典（支持 Verilator 与纯 Python 降级/SpinalHDL/Chisel）。"""
+    """执行完整解析流程并返回 ir_raw 字典。
+
+    多语言与跨平台后端路由（Windows / macOS / Linux）：
+    - 纯 Verilog/SV（auto 模式）：pyslang (如已安装) → verilator (如已安装) → 内置纯 Python 降级解析器
+    - SpinalHDL / Chisel / VHDL / Amaranth / MyHDL / Bluespec（含混合 BlackBox）：内置多语言静态解析器
+    """
+    from hdl_fallback_parser import build_ir_fallback
+    from pyslang_backend import build_ir_pyslang, is_pyslang_available
+
     files = list(dict.fromkeys(collect_files(inputs)))
-    has_scala = any(f.suffix.lower() == ".scala" for f in files)
+    has_non_verilog = any(f.suffix.lower() not in VERILOG_EXTENSIONS for f in files)
+    has_pyslang = is_pyslang_available()
     has_verilator = shutil.which(verilator_bin) is not None
 
-    if backend == "verilator":
-        if has_scala:
-            raise ValueError("检测到 .scala (SpinalHDL/Chisel) 源文件，不能使用 --backend verilator，请改用 auto 或 fallback。")
-        if not has_verilator:
-            raise RuntimeError(f"未找到 Verilator 可执行文件：{verilator_bin}")
+    if backend in ("pyslang", "verilator") and has_non_verilog:
+        raise ValueError(
+            f"检测到非 Verilog/SV 源文件，不能使用 --backend {backend}，请改用 auto 或 fallback。"
+        )
+    if backend == "pyslang" and not has_pyslang:
+        raise RuntimeError("未安装 pyslang，请先运行 `pip install pyslang` 或改用 --backend auto。")
+    if backend == "verilator" and not has_verilator:
+        raise RuntimeError(f"未找到 Verilator 可执行文件：{verilator_bin}")
 
-    if backend == "fallback" or has_scala or (backend == "auto" and not has_verilator):
-        from hdl_fallback_parser import build_ir_fallback
-
+    if backend == "fallback" or has_non_verilog:
         extra_warnings: list[str] = []
-        if has_scala:
-            extra_warnings.append("检测到 Scala HDL (SpinalHDL/Chisel) 源码，使用内置静态解析器")
-        elif not has_verilator:
-            extra_warnings.append(f"未检测到 Verilator ({verilator_bin})，已自动降级为内置静态解析器")
+        if has_non_verilog:
+            extra_warnings.append("检测到多语言 HDL 源码，使用内置跨平台静态解析器")
         return build_ir_fallback(files, top_override=top_override, extra_warnings=extra_warnings)
 
     # 显式目录优先，随后按稳定顺序搜索源文件和头文件目录。
@@ -416,16 +427,45 @@ def build_ir_raw(
                     if p.suffix.lower() in {".vh", ".svh"}
                 )
             )
+    search_unique = list(dict.fromkeys(search))
+
+    # 1. 优先尝试 pyslang（Windows / macOS / Linux 原生高精度 Elaboration）
+    if backend == "pyslang" or (backend == "auto" and has_pyslang):
+        try:
+            return build_ir_pyslang(
+                files,
+                top_override=top_override,
+                incdirs=search_unique,
+                defines=defines,
+            )
+        except Exception as exc:
+            if backend == "pyslang":
+                raise
+            if not has_verilator:
+                return build_ir_fallback(
+                    files,
+                    top_override=top_override,
+                    extra_warnings=[f"pyslang 解析失败，已自动降级为内置静态解析器：{exc}"],
+                )
+
+    # 2. 次选 Verilator（无 pyslang 或显式指定 --backend verilator）
+    if not has_verilator:
+        return build_ir_fallback(
+            files,
+            top_override=top_override,
+            extra_warnings=[
+                f"未检测到 pyslang 或 Verilator ({verilator_bin})，已自动降级为内置静态解析器（可 pip install pyslang 获得精确展开）"
+            ],
+        )
+
     root = Path(os.path.commonpath([f.parent for f in files]))
     try:
         verilator_ver = get_verilator_version(verilator_bin)
         ast = run_verilator_json(
-            files, top_override, verilator_bin, dict.fromkeys(search), defines
+            files, top_override, verilator_bin, search_unique, defines
         )
     except RuntimeError as exc:
         if backend == "auto":
-            from hdl_fallback_parser import build_ir_fallback
-
             return build_ir_fallback(
                 files,
                 top_override=top_override,
@@ -784,7 +824,10 @@ def main(argv: list[str] | None = None) -> int:
         help="预处理宏定义，可重复",
     )
     parser.add_argument(
-        "inputs", metavar="路径", nargs="+", help="一个或多个 .v/.sv/.scala 文件或目录"
+        "inputs",
+        metavar="路径",
+        nargs="+",
+        help="一个或多个 HDL 文件或目录（支持 .v/.sv/.scala/.vhd/.vhdl/.bsv 及 Amaranth/MyHDL .py）",
     )
     parser.add_argument(
         "-o",
@@ -803,9 +846,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--backend",
-        choices=["auto", "verilator", "fallback"],
+        choices=["auto", "pyslang", "verilator", "fallback"],
         default="auto",
-        help="解析后端：auto（默认，优先 Verilator，无 Verilator 或遇 .scala 自动降级）、verilator、fallback",
+        help="解析后端：auto（默认，.v/.sv 优先 pyslang→verilator→fallback；其他 HDL 自动走内置解析器）",
     )
     parser.add_argument("--brief", action="store_true", help="按模块类型汇总端口与连接")
     parser.add_argument("--format", choices=["json", "md"], help="概览格式，默认 JSON")
