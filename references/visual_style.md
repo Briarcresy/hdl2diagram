@@ -75,18 +75,14 @@ SVG 的文件体积、行数与图元数均不设上限。根元素须声明 `xm
 <a id="proofing"></a>
 ## 渲染与校样
 
-对于密集阵列或多通道条带，可在临时目录中用 Python 计算重复坐标、文字余量与路径锚点。以下命令均在技能根目录下执行。
+对于密集阵列或多通道条带，可在临时目录中用 Python 计算重复坐标、文字余量与路径锚点。命令见 [SKILL.md](../SKILL.md) 的验证步骤。
 
 1. **运行 SVG 规范与几何检查**：
-   ```sh
-   python3 scripts/svg_check.py --svg arch.svg --english-only --warn-instance-names --bbox-check
-   ```
-   - 核查 XML 合法性、`viewBox`、ID 唯一性、无外链/脚本及纯英文文本。
+   - 检查 XML、命名空间、画布比例、白底、禁用元素及 ID 引用。白底检查只识别常见简单选择器。`--english-only` 筛查常见 CJK 字符，仍需人工核对英文。严格模式下，指定的边界检查若未执行也会返回失败。
+   - 若要核对文字是否出框，可给模块矩形设置 `id="core"`，给框内的 `text` 设置 `data-box="core"`。几何检查也会提示可能压字的水平或竖直细线（`line`）。复杂路径、箭头落点和标签归属仍需看图确认。
    - 若 `--warn-instance-names` 报出残留的 `u_*`、`*_inst` 或多下划线代码标识符（如 `rib_pc_addr_i`），或 `--bbox-check` 提示越界裁切、文字重叠，应立即定位修复；定稿前可追加 `--strict` 做严格复核。
 2. **渲染高 DPI PNG 与局部切片**：
-   ```sh
-   python3 scripts/export_png.py --svg arch.svg -o arch.png --dpi 200 --quadrants crops/
-   ```
+   - 可用 `--width 1000` 替代 `--dpi 200`，另存栏宽预览。
    - `--quadrants crops/` 会导出带交叠区域的四象限高清切片（`tl.png`、`tr.png`、`bl.png`、`br.png`）；针对高密度微架构区域，还可追加 `--crop x,y,w,h`（以整页 PNG 像素为单位，支持多次传入）导出 `arch_crop1.png` 等局部特写。
 3. **直接看图复核**（具备读图能力时必做；缺少读图工具时完成可用检查，并如实注明未目检）：
    使用读图工具亲自检视 `arch.png` 及 `crops/` 下的四象限切片，逐项核查：
