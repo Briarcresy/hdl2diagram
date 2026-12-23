@@ -1121,6 +1121,9 @@ def main(argv: list[str] | None = None) -> int:
         metavar="路径",
         help="Verilator 可执行文件路径（默认：verilator）",
     )
+    parser.add_argument(
+        "--from-ir", type=Path, help="从本次完整 IR 取摘要，不重复解析 RTL"
+    )
     parser.add_argument("--brief", action="store_true", help="按模块类型汇总端口与连接")
     parser.add_argument("--format", choices=["json", "md"], help="概览格式，默认 JSON")
     lists = set()
@@ -1133,24 +1136,44 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     if args.format == "md" and not args.brief:
         parser.error("Markdown 需要 --brief")
-    if not args.inputs:
+    if args.from_ir:
+        if (
+            not args.brief
+            or args.inputs
+            or lists
+            or args.define
+            or args.top
+            or args.incdir
+        ):
+            parser.error("--from-ir 仅配合 --brief 使用，不能另传 RTL 或修改配置")
+    elif not args.inputs:
         parser.error("需要至少一个源码路径或 -f 文件列表")
 
     try:
-        ir_raw = build_ir_raw(
-            args.inputs,
-            top_override=args.top,
-            verilator_bin=args.verilator,
-            incdirs=args.incdir,
-            defines=args.define,
-        )
+        if args.from_ir:
+            ir_raw = json.loads(args.from_ir.read_text(encoding="utf-8"))
+            if not isinstance(ir_raw, dict) or ir_raw.get("schema_version") not in (
+                "2.0",
+                "2.1",
+            ):
+                raise ValueError("请提供完整 IR，不支持已精简的摘要")
+            data = brief(ir_raw)
+        else:
+            ir_raw = build_ir_raw(
+                args.inputs,
+                top_override=args.top,
+                verilator_bin=args.verilator,
+                incdirs=args.incdir,
+                defines=args.define,
+            )
+            if args.brief:
+                data = brief(ir_raw)
     except Exception as exc:
         print(f"错误：{exc}", file=sys.stderr)
         return 1
 
     try:
         if args.brief:
-            data = brief(ir_raw)
             fmt = args.format or (
                 "md" if (args.output or "").lower().endswith(".md") else "json"
             )
@@ -1167,7 +1190,11 @@ def main(argv: list[str] | None = None) -> int:
         out_path = Path(args.output or "ir_raw.json")
         out_path.parent.mkdir(parents=True, exist_ok=True)
         if out_path.exists():
-            protected = lists.union(collect_files(args.inputs))
+            protected = (
+                {args.from_ir}
+                if args.from_ir
+                else lists.union(collect_files(args.inputs))
+            )
             if out_path.suffix.lower() in {".v", ".sv", ".vh", ".svh", ".f"} or any(
                 out_path.samefile(f) for f in protected
             ):
