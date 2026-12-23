@@ -56,7 +56,7 @@ python3 "$SKILL_DIR/scripts/parse_verilog.py" --top spi_host_core -I path/to/occ
 - `top_module` 是本次解析入口。`module_count` 包括模块和接口类型，不能直接当作芯片上的实例数。`scope_count` 是提取连接的作用域数。
 - `modules[*].children` 按原始类型统计直接子实例。同类型可能有不同参数或特殊连接。只有一个子实例时，还要检查外层是否改变数据、时序或协议。
 - `ports.*.examples` 仅列部分端口。完整列表查原始 IR 或源码。`parameters` 只含参数名，`parameter_values` 列出前端已求值的常量。`?` 表示未知位宽，非打包数组需另查维度。
-- `interfaces` 单列接口实例，`interface_ports` 记录接口形参和 modport。JSON 中的 `interface_bindings[作用域][接口实例名]` 按数组下标分别列出端点和成员方向。方向以端口所属模块为准，在模块边界按相反视角连线。仅在同一作用域、同一接口实例、同一成员上匹配驱动与接收端。
+- `interfaces` 单列接口实例，`interface_ports` 记录接口形参和 modport。JSON 中的 `interface_bindings[作用域][接口实例名]` 按数组下标分别列出端点和成员方向。方向以端口所属模块为准，在模块边界按相反视角连线。接口成员的局部赋值按展开后的实例路径记录，例如 `link[1].valid`。无法定位的跨层引用记录在 `scopes[模块].unresolved_refs` 中。仅在同一作用域、同一接口实例、同一成员上匹配驱动与接收端。
 - `complete` 只表示角色成员可解析。单端接口可能接入本地逻辑、宏展开的赋值或跨层通路，需查 RTL 确认另一端。未明确的方向不生成连线。Markdown 合并重复端口诊断，JSON 的 `parse_warnings` 保留明细。
 - `connections_summary` 按作用域、模块类型和方向汇总。`boundary` 表示当前模块边界。`signal_count` 是去重线网数，不能用来推算带宽或并行度。连接很多的单元可能是控制器，需核实是否真的转发数据。
 - `hints` 提示重复结构、单端接口和可能省略的时钟复位。`parse_warnings` 包含前端警告与结构提取诊断。优先核对重复定义、未解析的方向和多驱动。

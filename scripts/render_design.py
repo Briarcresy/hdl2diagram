@@ -157,6 +157,8 @@ def block_svg(parent, b, labels):
             color = {"unknown": "#ad5011", "nc": "#6b7280", "const": "#7951a7"}[
                 p["kind"]
             ]
+        if p.get("pending"):
+            color = "#ad5011"
         pg = put(g, "g", id="pin-" + pid, data_pin_id=pid, data_net_id=p["net"] or "")
         put(pg, "title").text = p["source"] or node["source"]
         # 即使信号名与端口同名，也保留一个可独立定位的可见端口名。
