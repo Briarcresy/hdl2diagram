@@ -10,7 +10,7 @@
 
 ## 1. 基础逻辑门
 
-逻辑门沿用 IEEE 符号中按轮廓区分功能的画法。全部为 **72 × 48**，输出均为 `(72,24)`。单输入接 `(0,24)`，双输入从上到下接 `(0,14)`、`(0,34)`。三态缓冲器的高有效使能接 `(34,48)`。
+逻辑门沿用 IEEE 符号中按轮廓区分功能的画法。全部为 **72 × 48**，输出均为 `(72,24)`。单输入接 `(0,24)`，双输入从上到下接 `(0,14)`、`(0,34)`。
 
 取反小圆的圆心为 `(58,24)`，半径 4。左端紧贴门体，输出从右端 `(62,24)` 引出。OR 的输入线止于凹弧，XOR 在其左侧再加一道平行弧，输入线穿过附加弧接到门体。
 
@@ -20,15 +20,6 @@
 <g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
   <polygon points="14,4 54,24 14,44"/>
   <path d="M0 24 H14 M54 24 H72"/>
-</g>
-```
-
-### Tri-state BUF · 三态缓冲器
-
-```svg
-<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <polygon points="14,4 54,24 14,44"/>
-  <path d="M0 24 H14 M54 24 H72 M34 34 V48"/>
 </g>
 ```
 
@@ -317,7 +308,7 @@ MUX 为 **64 × 80**，DEMUX 和 Arbiter 为 **64 × 64**。梯形的长边接�
 
 两种 FIFO 均为 **144 × 56**，写入端接 `(0,37)`，读出端接 `(144,37)`。异步队列的竖虚线区分读写时钟域，不表示存储容量对半分配。无需展开同步逻辑时，保留这条分界线和两侧域名即可。
 
-## 5. 存储器与检索
+## 5. 存储器与缓存
 
 均为 **144 × 80**。默认按端口合并地址、数据与控制信号。需要分开画读写通路时，按 RTL 增减引线。
 
@@ -328,8 +319,6 @@ MUX 为 **64 × 80**，DEMUX 和 Arbiter 为 **64 × 64**。梯形的长边接�
 | ROM | 只读地址 `(0,50)` | 读出数据 `(144,50)` |
 | RegFile | 写端口 `(0,22)`、`(0,58)`，读地址 `(52,0)`、`(92,0)` | 读数据 `(144,22)`、`(144,58)` |
 | Cache | 查询 `(0,50)` | 响应 `(144,50)` |
-| CAM | 检索键 `(0,50)` | 各行匹配位 `(144,32)`、`(144,50)`、`(144,68)` |
-| Tag Array | 组索引 `(0,50)` | 两路标签 `(144,37)`、`(144,63)` |
 
 ### SRAM · 单存储体
 
@@ -417,39 +406,6 @@ MUX 为 **64 × 80**，DEMUX 和 Arbiter 为 **64 × 64**。梯形的长边接�
 
 **Bank 按列分，Way 按行排。** 此处只展开一个组，横向每行是一条候选缓存行，`T` 表示标签。两种结构并存时，在每个 Bank 列内重复 Way 行。若展开命中选择，将各路标签比较结果送入选择逻辑，再由 MUX 输出命中行的数据。
 
-### CAM · 内容寻址存储器
-
-```svg
-<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <rect x="12" y="4" width="120" height="72"/>
-  <path d="M0 50 H24 M24 32 V68 M24 32 H42 M24 50 H42 M24 68 H42 M82 32 H95.5 M82 50 H95.5 M82 68 H95.5 M108.5 32 H144 M108.5 50 H144 M108.5 68 H144"/>
-  <path d="M12 23 H132 M42 23 V76 M82 23 V76 M42 41 H82 M42 59 H82" stroke-width="0.8"/>
-  <text x="72" y="18" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">CAM</text>
-  <circle cx="102" cy="32" r="6.5"/>
-  <circle cx="102" cy="50" r="6.5"/>
-  <circle cx="102" cy="68" r="6.5"/>
-  <path d="M99 30 H105 M99 34 H105 M99 48 H105 M99 52 H105 M99 66 H105 M99 70 H105"/>
-  <circle cx="24" cy="50" r="2" fill="currentColor"/>
-</g>
-```
-
-### Tag Array · 标签阵列
-
-```svg
-<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <rect x="12" y="4" width="120" height="72"/>
-  <path d="M0 50 H12 M132 37 H144 M132 63 H144"/>
-  <path d="M12 24 H132 M18 50 H132 M64 24 V76" stroke-width="0.8"/>
-  <text x="72" y="18" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Tag Array</text>
-  <text x="38" y="41" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Way 0</text>
-  <text x="38" y="67" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Way 1</text>
-  <text x="98" y="41" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Tag</text>
-  <text x="98" y="67" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Tag</text>
-</g>
-```
-
-CAM 用同一检索键并行比较各行。标签阵列先按组索引读出各路标签，再按实际结构外接比较器，与请求标签比较。只有在模块内部完成比较时，才将端口标成命中信号。
-
 ## 6. 处理单元与归约
 
 单次乘加用第 2 节的 MAC。要说明部分和存在哪里，展开一个 PE。要说明相邻 PE 如何复用数据，画阵列。若点积采用逐周期累加，保留反馈路径，避免误画成并行加法树。
@@ -491,20 +447,6 @@ CAM 用同一检索键并行比较各行。标签阵列先按组索引读出各�
 
 **144 × 144**。以 2 × 2 邻域展示逐级转发。A 沿行从 `x=0` 到 `144`，行中心为 `y=36,108`。B 沿列从 `y=0` 到 `144`，列中心为 `x=36,108`。这里只画操作数的传递，结果读出另接。若数据由共享总线广播，改用分支线。
 
-### Dot Product · 双路点积
-
-```svg
-<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <circle cx="32" cy="24" r="15"/>
-  <circle cx="32" cy="72" r="15"/>
-  <circle cx="88" cy="48" r="15"/>
-  <path d="M0 15 H20 M0 33 H20 M0 63 H20 M0 81 H20 M47 24 H60 L76 39 M47 72 H60 L76 57 M103 48 H120"/>
-  <path d="M26 18 L38 30 M26 30 L38 18 M26 66 L38 78 M26 78 L38 66 M80 48 H96 M88 40 V56" stroke-width="1.8"/>
-</g>
-```
-
-**120 × 96**。四个输入均在 `x=0`，沿 `y=15,33,63,81` 依次接 A₀、B₀、A₁、B₁。`(120,48)` 输出 A₀ × B₀ + A₁ × B₁。
-
 ### Adder Tree · 四输入归约树
 
 ```svg
@@ -517,11 +459,11 @@ CAM 用同一检索键并行比较各行。标签阵列先按组索引读出各�
 </g>
 ```
 
-**120 × 96**，锚点同点积。每一级将相邻两项合并。最大值归约可将各圆中的加号换成 `Max`。只有相邻级之间确有寄存器时才插入寄存器符号。
+**120 × 96**。四路输入接 `x=0`，纵坐标依次为 15、33、63、81，结果从 `(120,48)` 输出。每一级将相邻两项合并。最大值归约可将各圆中的加号换成 `Max`。只有相邻级之间确有寄存器时才插入寄存器符号。
 
 ## 7. 非线性算子
 
-均为 **96 × 48**，输入接 `(0,24)`，输出接 `(96,24)`。ReLU 和 exp 可逐元素计算。Softmax 在指定维度上归一化，输入与输出均表示一组数据。
+**96 × 48**，输入接 `(0,24)`，输出接 `(96,24)`。
 
 ### ReLU · 修正线性单元
 
@@ -534,28 +476,7 @@ CAM 用同一检索键并行比较各行。标签阵列先按组索引读出各�
 </g>
 ```
 
-### exp · 指数函数
-
-```svg
-<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <rect x="10" y="4" width="76" height="40"/>
-  <path d="M0 24 H10 M86 24 H96"/>
-  <path d="M17 34 C34 34 38 28 42 12" stroke-width="2"/>
-  <text x="63" y="28" text-anchor="middle" font-size="14" fill="currentColor" stroke="none">exp</text>
-</g>
-```
-
-### Softmax · 归一化指数函数
-
-```svg
-<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <rect x="10" y="4" width="76" height="40"/>
-  <path d="M0 24 H10 M86 24 H96"/>
-  <text x="48" y="28" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">Softmax</text>
-</g>
-```
-
-## 8. 位操作、编解码与比较选择
+## 8. 位操作与编解码
 
 均为 **96 × 48**。位段按标签拼接或截取。高低位顺序、符号位位置和位宽须与 RTL 一致。
 
@@ -618,15 +539,3 @@ CAM 用同一检索键并行比较各行。标签阵列先按组索引读出各�
 ```
 
 左侧 `x=0` 输入，右侧 `x=96` 输出。四线侧接 `y=9,19,29,39`，两线侧接 `y=16,32`。图示为独热码与二进制码的转换。涉及多请求竞争时，按实际功能标明优先编码或仲裁。
-
-### Compare & Select · 比较选择
-
-```svg
-<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-  <path d="M0 12 H12 M0 36 H12 M84 24 H96"/>
-  <rect x="12" y="4" width="72" height="40"/>
-  <text x="48" y="29" text-anchor="middle" font-size="14" fill="currentColor" stroke="none">Max</text>
-</g>
-```
-
-A、B 接 `(0,12)`、`(0,36)`，`(96,24)` 输出所选数据。取较小值时改标 `Min`。若输出只是判定结果，使用第 2 节的比较器。
