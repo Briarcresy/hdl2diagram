@@ -19,7 +19,7 @@ class Commands(CommandCase):
 
             def export(*args):
                 return run(
-                    "scripts/export_png.py",
+                    "scripts/cli.py", "visualization", "export",
                     "--svg",
                     FIX / "good.svg",
                     "-o",

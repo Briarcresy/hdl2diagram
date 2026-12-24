@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 CASES = Path(os.environ.get("HDL2DIAGRAM_CASES", os.environ.get("RTL2DIAGRAM_CASES", ROOT.parent / "tests")))
 sys.path.insert(0, str(ROOT / "scripts"))
-from parse_verilog import build_ir_raw  # noqa: E402
+from hdl2diagram.analysis.verilator import build_ir_raw  # noqa: E402
 
 
 def project(folder, top, defines=()):

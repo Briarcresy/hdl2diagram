@@ -17,11 +17,11 @@ class Commands(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.work = Path(tmp.name)
         src = ROOT / "tests/fixtures/structure/duplex.sv"
-        self.cli("parse_verilog", "--top", "duplex", src, "-o", "hardware.json")
+        self.cli("analysis verilog", "--top", "duplex", src, "-o", "hardware.json")
 
     def cli(self, name, *args, status=0):
         r = subprocess.run(
-            [sys.executable, ROOT / "scripts" / (name + ".py"), *args],
+            [sys.executable, ROOT / "scripts" / "cli.py", *name.split(), *args],
             cwd=self.work,
             text=True,
             capture_output=True,
@@ -31,28 +31,28 @@ class Commands(unittest.TestCase):
 
     def test_stages(self):
         ir = ["--ir", "hardware.json"]
-        self.cli("design_view", *ir, "-o", "view.json")
+        self.cli("organization design", *ir, "-o", "view.json")
         view = ["--view", "view.json"]
-        self.cli("render_design", *view, "-o", "design.svg")
+        self.cli("visualization schematic", *view, "-o", "design.svg")
         # 不允许覆盖已交付的图纸。
         original = (self.work / "design.svg").read_bytes()
-        self.cli("render_design", *view, "-o", "design.svg", status=2)
+        self.cli("visualization schematic", *view, "-o", "design.svg", status=2)
         self.assertEqual((self.work / "design.svg").read_bytes(), original)
         args = [*ir, *view, "--svg", "design.svg"]
         fast = json.loads(
-            self.cli("design_check", *args, "--skip-bbox", "--strict", status=1)
+            self.cli("validation design", *args, "--skip-bbox", "--strict", status=1)
         )
         self.assertEqual(fast["status"], "partial")
         self.assertEqual(fast["endpoints"], dict(total=6, bound=5, nc=1, unknown=0))
         if shutil.which("inkscape"):
             self.assertEqual(
-                json.loads(self.cli("design_check", *args, "--strict"))["status"],
+                json.loads(self.cli("validation design", *args, "--strict"))["status"],
                 "verified",
             )
         path = self.work / "design.svg"
         path.write_text(path.read_text().replace(">left<", ">wrong<", 1))
         self.assertEqual(
-            json.loads(self.cli("design_check", *args, "--skip-bbox", status=1))[
+            json.loads(self.cli("validation design", *args, "--skip-bbox", status=1))[
                 "status"
             ],
             "failed",
@@ -60,20 +60,20 @@ class Commands(unittest.TestCase):
 
     def test_book(self):
         args = ["--ir", "hardware.json", "--recursive", "--skip-bbox"]
-        report = json.loads(self.cli("design_book", *args, "-o", "book"))
+        report = json.loads(self.cli("collaboration book", *args, "-o", "book"))
         self.assertEqual(report["scopes"], 3)
         self.assertEqual(
-            report, json.loads(self.cli("design_book", *args, "--check", "book"))
+            report, json.loads(self.cli("validation book", *args, "--check", "book"))
         )
         self.assertEqual(
-            json.loads(self.cli("design_book", *args, "-o", "book", status=1))[
+            json.loads(self.cli("collaboration book", *args, "-o", "book", status=1))[
                 "status"
             ],
             "failed",
         )
         (self.work / "book" / "index.md").write_text("invalid")
         self.assertEqual(
-            json.loads(self.cli("design_book", *args, "--check", "book", status=1))[
+            json.loads(self.cli("validation book", *args, "--check", "book", status=1))[
                 "status"
             ],
             "failed",

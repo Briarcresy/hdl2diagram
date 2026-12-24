@@ -7,7 +7,7 @@ from cli_helpers import CommandCase, run, svg
 
 class Commands(CommandCase):
     def test_catalog(self):
-        r = run("scripts/symbols.py", "--list")
+        r = run("scripts/cli.py", "visualization", "symbols", "--list")
         self.check(
             "symbols: 列出至少 40 个图元",
             r.returncode == 0 and len(r.stdout.splitlines()) >= 40,
@@ -20,7 +20,7 @@ class Commands(CommandCase):
             {"Encoder", "Decoder", "Left Shift", "Right Shift"} <= names,
         )
         r = run(
-            "scripts/symbols.py",
+            "scripts/cli.py", "visualization", "symbols",
             "mux 2",
             "--x",
             "10",
@@ -36,12 +36,12 @@ class Commands(CommandCase):
             'id="m1"' in r.stdout and "translate(10 20) scale(2)" in r.stdout,
             r.stdout[:120],
         )
-        r = run("scripts/symbols.py", "no_such_symbol")
+        r = run("scripts/cli.py", "visualization", "symbols", "no_such_symbol")
         self.check("symbols: 未知符号返回错误", r.returncode == 1)
 
     def test_aliases(self):
         for alias in ("dff", "reg", "register", "flop", "pe", "PE"):
-            r = run("scripts/symbols.py", alias, "--info")
+            r = run("scripts/cli.py", "visualization", "symbols", alias, "--info")
             self.check(
                 alias,
                 r.returncode == 0
@@ -54,7 +54,7 @@ class Commands(CommandCase):
             ("mux n:1", "10、30、50、70"),
         ]:
             self.check(
-                name, expected in run("scripts/symbols.py", name, "--info").stdout
+                name, expected in run("scripts/cli.py", "visualization", "symbols", name, "--info").stdout
             )
 
     def test_labels(self):
@@ -71,14 +71,14 @@ class Commands(CommandCase):
             ("mac", ["MAC"]),
             ("alu", ["ALU"]),
         ]:
-            group = ET.fromstring(run("scripts/symbols.py", name).stdout)
+            group = ET.fromstring(run("scripts/cli.py", "visualization", "symbols", name).stdout)
             self.check(name + " 标签", [t.text for t in group.iter("text")] == labels)
         for symbol, labels, anchor in [
             ("Latch", ["D", "Q", "EN"], "(0,40)"),
             ("Pipeline Register", [], "(50,90)"),
             ("LUT", ["LUT"], "(116,39)"),
         ]:
-            result = run("scripts/symbols.py", symbol, "--info")
+            result = run("scripts/cli.py", "visualization", "symbols", symbol, "--info")
             group = ET.fromstring(result.stdout)
             self.check(
                 symbol + " 标签与锚点",
@@ -89,7 +89,7 @@ class Commands(CommandCase):
     def test_compare(self):
         for mode, label in zip(("eq", "ne", "lt", "le", "gt", "ge"), "=≠<≤>≥"):
             cmp_svg = ET.fromstring(
-                run("scripts/symbols.py", "cmp", "--compare", mode).stdout
+                run("scripts/cli.py", "visualization", "symbols", "cmp", "--compare", mode).stdout
             )
             self.check(
                 "比较器 " + mode,
@@ -97,79 +97,79 @@ class Commands(CommandCase):
                 and cmp_svg.find(".//circle") is not None,
             )
         multi = ET.fromstring(
-            run("scripts/symbols.py", "cmp", "--compare", "multi").stdout
+            run("scripts/cli.py", "visualization", "symbols", "cmp", "--compare", "multi").stdout
         )
         self.check(
             "比较器三路输出",
             multi.find(".//rect") is not None
             and [t.text for t in multi.iter("text")] == ["A > B", "A = B", "A < B"],
         )
-        selectable = run("scripts/symbols.py", "cmp", "--compare", "selectable").stdout
+        selectable = run("scripts/cli.py", "visualization", "symbols", "cmp", "--compare", "selectable").stdout
         self.check("比较器选择端", "M36 44 V48" in selectable and ">CMP<" in selectable)
         self.check(
             "其他图元拒绝比较条件",
-            run("scripts/symbols.py", "adder", "--compare", "eq").returncode != 0,
+            run("scripts/cli.py", "visualization", "symbols", "adder", "--compare", "eq").returncode != 0,
         )
 
     def test_mux(self):
         muxes = [
             line
-            for line in run("scripts/symbols.py", "--list").stdout.splitlines()
+            for line in run("scripts/cli.py", "visualization", "symbols", "--list").stdout.splitlines()
             if line.startswith("MUX")
         ]
         self.check("MUX 唯一条目", len(muxes) == 1)
         for n, alias in [(2, "mux 2:1"), (4, "mux n:1"), (8, None)]:
-            mux = run("scripts/symbols.py", "mux", "--inputs", str(n))
+            mux = run("scripts/cli.py", "visualization", "symbols", "mux", "--inputs", str(n))
             self.check(
                 f"MUX {n} 路输入",
                 mux.stdout.count("H17") == n
                 and (
-                    not alias or mux.stdout == run("scripts/symbols.py", alias).stdout
+                    not alias or mux.stdout == run("scripts/cli.py", "visualization", "symbols", alias).stdout
                 ),
             )
         self.check(
             "MUX 拒绝单路输入",
-            run("scripts/symbols.py", "mux", "--inputs", "1").returncode != 0,
+            run("scripts/cli.py", "visualization", "symbols", "mux", "--inputs", "1").returncode != 0,
         )
 
     def test_shapes(self):
-        sync = run("scripts/symbols.py", "sync fifo").stdout
-        async_fifo = run("scripts/symbols.py", "async fifo").stdout
+        sync = run("scripts/cli.py", "visualization", "symbols", "sync fifo").stdout
+        async_fifo = run("scripts/cli.py", "visualization", "symbols", "async fifo").stdout
         self.check(
             "FIFO 仅标签不同",
             "Sync FIFO" in sync
             and sync.replace("Sync FIFO", "Async FIFO") == async_fifo,
         )
-        left = run("scripts/symbols.py", "left shift").stdout
-        right = run("scripts/symbols.py", "right shift").stdout
+        left = run("scripts/cli.py", "visualization", "symbols", "left shift").stdout
+        right = run("scripts/cli.py", "visualization", "symbols", "right shift").stdout
         self.check(
             "移位方向",
             "L26 24" in left
             and "L46 24" in right
-            and run("scripts/symbols.py", "shifter").stdout == left,
+            and run("scripts/cli.py", "visualization", "symbols", "shifter").stdout == left,
         )
-        demux = run("scripts/symbols.py", "demux").stdout
+        demux = run("scripts/cli.py", "visualization", "symbols", "demux").stdout
         self.check(
             "DEMUX 镜像双输出",
             "17,18 47,2 47,78 17,62" in demux and demux.count("H64") == 2,
         )
-        four = run("scripts/symbols.py", "demux", "--outputs", "4").stdout
+        four = run("scripts/cli.py", "visualization", "symbols", "demux", "--outputs", "4").stdout
         self.check(
             "DEMUX 四输出兼容旧名称",
             four.count("H64") == 4
-            and four == run("scripts/symbols.py", "demux 1:n").stdout,
+            and four == run("scripts/cli.py", "visualization", "symbols", "demux 1:n").stdout,
         )
         self.check(
             "DEMUX 拒绝单路输出",
-            run("scripts/symbols.py", "demux", "--outputs", "1").returncode != 0,
+            run("scripts/cli.py", "visualization", "symbols", "demux", "--outputs", "1").returncode != 0,
         )
-        xbar = run("scripts/symbols.py", "xbar").stdout
+        xbar = run("scripts/cli.py", "visualization", "symbols", "xbar").stdout
         self.check(
             "Xbar 直通和交叉",
             xbar.count("<circle") == 4
             and "M23 20 H58 M23 44 H58 M23 20 L58 44 M23 44 L58 20" in xbar,
         )
-        ff = ET.fromstring(run("scripts/symbols.py", "dff").stdout).find(".//rect")
+        ff = ET.fromstring(run("scripts/cli.py", "visualization", "symbols", "dff").stdout).find(".//rect")
         self.check("D-FF 窄版", float(ff.get("width")) < float(ff.get("height")))
 
     def test_invalid(self):
@@ -180,13 +180,13 @@ class Commands(CommandCase):
             ("--color", "url(x)"),
         ]:
             self.check(
-                flag, run("scripts/symbols.py", "adder", flag, value).returncode != 0
+                flag, run("scripts/cli.py", "visualization", "symbols", "adder", flag, value).returncode != 0
             )
 
     def test_compose(self):
         with tempfile.TemporaryDirectory() as directory:
             r = run(
-                "scripts/symbols.py", "adder", "--x", "50", "--y", "50", "--id", "add1"
+                "scripts/cli.py", "visualization", "symbols", "adder", "--x", "50", "--y", "50", "--id", "add1"
             )
             sym = r.stdout
             self.check(

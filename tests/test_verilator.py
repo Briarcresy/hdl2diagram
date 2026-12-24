@@ -10,7 +10,7 @@ from cli_helpers import CommandCase, run, FIX
 class Commands(CommandCase):
     @unittest.skipUnless(shutil.which("verilator"), "缺少所需外部工具")
     def test_interfaces(self):
-        r = run("scripts/parse_verilog.py", "--brief", FIX / "interfaces.sv")
+        r = run("scripts/cli.py", "analysis", "verilog", "--brief", FIX / "interfaces.sv")
         data = json.loads(r.stdout)
         links = data["interface_bindings"]["top"]
         self.check(
@@ -32,7 +32,7 @@ class Commands(CommandCase):
             and any("未完全确认" in w for w in data["parse_warnings"]),
         )
         r = run(
-            "scripts/parse_verilog.py",
+            "scripts/cli.py", "analysis", "verilog",
             "--brief",
             "--format",
             "md",
@@ -46,7 +46,7 @@ class Commands(CommandCase):
     @unittest.skipUnless(shutil.which("verilator"), "缺少所需外部工具")
     def test_flags(self):
         r = run(
-            "scripts/parse_verilog.py", "--brief", "--format", "md", FIX / "pkg_order"
+            "scripts/cli.py", "analysis", "verilog", "--brief", "--format", "md", FIX / "pkg_order"
         )
         self.check(
             "parse_verilog: package 文件自动排前",
@@ -54,21 +54,21 @@ class Commands(CommandCase):
             r.stderr,
         )
 
-        r = run("scripts/parse_verilog.py", "--brief", FIX / "macro_top.sv")
+        r = run("scripts/cli.py", "analysis", "verilog", "--brief", FIX / "macro_top.sv")
         self.check(
             "parse_verilog: 缺宏时给出提示与原始报错",
             r.returncode == 1 and "-D" in r.stderr and "%Error" in r.stderr,
             r.stderr,
         )
 
-        r = run("scripts/parse_verilog.py", "--brief", "-f", FIX / "macro.f")
+        r = run("scripts/cli.py", "analysis", "verilog", "--brief", "-f", FIX / "macro.f")
         self.check(
             "parse_verilog: -f 文件列表带宏",
             r.returncode == 0 and "macro_top" in r.stdout,
             r.stderr,
         )
 
-        r = run("scripts/parse_verilog.py", "--brief", FIX / "two_tops.v")
+        r = run("scripts/cli.py", "analysis", "verilog", "--brief", FIX / "two_tops.v")
         self.check(
             "parse_verilog: 多顶层列出子实例数",
             r.returncode == 1 and "top_a" in r.stderr and "子实例" in r.stderr,
@@ -76,7 +76,7 @@ class Commands(CommandCase):
         )
 
         r = run(
-            "scripts/parse_verilog.py", "--brief", "--top", "top_a", FIX / "two_tops.v"
+            "scripts/cli.py", "analysis", "verilog", "--brief", "--top", "top_a", FIX / "two_tops.v"
         )
         self.check("parse_verilog: --top 生效", r.returncode == 0, r.stderr)
 
@@ -87,7 +87,7 @@ class Commands(CommandCase):
 
             def parse(*args):
                 return run(
-                    "scripts/parse_verilog.py", "--brief", "--format", "md", *args
+                    "scripts/cli.py", "analysis", "verilog", "--brief", "--format", "md", *args
                 )
 
             a, b, t = d / "config a.sv", d / "b.sv", d / "t.sv"
@@ -145,15 +145,15 @@ class Commands(CommandCase):
             )
 
     def test_missing_input(self):
-        self.check("无输入诊断", "至少一个" in run("scripts/parse_verilog.py").stderr)
+        self.check("无输入诊断", "至少一个" in run("scripts/cli.py", "analysis", "verilog").stderr)
 
     @unittest.skipUnless(shutil.which("verilator"), "缺少 Verilator")
     def test_entrypoint_parity(self):
         with tempfile.TemporaryDirectory() as directory:
             results = []
-            for script in ("parse_verilog", "parse_hdl"):
+            for script in ("analysis verilog", "analysis parse"):
                 path = Path(directory) / (script + ".json")
-                result = run(f"scripts/{script}.py", "-f", FIX / "macro.f", "-o", path)
+                result = run("scripts/cli.py", *script.split(), "-f", FIX / "macro.f", "-o", path)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 results.append(json.loads(path.read_text(encoding="utf-8")))
             legacy, unified = results

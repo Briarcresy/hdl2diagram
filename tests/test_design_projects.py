@@ -6,11 +6,11 @@ import tempfile
 import unittest
 
 from test_projects import project
-from design_book import build_book
-from design_check import audit
-from hdl2diagram.design_layout import layout
-from design_view import build_view
-from render_design import render
+from hdl2diagram.collaboration.book import build_book
+from hdl2diagram.validation.design import audit
+from hdl2diagram.visualization.layout import layout
+from hdl2diagram.organization.design import build_view
+from hdl2diagram.visualization.schematic import render
 
 
 class ProjectDrawings(unittest.TestCase):

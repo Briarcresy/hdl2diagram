@@ -16,7 +16,7 @@ def symbol(name="mux", n=2):
     return subprocess.check_output(
         [
             sys.executable,
-            S / "symbols.py",
+            S / "cli.py", "visualization", "symbols",
             name,
             option,
             str(n),
@@ -45,7 +45,7 @@ class SelectorTests(unittest.TestCase):
             r = subprocess.run(
                 [
                     sys.executable,
-                    S / "svg_check.py",
+                    S / "cli.py", "validation", "svg",
                     "--svg",
                     path,
                     "--strict",

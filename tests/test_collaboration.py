@@ -11,8 +11,9 @@ import tempfile
 import unittest
 
 from test_structure import ROOT
-from hdl2diagram import architecture_ir
-from hdl2diagram.rtl_snapshot import snapshot
+from hdl2diagram.organization import presentation
+from hdl2diagram.validation.architecture import check_coverage
+from hdl2diagram.analysis.snapshot import snapshot
 
 SCRIPTS = ROOT / "scripts"
 STAGES = ROOT / "tests/fixtures/structure/stages.sv"
@@ -36,12 +37,12 @@ def put(path, data):
 
 class ArchitectureTest(unittest.TestCase):
     def setUp(self):
-        self.view = example("architecture/architecture_ir")
+        self.view = example("organization/architecture_ir")
         self.request = {"scope": "stages", "job": self.view["job"]}
         self.sources = {STAGES.name: len(STAGES.read_bytes().splitlines())}
 
     def test_path_and_evidence(self):
-        architecture_ir.validate(self.view, self.request, self.sources)
+        presentation.validate(self.view, self.request, self.sources)
         for item, key, value in [
             ([], "job", "another"),
             ([], "scope", "another"),
@@ -64,17 +65,17 @@ class ArchitectureTest(unittest.TestCase):
                 for field in item:
                     target = target[field]
                 target[key] = value
-                architecture_ir.validate(view, self.request, self.sources)
+                presentation.validate(view, self.request, self.sources)
 
     def test_leaf_and_feedback(self):
         leaf = dict(self.view, blocks=self.view["blocks"][:1], links=[], main_path=[])
-        architecture_ir.validate(leaf, self.request, self.sources)
+        presentation.validate(leaf, self.request, self.sources)
         self.view["blocks"][0].update(count=2, shared_by=["pair2", "pair3"])
         self.view["links"][1]["to"] = "pair1"
-        architecture_ir.validate(self.view, self.request, self.sources)
+        presentation.validate(self.view, self.request, self.sources)
 
     def test_concepts_must_appear_on_the_drawing(self):
-        architecture_ir.check_coverage(self.view, SVG)
+        check_coverage(self.view, SVG)
         with tempfile.TemporaryDirectory() as work:
             f = Path(work) / "bad.svg"
             for old, new in [
@@ -87,7 +88,7 @@ class ArchitectureTest(unittest.TestCase):
             ]:
                 with self.subTest(new=new), self.assertRaises(ValueError):
                     f.write_text(SVG.read_text().replace(old, new))
-                    architecture_ir.check_coverage(self.view, f)
+                    check_coverage(self.view, f)
 
 
 class CollaborationTest(unittest.TestCase):
@@ -103,7 +104,7 @@ class CollaborationTest(unittest.TestCase):
 
     def script(self, script, *args, cwd=None, rc=0, env=None):
         result = subprocess.run(
-            [sys.executable, SCRIPTS / (script + ".py"), *args],
+            [sys.executable, SCRIPTS / "cli.py", *script.split(), *args],
             capture_output=True,
             text=True,
             cwd=cwd or self.root,
@@ -117,7 +118,7 @@ class CollaborationTest(unittest.TestCase):
     def call(self, cmd, *args, **kwargs):
         return json.loads(
             self.script(
-                "collaborate",
+                "collaboration",
                 cmd,
                 "--team",
                 self.team,
@@ -150,7 +151,7 @@ class CollaborationTest(unittest.TestCase):
     def test_three_distinct_producers(self):
         self.start()
         packet = self.root / "one" / P / "architecture"
-        put(packet / "out/architecture.json", dict(example("architecture/architecture_ir"),
+        put(packet / "out/architecture.json", dict(example("organization/architecture_ir"),
             job=read(packet / "in/request.json")["job"]))
         self.assertEqual(self.submit(packet, "analyst", rc=1)["status"], "blocked")
         self.submit(packet)
@@ -166,7 +167,7 @@ class CollaborationTest(unittest.TestCase):
         self.assertFalse(self.team.exists())
         self.start()
         packet = self.root / "one" / P / "architecture"
-        view = example("architecture/architecture_ir")
+        view = example("organization/architecture_ir")
         view.update(job=read(packet / "in/request.json")["job"])
         put(packet / "out/architecture.json", view)
         self.assertIn("协调者", self.submit(packet, "lead", rc=1)["error"])
@@ -195,7 +196,7 @@ class CollaborationTest(unittest.TestCase):
         )
         self.assertEqual(result["preferred_isolation"], "strict")
         packet = self.root / "one" / P / "architecture"
-        view = dict(example("architecture/architecture_ir"), job=result["job"])
+        view = dict(example("organization/architecture_ir"), job=result["job"])
         put(packet / "out/architecture.json", view)
         self.call(
             "submit", "--packet", packet, "--agent", "worker", "--isolation", "worktree"
@@ -221,7 +222,7 @@ class CollaborationTest(unittest.TestCase):
         )
 
     def architecture(self, packet, **fields):
-        view = example("architecture/architecture_ir")
+        view = example("organization/architecture_ir")
         view.update(job=read(packet / "in/request.json")["job"], **fields)
         put(packet / "out/architecture.json", view)
         return self.submit(packet)
@@ -419,7 +420,7 @@ class CollaborationTest(unittest.TestCase):
         if not shutil.which("verilator"):
             self.skipTest("缺少 Verilator")
         self.script(
-            "parse_verilog",
+            "analysis verilog",
             "--top",
             "stages",
             "--snapshot-root",
@@ -440,7 +441,7 @@ class CollaborationTest(unittest.TestCase):
             (arch / "in/hardware.json").read_bytes(),
         )
         self.script(
-            "design_view",
+            "organization design",
             "--ir",
             "in/hardware.json",
             "--scope",
@@ -456,7 +457,7 @@ class CollaborationTest(unittest.TestCase):
         schematic = self.root / "two" / D / "schematic"
         self.assertFalse((schematic / "in/hardware.json").exists())
         self.script(
-            "render_design",
+            "visualization schematic",
             "--view",
             "in/design/view.json",
             "-o",
@@ -478,7 +479,7 @@ class CollaborationTest(unittest.TestCase):
         structure = self.root / "one" / D / "structure"
         self.architecture(self.root / "one" / P / "architecture")
         self.script(
-            "design_view",
+            "organization design",
             "--ir",
             "in/hardware.json",
             "-o",
@@ -489,7 +490,7 @@ class CollaborationTest(unittest.TestCase):
         self.next_round("two")
         schematic = self.root / "two" / D / "schematic"
         self.script(
-            "render_design",
+            "visualization schematic",
             "--view",
             "in/design/view.json",
             "-o",
@@ -542,7 +543,7 @@ class CollaborationTest(unittest.TestCase):
         (self.rtl / "rtl.f").write_text("-f src/body.f\n")
         (src / "body.f").write_text("-D TEST -I . stages.sv\n")
         self.script(
-            "parse_verilog",
+            "analysis verilog",
             "--top",
             "stages",
             "--snapshot-root",
@@ -559,7 +560,7 @@ class CollaborationTest(unittest.TestCase):
         self.assertEqual(read(self.team / "request.json")["scope"], "stages.second")
         (src / "body.f").write_text("-f ../../forbidden.f\n")
         self.script(
-            "parse_verilog", "-f", self.rtl / "rtl.f", "--snapshot-root", self.rtl, rc=1
+            "analysis verilog", "-f", self.rtl / "rtl.f", "--snapshot-root", self.rtl, rc=1
         )
         self.assertEqual(self.call("next", rc=1)["status"], "blocked")
 
@@ -568,7 +569,7 @@ class CollaborationTest(unittest.TestCase):
         self.start(D, "--book", "--recursive", "--page-size", "2", raw=True)
         path = self.root / "one" / D / "structure"
         self.script(
-            "design_book",
+            "organization book",
             "--ir",
             "in/hardware.json",
             "--recursive",
@@ -583,7 +584,7 @@ class CollaborationTest(unittest.TestCase):
         self.next_round("two")
         path = self.root / "two" / D / "schematic"
         self.assertFalse((path / "in/hardware.json").exists())
-        self.script("design_book", "--view", "in/design/view.json", "-o", "out/book", cwd=path)
+        self.script("visualization book", "--view", "in/design/view.json", "-o", "out/book", cwd=path)
         for actor in ("analyst", "structure"):
             self.assertEqual(self.submit(path, actor, rc=1)["status"], "blocked")
         self.submit(path)
@@ -605,7 +606,7 @@ class CollaborationTest(unittest.TestCase):
         self.assertEqual(self.start(D, raw=True, rc=1)["status"], "blocked")
         self.assertFalse(self.team.exists())
         self.script(
-            "parse_verilog",
+            "analysis verilog",
             "--snapshot-root",
             self.rtl,
             STAGES,
@@ -616,7 +617,7 @@ class CollaborationTest(unittest.TestCase):
             rc=1,
         )
         self.script(
-            "parse_verilog",
+            "analysis verilog",
             "--snapshot-root",
             self.rtl,
             self.rtl,
