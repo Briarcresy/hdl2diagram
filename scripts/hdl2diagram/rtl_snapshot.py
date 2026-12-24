@@ -60,7 +60,7 @@ def snapshot(root):
                 f"快照应只含 RTL 及必要的编译输入，发现其他文件：{path.name}"
             )
         if path.suffix.lower() == ".py":
-            from .hdl_static import is_hdl_python_file
+            from .parsing.static.python_hdl import is_hdl_python_file
 
             if not is_hdl_python_file(path):
                 raise ValueError(f"快照中存在未识别为 HDL 的 Python 文件：{path.name}")

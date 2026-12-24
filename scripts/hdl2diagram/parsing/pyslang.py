@@ -4,6 +4,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+from ..hardware_ir import build_elaborated
+
 
 def _norm_dir(direction: Any) -> str:
     s = str(direction).lower()
@@ -51,7 +53,7 @@ def _iter_body_members(scope: Any, ast_mod: Any):
             yield member
 
 
-def build(files, args, rtl):
+def build(files, args):
     import pyslang as sl
     from pyslang import ast, syntax
 
@@ -235,17 +237,14 @@ def build(files, args, rtl):
         )
 
     visit(tops[0], 0)
-    rtl.annotate_timing(modules)
-    scopes = {k: rtl.derive_scope(v, modules, warnings) for k, v in modules.items()}
-    for module in modules.values():
-        for field in ("nets", "assigns", "unresolved_refs"):
-            del module[field]
-    return dict(
-        schema_version="2.1",
-        parser=dict(frontend="pyslang", version=sl.__version__),
-        config=dict(defines=args.define, incdirs=args.incdir),
-        top_module=tops[0].hierarchicalPath,
-        modules=modules,
-        scopes=scopes,
-        parse_warnings=warnings,
+    return build_elaborated(
+        modules,
+        tops[0].hierarchicalPath,
+        warnings,
+        frontend="pyslang",
+        version=sl.__version__,
+        defines=args.define,
+        incdirs=args.incdir,
+        files=files,
+        root=Path(os.path.commonpath([f.parent for f in files])),
     )

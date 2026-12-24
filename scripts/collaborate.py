@@ -18,7 +18,7 @@ if __package__:
         svg_check,
     )
     from .hdl2diagram.rtl_snapshot import snapshot_binding, digest, key_for, snapshot
-    from .parse_verilog import compute_canonical_digest
+    from .hdl2diagram.hardware_ir import compute_canonical_digest
 else:
     from hdl2diagram import architecture_ir
     import design_book
@@ -27,7 +27,7 @@ else:
     import svg_check
     from hdl2diagram import team_packets
     from hdl2diagram.rtl_snapshot import snapshot_binding, digest, key_for, snapshot
-    from parse_verilog import compute_canonical_digest
+    from hdl2diagram.hardware_ir import compute_canonical_digest
 
 
 FAILURES = (

@@ -12,10 +12,7 @@ def render_browser(svg, out, dpi, width):
         raise ValueError(
             "需要 Inkscape、rsvg-convert 或 Playwright 和 Chromium/Edge"
         ) from exc
-    if "." in __package__:
-        from .. import svg_check as check
-    else:
-        import svg_check as check
+    from . import svg_rules as check
     raw = svg.read_bytes()
     root = check.safe_root(raw)
     _, _, w, h = check.viewbox(root)

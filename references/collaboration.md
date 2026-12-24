@@ -139,4 +139,4 @@ python3 "$S/design_book.py" --lang "$LANG_ID" --ir in/hardware.json --scope "$SC
 python3 "$S/collaborate.py" next --team "$TEAM" --rtl "$RTL" --strict
 ```
 
-普通检查在 `blocked` 或 `revise` 时返回非零。严格检查要求所有分支都达到 `ready`。两种语言分别审查，按各分支的 `candidate` 提取终版并导出对应 PNG，按入口的四文件约定交付。`partial` 表示仍有未确认项、自动检查缺失或独立审查受限，列明 `limitations`，只作参考图。缺少独立报告时保留 `work`。若某位审查者报 `partial`，待缺少的条件补齐后，可按返回的待办仅补做该项审查。脚本只能检查交接件和身份记录，最终由协调者核实报告是否言之有据，再按[交付要求](../SKILL.md)答复。
+普通检查在 `blocked` 或 `revise` 时返回非零。严格检查要求所有分支都达到 `ready`。两种语言分别审查，按各分支的 `candidate` 提取终版并导出对应 PNG，按[交付约定](../SKILL.md#delivery)交付。`partial` 表示仍有未确认项、自动检查缺失或独立审查受限，列明 `limitations`，只作参考图。缺少独立报告时保留 `work`。若某位审查者报 `partial`，待缺少的条件补齐后，可按返回的待办仅补做该项审查。脚本只能检查交接件和身份记录，最终由协调者核实报告是否言之有据，再按[交付要求](../SKILL.md)答复。

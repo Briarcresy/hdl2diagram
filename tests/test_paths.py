@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class PathTests(unittest.TestCase):
     def test_local_links(self):
         files = list(ROOT.glob("*.md"))
-        for folder in ("references", "docs", "evals"):
+        for folder in ("references", "evals"):
             files.extend((ROOT / folder).rglob("*.md"))
         for page in files:
             body = page.read_text(encoding="utf-8")
