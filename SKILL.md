@@ -7,6 +7,8 @@ description: 根据 Verilog、SystemVerilog、VHDL、Chisel、SpinalHDL、Amaran
 
 ## 选择模式
 
+**被指定为解析子 Agent 时**，直接按[解析流程](references/collaboration.md#start)核实源码与配置，交回结果。不等待派工包，不再委派。
+
 **已收到角色派工单时**，直接按[角色职责](references/collaboration.md#roles)处理 `task.json` 指定的任务。只交回本角色的产物，不另行派工。
 
 用户指定的模式优先。只读对应指南，按任务需要查阅其中的专题。
@@ -24,15 +26,15 @@ description: 根据 Verilog、SystemVerilog、VHDL、Chisel、SpinalHDL、Amaran
 
 出图模式决定画什么，协作方式决定由谁完成。两者独立，优先遵守用户的选择和宿主的权限限制。
 
-- `multi-agent`（多 Agent）由主 Agent 按[协作流程](references/collaboration.md)调用真实的工作与审查 Agent。先读该流程，再做第 1 步。两种图复用同一次解析，各自完成视图、绘制和双人审查。
+- `multi-agent`（多 Agent）主 Agent 只负责协调和验收。先读[协作流程](references/collaboration.md)，从第 1 步起将 HDL 解析、视图组织、绘图、导出和审查交给子 Agent。解析、视图组织和绘图必须分别交给三个不同的子 Agent，另由两名不同的子 Agent 独立审查语义和视觉。两种图复用同一次解析，串行或返工也不得跨阶段兼任。
 - `single-agent`（单 Agent）由当前 Agent 按下文完成全流程和自检，无需派工包或书面审查报告。
 - `auto`（默认）只要宿主允许且能实际委派，就执行上述多 Agent 流程，单张小图也一样。按[隔离等级](references/collaboration.md#isolation)选用宿主可用的最高等级，依次为 `strict`、`worktree`、`logical`。仅支持逻辑隔离也须派工。并发受限时串行委派。
 
-仅当用户指定单 Agent 或宿主确实无法委派时才单独执行。后者须说明限制及未完成的独立审查。用户明确要求多 Agent 时，先完成可独立开展的工作，列出缺少的角色。不得把自检称为独立审查。
+仅在用户明确指定 `single-agent` 时由当前 Agent 独立制作。若宿主无法委派，说明受限环节和缺少的角色，保留已有成果，不自行接手解析、制作或审查。不得把自检称为独立审查。
 
 ## 1. 核实 HDL 源码和配置
 
-先区分原始 HDL 和生成的 RTL。展示图从源码理解设计意图，再用同一配置的生成结果核对数量、位宽与连接。设计图以展开后的 Verilog/SV 为准。只有生成器、VHDL 或 BSV 时，可画展示图；若用户要设计图，请索取对应的生成结果。不要自行执行生成器。见[多 HDL 分析](references/hardware_ir.md#backends)和[Windows 操作](references/windows.md)。
+先区分原始 HDL 和生成的 RTL。展示图从源码理解设计意图，再用同一配置的生成结果核对数量、位宽与连接。设计图以展开后的 Verilog/SV 为准。只有生成器、VHDL 或 BSV 时，可画展示图；若用户要设计图，请索取对应的生成结果。不要自行执行生成器。见[多 HDL 分析](references/hardware_ir.md#backends)和[运行环境](references/environment.md)。
 
 确认顶层、文件列表、参数覆盖、编译宏和实际生效的分支。两种模式都须忠于 RTL。源码或配置变化后重新解析，不能仅凭结构摘要值判断行为是否变化。
 
@@ -58,7 +60,7 @@ python3 "$SKILL_DIR/scripts/parse_hdl.py" --brief --format md --top TOP -f files
 python3 "$SKILL_DIR/scripts/parse_hdl.py" --from-ir "$RUN/hardware.json" --brief --format md
 ```
 
-遇到诊断按[解析指南](references/hardware_ir.md#troubleshooting)补全配置。外部工具默认限时 180 秒，复杂工程可调整环境变量 `HDL2DIAGRAM_TIMEOUT`（秒）。
+遇到诊断按[解析指南](references/hardware_ir.md#troubleshooting)补全配置。
 
 ## 2. 组织视图
 
@@ -75,12 +77,13 @@ python3 "$SKILL_DIR/scripts/parse_hdl.py" --from-ir "$RUN/hardware.json" --brief
 - 设计图用 `design_check.py` 对照完整 IR 核对图纸，按原尺寸放大检查端口和网名。
 - 展示图按[校样步骤](references/presentation_mode.md#review)推演正常操作与边界情况，运行 `svg_check.py`，按论文栏宽或投影尺寸检查渲染结果。
 
-运行 `scripts/doctor.py` 可检查环境。无 Inkscape 时仅粗估边界，注明未完成精确校验。整图可用 Inkscape、rsvg-convert 或 Playwright 驱动的 Edge/Chromium，裁剪需要 Pillow 或 Inkscape。
+缺少工具时，按[环境指南](references/environment.md)检查依赖，注明未完成的校验。
 
+<a id="delivery"></a>
 ## 4. 交付
 
 每张图默认交付四个文件，中文、英文各一份可编辑 SVG 和一份 PNG。按 `TOP.MODE.zh.svg`、`TOP.MODE.zh.png`、`TOP.MODE.en.svg`、`TOP.MODE.en.png` 命名，MODE 取 `design` 或 `presentation`。两种模式都要时各四份，图册按页执行。用户明确限定语言或格式时按其要求缩减。
 
 两版共用 RTL 配置、架构、连线和配色。分别翻译标题、功能说明、图例与线注，保留标准缩写、数值、位宽和设计图中的原始 RTL 标识符。按字长微调排版，分别校验 SVG，从对应终版导出 PNG，检查中文缺字、裁切和重叠。不得用改名副本充当翻译。逐项链接四份成图，缺项说明原因。
 
-单页双语图可用 [deliver.py](references/windows.md) 统一检查并导出。说明图纸范围、主要源码、配置、校验与目检结果，列出未确认项。多 Agent 交付前核对[每个分支的审查结论](references/collaboration.md#finish)，如实列明未完成的核验。临时 IR、派工包和校样切片等无需随图交付。
+单页双语图可用 [deliver.py](references/environment.md#delivery) 统一检查并导出。说明图纸范围、主要源码、配置、校验与目检结果，列出未确认项。多 Agent 交付前核对[每个分支的审查结论](references/collaboration.md#finish)，如实列明未完成的核验。临时 IR、派工包和校样切片等无需随图交付。

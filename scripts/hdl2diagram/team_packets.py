@@ -101,8 +101,29 @@ def authors(records, output, hash_value):
     return agents
 
 
+STAGES = {
+    "analysis": "analysis",
+    "structure": "view",
+    "architecture": "view",
+    "schematic": "drawing",
+    "illustration": "drawing",
+    "semantic": "semantic",
+    "visual": "visual",
+}
+
+
+def check_roles(records):
+    """同一任务内，跨模式和返工轮次均按宿主身份隔离阶段。"""
+    assigned = {}
+    for record in records:
+        agent = record["agent"]
+        stage = STAGES[record["role"]]
+        if assigned.setdefault(agent, stage) != stage:
+            raise ValueError("解析、视图组织、绘图、语义审查和视觉审查须由不同的子 Agent 承担")
+
+
 def submit(
-    packet, team, job, branches, agent, records, review_roles, isolation="logical"
+    packet, team, job, branches, agent, records, isolation="logical"
 ):
     """按当前待办反查目标路径。只接收指定产物，不信任工作端提供的路径和身份。"""
     if (
@@ -119,15 +140,7 @@ def submit(
     else:
         raise ValueError("派工单与当前待办不符，可能已回收或上游已更新")
     role, output = assignment["role"], assignment["output"]
-    if any(
-        r["agent"] == agent and ((role in review_roles) != (r["role"] in review_roles))
-        for r in records
-    ):
-        raise ValueError("本次任务的制作与审查须由不同 Agent 承担")
-    if role in review_roles and any(
-        r["agent"] == agent and r["role"] != role for r in records
-    ):
-        raise ValueError("语义与视觉审查须由不同 Agent 承担")
+    check_roles([*records, {"agent": agent, "role": role}])
     out = packet / "out"
     src = out / Path(output).name
     if out.is_symlink() or not out.is_dir() or list(out.iterdir()) != [src]:

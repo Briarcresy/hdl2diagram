@@ -18,7 +18,7 @@ if __package__:
         svg_check,
     )
     from .hdl2diagram.rtl_snapshot import snapshot_binding, digest, key_for, snapshot
-    from .parse_verilog import compute_canonical_digest
+    from .hdl2diagram.hardware_ir import compute_canonical_digest
 else:
     from hdl2diagram import architecture_ir
     import design_book
@@ -27,7 +27,7 @@ else:
     import svg_check
     from hdl2diagram import team_packets
     from hdl2diagram.rtl_snapshot import snapshot_binding, digest, key_for, snapshot
-    from parse_verilog import compute_canonical_digest
+    from hdl2diagram.hardware_ir import compute_canonical_digest
 
 
 FAILURES = (
@@ -47,6 +47,8 @@ REVIEWS = {"semantic": ("normal", "corner"), "visual": ("overview", "detail")}
 
 
 def init(args, source_key, sources):
+    if not args.coordinator or args.coordinator == args.agent:
+        raise ValueError("请提供协调者的真实 ID，并将解析委派给不同的子 Agent")
     if args.book and args.mode == "presentation":
         raise ValueError("--book 只用于设计图")
     if (args.recursive or args.page_size is not None) and not args.book:
@@ -85,7 +87,8 @@ def init(args, source_key, sources):
         if args.scope and args.scope != top and not args.scope.startswith(top + "."):
             raise ValueError("作用域须从顶层开始")
     request = dict(
-        version="team/1",
+        version="team/2",
+        coordinator=args.coordinator,
         nonce=secrets.token_hex(8),
         mode=args.mode,
         goal=args.goal,
@@ -124,7 +127,8 @@ def load_job(team, source_key):
     req = design_view.read_json(team / "request.json")
     job = req.pop("job")
     if (
-        req.get("version") != "team/1"
+        req.get("version") != "team/2"
+        or not req.get("coordinator")
         or job != key_for(req)
         or req.get("mode") not in (*MODES, "both")
     ):
@@ -159,8 +163,7 @@ def check_presentation(request, view, path):
 
 def check_design(raw, view, path, request):
     if request["book"]:
-        pages = design_book.build_book(raw, scope=request["scope"], **request["book"])
-        result = design_book.inspect_book(pages, path)
+        result = design_book.inspect_book(view, path)
     else:
         result = design_check.audit(raw, view, path)
     issues = (
@@ -265,34 +268,36 @@ def branch(team, req, raw, sources, mode, records):
     inputs = ["RTL"] + (["hardware.json"] if raw else [])
     view_file = "design/view.json" if design else "presentation/architecture.json"
     organize = task("structure" if design else "architecture", inputs, view_file)
-    view = None
-    if not book:
-        path = team / view_file
-        if not path.exists():
-            return dict(status="work", tasks=[organize])
-        try:
-            view = design_view.read_json(path)
-            if design:
-                if view != design_view.build_view(raw, req["scope"]):
-                    raise ValueError("设计视图与本次作用域或配置不符")
-            else:
-                architecture_ir.validate(view, req, sources)
-            team_packets.authors(records, view_file, digest(path.read_bytes()))
-        except FAILURES as exc:
-            return dict(
-                status="revise",
-                stage="view",
-                error=str(exc),
-                tasks=[repair(team, organize, str(exc))],
+    path = team / view_file
+    if not path.exists():
+        return dict(status="work", tasks=[organize])
+    try:
+        view = design_view.read_json(path)
+        if design:
+            expected = (
+                design_book.build_book(raw, scope=req["scope"], **book)
+                if book else design_view.build_view(raw, req["scope"])
             )
-        inputs.append(view_file)
+            if view != expected:
+                raise ValueError("设计视图与本次作用域或配置不符")
+        else:
+            architecture_ir.validate(view, req, sources)
+        team_packets.authors(records, view_file, digest(path.read_bytes()))
+    except FAILURES as exc:
+        return dict(
+            status="revise",
+            stage="view",
+            error=str(exc),
+            tasks=[repair(team, organize, str(exc))],
+        )
+    inputs.append(view_file)
 
     # 更改视图即换用新的绘图目录，旧图不会误入下一轮。
     version = key_for(req["job"], mode, view)
     candidate = f"{mode}/{version}/" + ("book" if book else "diagram.svg")
     draw = task(
         "schematic" if design else "illustration",
-        ["hardware.json" if book else view_file],
+        [view_file],
         candidate,
     )
     path = team / candidate
@@ -324,7 +329,7 @@ def branch(team, req, raw, sources, mode, records):
         sources,
     )
     if result.get("stage") in ("view", "drawing"):
-        assignment = organize if result["stage"] == "view" and not book else draw
+        assignment = organize if result["stage"] == "view" else draw
         result["tasks"] = [repair(team, assignment, result["findings"], previous=True)]
     return result
 
@@ -353,7 +358,12 @@ def inspect(args):
     preferred = req.get("preferred_isolation", "logical")
     modes = MODES if req["mode"] == "both" else [req["mode"]]
     records = team_packets.receipts(team, req["job"])
+    team_packets.check_roles(records)
     team_packets.authors(records, "request.json", req["job"])
+    if any(r["agent"] == req["coordinator"] for r in records) or (
+        args.command == "submit" and args.agent == req["coordinator"]
+    ):
+        raise ValueError("协调者只负责派工与验收，不能提交解析、制作或审查产物")
     branches = {m: branch(team, req, raw, sources, m, records) for m in modes}
     # 共享的解析结论一旦被推翻，两份图都需要以新任务为准。
     for failed in branches.values():
@@ -375,7 +385,6 @@ def inspect(args):
             branches,
             args.agent,
             records,
-            REVIEWS,
             args.isolation,
         )
     status = next(
@@ -418,6 +427,9 @@ def main():
     intake = sub.add_parser("submit", help="按宿主确认的身份回收一份当前派工结果")
     intake.add_argument(
         "--packet", type=Path, required=True, help="单个角色的派工包根目录"
+    )
+    start.add_argument(
+        "--coordinator", type=str.strip, required=True, help="主 Agent 的实际宿主 ID"
     )
     for cmd in (start, intake):
         cmd.add_argument(

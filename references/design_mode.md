@@ -4,11 +4,11 @@
 
 当前作用域内显式实例化的位操作模块（如 `sign_extend`）也要保留实例名、模块类型和端口连接。直接写在端口绑定中的拼接或截取按原表达式核对，不另造实例。
 
-[多 Agent 协作](collaboration.md#roles)时，结构整理者从同一份 Hardware IR 生成 Design IR，绘图者只读取 Design IR。图册由 `design_book.py` 在内部逐页组织视图。下文命令供单 Agent 连续执行，协作时按派工单替换输入和输出路径。
+[多 Agent 协作](collaboration.md#roles)时，结构整理者从同一份 Hardware IR 生成 Design IR，绘图者只读取 Design IR。图册由结构整理者用 `design_book.py --save-view` 交出分页视图，绘图者用 `--view` 读取，无需接触完整 IR。下文命令供单 Agent 连续执行，协作时按派工单替换输入和输出路径。
 
 ## 单层互联图
 
-以下示例要求严格校验通过。缺少 Inkscape 或存在待核实项时，先核对诊断。可用[双语交付命令](windows.md)保留部分核对结论，明确告知用户范围。
+以下示例要求严格校验通过。缺少 Inkscape 或存在待核实项时，先核对诊断。可用[双语交付命令](environment.md#delivery)保留部分核对结论，明确告知用户范围。
 
 先执行[技能入口](../SKILL.md)中的完整解析命令。省略 `--scope` 时画顶层。仅当用户指定子层时才加该选项，用完整实例路径，例如 `--scope 'top.lane[1].dst'`，保留父层给出的参数。不要用特化后的内部类型名代替实例名。
 

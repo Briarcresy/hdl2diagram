@@ -10,11 +10,11 @@ import tempfile
 
 if __package__:
     from .design_check import check, inventory
-    from .design_view import build_view, read_json, resolve
+    from .design_view import build_view, create_file, read_json, resolve
     from .render_design import render
 else:
     from design_check import check, inventory
-    from design_view import build_view, read_json, resolve
+    from design_view import build_view, create_file, read_json, resolve
     from render_design import render
 
 
@@ -206,25 +206,39 @@ def publish(pages, directory, bbox=True, lang="en"):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lang", choices=("en", "zh"), default="en")
-    parser.add_argument("--ir", required=True, type=Path)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--ir", type=Path)
+    source.add_argument("--view", type=Path, help="从已核实的分页视图绘制图册")
     parser.add_argument("--scope", help="完整实例路径，默认顶层")
     parser.add_argument(
         "--recursive", action="store_true", help="逐实例展开全部子层，默认只画当前层"
     )
     parser.add_argument(
-        "--page-size", type=int, default=32, help="每页图元上限，模块框不会拆开"
+        "--page-size", type=int, help="每页图元上限，模块框不会拆开"
     )
     group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--save-view", type=Path, help="只生成分页视图")
     group.add_argument("-o", "--output", type=Path, help="新建图册目录")
     group.add_argument("--check", type=Path, help="重新核对已有目录，不写文件")
     parser.add_argument("--skip-bbox", action="store_true")
     parser.add_argument("--strict", action="store_true")
     args = parser.parse_args()
     try:
-        pages = build_book(
-            read_json(args.ir), args.scope, args.recursive, args.page_size
-        )
-        if args.check:
+        if args.view:
+            if not args.output or args.scope or args.recursive or args.page_size is not None:
+                parser.error("--view 仅与 -o 配合，分页参数由结构整理者确定")
+            pages = read_json(args.view)
+            if not isinstance(pages, list) or not pages:
+                raise ValueError("请提供非空分页视图")
+        else:
+            pages = build_book(
+                read_json(args.ir), args.scope, args.recursive,
+                args.page_size if args.page_size is not None else 32,
+            )
+        if args.save_view:
+            create_file(args.save_view, json.dumps(pages, ensure_ascii=False, indent=2))
+            report = dict(status="organized", pages=len(pages))
+        elif args.check:
             report = inspect_book(pages, args.check, not args.skip_bbox)
         else:
             report = publish(pages, args.output, not args.skip_bbox, lang=args.lang)

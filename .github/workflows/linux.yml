@@ -1,0 +1,22 @@
+name: Linux HDL
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends inkscape fonts-noto-cjk
+          python -m pip install "pyslang>=11,<12" Pillow verilator==5.54.0
+          root=$(python -c 'import pathlib, verilator; print(pathlib.Path(verilator.__file__).parent)')
+          echo "VERILATOR_ROOT=$root" >> "$GITHUB_ENV"
+          echo "$root/bin" >> "$GITHUB_PATH"
+      - run: verilator --version
+      - run: python tests/run_tests.py
