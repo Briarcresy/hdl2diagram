@@ -8,7 +8,7 @@
 - **忠于 RTL**：功能、层级、配置、资源归属、互联与信号流向均须有源码依据。无法确认的细节应省略，必要的假设在图外说明。
 - **只画架构**：图中只呈现硬件结构、层级归属、关键配置及数据与控制通路。将关键条件和规格就近标注，不附测试激励、示例波形、行为表、伪代码或说明段落，也不在图内重复图注。
 - **零代码噪音**：用硬件架构术语命名，保留必要的标准协议名称和关键规格。除用户明确要求保留的标识外，图内不出现 RTL 实例名、内部线网名、编译宏、工具生成的标识符或文件路径。
-- **图内全英文**：除非用户明确指定其他语言，标题、标签、参数和图例均使用简洁、准确的英文。
+- **分语言出图**：中文版用自然的中文硬件术语，英文版全英文。两版分开绘制，参数值和标准缩写保持一致。
 - **不限制 SVG 复杂度**：不人为限制文件体积、代码行数或图元数量。按架构复杂程度安排画布，不为缩短代码牺牲必要细节、视觉层次、留白或可编辑性。
 - **跨渲染器兼容**：遵守[通用 SVG 规范](../SKILL.md#svg-rules)，使用显式 `viewBox`、纯白背景矩形和标准 SVG 图元，禁用 DOCTYPE、滤镜、HTML、脚本及外部依赖。
 
@@ -57,12 +57,17 @@ python3 "$SKILL_DIR/scripts/symbols.py" "sync fifo" --x 120 --y 80 --scale 1.2 -
 
 **再查冗余。** 遮住副标，确认主路径仍能读通。删掉无关探针、重复标题、空壳层级和代码标识符。若必须依靠图底长句才能解释一条线，先调整走线、端点或分支标签。
 
-**最后检查成图。** 下例使用默认英文与概念标签。用户明确指定其他语言或 RTL 标注时，只去掉对应的 `--english-only` 或 `--warn-instance-names`。
+**最后检查成图。** 从同一架构视图绘制两版 SVG。只对英文版启用 `--english-only`。用户明确要求 RTL 标注时去掉 `--warn-instance-names`。
 
 ```sh
 RUN=${RUN:-$(mktemp -d)}
-python3 "$SKILL_DIR/scripts/svg_check.py" --svg TOP.presentation.svg --english-only --warn-instance-names --bbox-check --strict
-python3 "$SKILL_DIR/scripts/export_png.py" --svg TOP.presentation.svg -o "$RUN/preview.png" --dpi 200 --quadrants "$RUN/crops"
+for lang in zh en; do
+  base="TOP.presentation.$lang"
+  flag=""
+  if [ "$lang" = en ]; then flag=--english-only; fi
+  python3 "$SKILL_DIR/scripts/svg_check.py" --svg "$base.svg" $flag --warn-instance-names --bbox-check --strict || exit 1
+  python3 "$SKILL_DIR/scripts/export_png.py" --svg "$base.svg" -o "$base.png" --dpi 200 --quadrants "$RUN/crops-$lang" || exit 1
+done
 ```
 
-按[目检清单](visual_style.md#proofing)先看目标尺寸下的全图，再看高清局部。修正后重新检查。脚本通过只能说明已检查的项目符合要求，不能证明硬件语义正确。若用户需要 PNG，另按目标尺寸导出交付版。
+按[目检清单](visual_style.md#proofing)先看目标尺寸下的全图，再看高清局部。修正后重新检查。脚本通过只能说明已检查的项目符合要求，不能证明硬件语义正确。

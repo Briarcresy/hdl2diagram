@@ -16,6 +16,7 @@ if __package__:
     from .design_layout import port_text, signal_kind
     from .design_legend import (
         GROUPS,
+        chinese_labels,
         MARKS,
         PAGES,
         PALETTE,
@@ -30,6 +31,7 @@ else:
     from design_layout import port_text, signal_kind
     from design_legend import (
         GROUPS,
+        chinese_labels,
         MARKS,
         PAGES,
         PALETTE,
@@ -91,6 +93,7 @@ class Drawing:
         self.root = root
         self.errors = errors
         self.ids = {e.get("id"): e for e in root.iter() if e.get("id")}
+        self.labels_zh = chinese_labels(view) if self.root.get("lang") == "zh" else {}
         self.points = {}
         self.pins = {}
         self.labels = set()
@@ -105,6 +108,7 @@ class Drawing:
 
     def text(self, key, expected, box=None):
         el = self.require(key, "text")
+        expected = self.labels_zh.get(key, expected)
         actual = "".join(el.itertext())
         if actual != expected:
             self.errors.append(f"{key} 文字不符，预期 {expected}，实际 {actual}")

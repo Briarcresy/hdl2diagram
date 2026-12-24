@@ -187,7 +187,7 @@ def inspect_book(pages, directory, bbox=True):
     )
 
 
-def publish(pages, directory, bbox=True):
+def publish(pages, directory, bbox=True, lang="en"):
     if directory.exists():
         raise FileExistsError(f"请另选尚不存在的目录：{directory}")
     directory.parent.mkdir(parents=True, exist_ok=True)
@@ -195,7 +195,7 @@ def publish(pages, directory, bbox=True):
         stage = Path(tmp) / "book"
         stage.mkdir()
         for v in pages:
-            (stage / filename(v["page"])).write_text(render(v), encoding="utf-8")
+            (stage / filename(v["page"])).write_text(render(v, lang=lang), encoding="utf-8")
         (stage / "index.md").write_text(index(pages), encoding="utf-8")
         report = inspect_book(pages, stage, bbox)
         if report["status"] != "failed":
@@ -205,6 +205,7 @@ def publish(pages, directory, bbox=True):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--lang", choices=("en", "zh"), default="en")
     parser.add_argument("--ir", required=True, type=Path)
     parser.add_argument("--scope", help="完整实例路径，默认顶层")
     parser.add_argument(
@@ -223,8 +224,10 @@ def main():
         pages = build_book(
             read_json(args.ir), args.scope, args.recursive, args.page_size
         )
-        action = inspect_book if args.check else publish
-        report = action(pages, args.check or args.output, not args.skip_bbox)
+        if args.check:
+            report = inspect_book(pages, args.check, not args.skip_bbox)
+        else:
+            report = publish(pages, args.output, not args.skip_bbox, lang=args.lang)
     except (ValueError, KeyError, OSError, AttributeError, TypeError) as exc:
         report = dict(status="failed", errors=[str(exc)])
     print(json.dumps(report, ensure_ascii=False))

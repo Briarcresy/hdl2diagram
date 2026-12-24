@@ -10,6 +10,7 @@ if __package__:
     from .design_layout import layout, lines, port_text, side, signal_kind
     from .design_legend import (
         GROUPS,
+        chinese_labels,
         MARKS,
         PAGES,
         PALETTE,
@@ -23,6 +24,7 @@ else:
     from design_layout import layout, lines, port_text, side, signal_kind
     from design_legend import (
         GROUPS,
+        chinese_labels,
         MARKS,
         PAGES,
         PALETTE,
@@ -397,7 +399,7 @@ def legend(root, width, top, columns, paged):
         text(group, "key-pages", PAGES, 36, y + 34, 13, SLATE)
 
 
-def render(view, fixed=()):
+def render(view, fixed=(), lang="en"):
     if not isinstance(fixed, (list, tuple)) or not all(
         isinstance(group, list) and all(isinstance(name, str) for name in group)
         for group in fixed
@@ -520,6 +522,12 @@ def render(view, fixed=()):
         "#a44915" if issue_count else SLATE,
         anchor="end",
     )
+    root.set("lang", lang)
+    if lang == "zh":
+        labels = chinese_labels(view)
+        for el in root.iter():
+            if el.get("id") in labels:
+                el.text = labels[el.get("id")]
     return ET.tostring(root, encoding="unicode") + "\n"
 
 
@@ -531,11 +539,12 @@ def main():
         default=[],
         help='从左至右固定部分实例位置，如 \'[["u_in"],["u_out"]]\'',
     )
+    parser.add_argument("--lang", choices=("en", "zh"), default="en")
     parser.add_argument("--view", required=True, type=Path)
     parser.add_argument("-o", "--output", type=Path, required=True)
     args = parser.parse_args()
     try:
-        create_file(args.output, render(read_json(args.view), args.columns))
+        create_file(args.output, render(read_json(args.view), args.columns, args.lang))
     except (ValueError, OSError, KeyError, TypeError, AttributeError) as e:
         parser.error(str(e))
 

@@ -1,6 +1,6 @@
 ---
 name: rtl2diagram
-description: 根据 Verilog 或 SystemVerilog RTL 绘制可编辑 SVG。设计模式用于编写和审查 RTL，逐实例核对模块类型、端口与信号接线。展示模式用于论文、报告和 PPT，提炼硬件架构与数据通路。支持单 Agent 绘图和多 Agent 分工、独立审图。Use for RTL schematics, module instance and port connectivity diagrams, or publication-quality hardware architecture figures.
+description: 根据 Verilog 或 SystemVerilog RTL 绘制中英文架构图，每种语言交付可编辑 SVG 和 PNG。设计模式用于编写和审查 RTL，逐实例核对模块类型、端口与信号接线。展示模式用于论文、报告和 PPT，提炼硬件架构与数据通路。支持单 Agent 绘图和多 Agent 分工、独立审图。Use for RTL schematics, module instance and port connectivity diagrams, or publication-quality hardware architecture figures.
 ---
 
 # RTL 设计图与展示图
@@ -61,7 +61,7 @@ python3 "$SKILL_DIR/scripts/parse_verilog.py" --from-ir "$RUN/hardware.json" --b
 ## 2. 组织视图
 
 - **设计图**按完整实例路径展开，保留父层端口和所有直接子实例。区分直连、常量、表达式、未接和未知绑定，不从摘要反推接线。按[单层互联图或图册流程](references/design_mode.md)生成图纸。
-- **展示图**先读[六条硬性要求](references/presentation_mode.md#presentation-rules)。从源码追踪主路径，决定展开、合并和省略哪些细节。采用架构术语，默认英文，隐藏内部标识符。按[展示图流程](references/presentation_mode.md#architecture)自主构图。
+- **展示图**先读[六条硬性要求](references/presentation_mode.md#presentation-rules)。从源码追踪主路径，决定展开、合并和省略哪些细节。采用中英文对应的架构术语，隐藏内部标识符。按[展示图流程](references/presentation_mode.md#architecture)自主构图。
 
 先确定要表达的内容，再安排位置。信息不足时回查源码，布局拥挤时调整分区和走线，不可为美观改变连接。
 
@@ -77,4 +77,8 @@ python3 "$SKILL_DIR/scripts/parse_verilog.py" --from-ir "$RUN/hardware.json" --b
 
 ## 4. 交付
 
-默认用 `TOP.design.svg` 与 `TOP.presentation.svg` 区分两种图。按用户要求交付 SVG 或 PNG。说明图纸范围、主要源码、配置、校验与目检结果，列出未确认项。多 Agent 交付前核对[每个分支的审查结论](references/collaboration.md#finish)，如实列明未完成的核验。临时 IR、派工包和校样切片等无需随图交付。
+每张图默认交付四个文件，中文、英文各一份可编辑 SVG 和一份 PNG。按 `TOP.MODE.zh.svg`、`TOP.MODE.zh.png`、`TOP.MODE.en.svg`、`TOP.MODE.en.png` 命名，MODE 取 `design` 或 `presentation`。两种模式都要时各四份，图册按页执行。用户明确限定语言或格式时按其要求缩减。
+
+两版共用 RTL 配置、架构、连线和配色。分别翻译标题、功能说明、图例与线注，保留标准缩写、数值、位宽和设计图中的原始 RTL 标识符。按字长微调排版，分别校验 SVG，从对应终版导出 PNG，检查中文缺字、裁切和重叠。不得用改名副本充当翻译。逐项链接四份成图，缺项说明原因。
+
+说明图纸范围、主要源码、配置、校验与目检结果，列出未确认项。多 Agent 交付前核对[每个分支的审查结论](references/collaboration.md#finish)，如实列明未完成的核验。临时 IR、派工包和校样切片等无需随图交付。
