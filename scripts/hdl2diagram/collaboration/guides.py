@@ -72,8 +72,8 @@ ROLES = {
     "schematic": ("drawing", "work commands inspect", "book verification delivery"),
     "illustration": (
         "drawing",
-        "work rules ids drawing type density",
-        "depth composition patterns color routing symbols examples geometry proofing delivery",
+        "work rules examples ids drawing type density",
+        "depth composition patterns color routing symbols geometry proofing delivery",
     ),
     "semantic": ("review", "work review", "query hardware"),
     "visual": ("review", "work review proofing", "type geometry"),

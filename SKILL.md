@@ -45,7 +45,7 @@ description: 根据 Verilog、SystemVerilog、VHDL、Chisel、SpinalHDL、Amaran
 ## 2. 组织视图
 
 - **设计图**按完整实例路径展开，保留父层端口和所有直接子实例。区分直连、常量、表达式、未接和未知绑定，不从摘要反推接线。按[单层互联图或图册流程](references/design_mode.md)生成图纸。
-- **展示图**先读[展示图硬性要求](references/presentation_mode.md#presentation-rules)。按所绘范围的复杂度、主题和最终阅读尺寸[选择展示层级](references/organization/abstraction.md#scope)。小设计画清内部机制，大设计突出分区、共享关系和主路径。优先尝试[分层放大](references/organization/patterns.md#zoom-plan)，局部没有新增信息时采用单幅图。采用中英文对应的架构术语，隐藏内部标识符。按[展示图流程](references/presentation_mode.md#architecture)自主构图。
+- **展示图**每次动笔前，绘图者必须逐张打开并查看[全部参考图](references/visualization/examples.md)至少一次，是否借鉴由绘图者自行决定。先读[展示图硬性要求](references/presentation_mode.md#presentation-rules)。按所绘范围的复杂度、主题和最终阅读尺寸[选择展示层级](references/organization/abstraction.md#scope)。小设计画清内部机制，大设计突出分区、共享关系和主路径。优先尝试[分层放大](references/organization/patterns.md#zoom-plan)，局部没有新增信息时采用单幅图。采用中英文对应的架构术语，隐藏内部标识符。按[展示图流程](references/presentation_mode.md#architecture)自主构图。
 
 先确定要表达的内容，再安排位置。信息不足时回查源码，布局拥挤时调整分区和走线，不可为美观改变连接。
 

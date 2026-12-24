@@ -66,4 +66,4 @@
 
 遮住副标，缩小后检查能否从总览定位到被展开的单元，并区分放大关系和电气连接。若某个共享缓存被画进每个核心，回到上层修正归属。
 
-需要比较实际版面时，按问题选择一张[参考图](../visualization/examples.md)。端口与回路安排见[布线指南](../visualization/routing.md#ports)。
+看完全部参考图后，如需比较实际版面，可按问题回看相关[参考图](../visualization/examples.md)。端口与回路安排见[布线指南](../visualization/routing.md#ports)。
