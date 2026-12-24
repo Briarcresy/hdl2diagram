@@ -1,0 +1,167 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 1144" data-section="2. 算术、移位与比较" color="#162f47" font-family="Arial, sans-serif">
+<rect width="720" height="1144" fill="white"/>
+<defs>
+<g id="adder" data-name="Adder" data-name-zh="加法器" data-width="72" data-height="48" data-inputs="0,12;0,36" data-outputs="72,24">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <circle cx="36" cy="24" r="20"/>
+  <path d="M0 12 H20 M0 36 H20 M56 24 H72"/>
+  <path d="M27 24 H45 M36 15 V33" stroke-width="2"/>
+</g>
+</g>
+<g id="subtractor" data-name="Subtractor" data-name-zh="减法器" data-width="72" data-height="48" data-inputs="0,12;0,36" data-outputs="72,24">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <circle cx="36" cy="24" r="20"/>
+  <path d="M0 12 H20 M0 36 H20 M56 24 H72"/>
+  <path d="M27 24 H45" stroke-width="2"/>
+</g>
+</g>
+<g id="multiplier" data-name="Multiplier" data-name-zh="乘法器" data-width="72" data-height="48" data-inputs="0,12;0,36" data-outputs="72,24">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <circle cx="36" cy="24" r="20"/>
+  <path d="M0 12 H20 M0 36 H20 M56 24 H72"/>
+  <path d="M29 17 L43 31 M29 31 L43 17" stroke-width="2"/>
+</g>
+</g>
+<g id="divider" data-name="Divider" data-name-zh="除法器" data-width="72" data-height="48" data-inputs="0,12;0,36" data-outputs="72,24">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <circle cx="36" cy="24" r="20"/>
+  <path d="M0 12 H20 M0 36 H20 M56 24 H72"/>
+  <path d="M27 24 H45" stroke-width="2"/>
+  <g fill="currentColor" stroke="none">
+    <circle cx="36" cy="16" r="2"/>
+    <circle cx="36" cy="32" r="2"/>
+  </g>
+</g>
+</g>
+<g id="mac" data-name="MAC" data-name-zh="乘加器（A × B + C）" data-width="72" data-height="48" data-inputs="0,12;0,36;36,48" data-outputs="72,24">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <circle cx="36" cy="24" r="20"/>
+  <path d="M0 12 H20 M0 36 H20 M56 24 H72 M36 44 V48"/>
+  <text x="36" y="28" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">MAC</text>
+</g>
+</g>
+<g id="alu" data-name="ALU" data-name-zh="算术逻辑单元" data-width="72" data-height="60" data-inputs="0,14;0,46" data-outputs="72,30">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <polygon points="20,2 52,20 52,40 20,58 20,39 27,30 20,21"/>
+  <path d="M0 14 H20 M0 46 H20 M52 30 H72"/>
+  <text x="39.5" y="33.5" text-anchor="middle" font-size="10" fill="currentColor" stroke="none">ALU</text>
+</g>
+</g>
+<g id="left-shift" data-name="Left Shift" data-name-zh="左移器" data-width="72" data-height="48" data-inputs="0,24;36,48" data-outputs="72,24">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <circle cx="36" cy="24" r="20"/>
+  <path d="M0 24 H16 M36 44 V48 M56 24 H72"/>
+  <path d="M34 17 L26 24 34 31 M45 17 L37 24 45 31" stroke-width="2"/>
+</g>
+</g>
+<g id="right-shift" data-name="Right Shift" data-name-zh="右移器" data-width="72" data-height="48" data-inputs="0,24;36,48" data-outputs="72,24">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <circle cx="36" cy="24" r="20"/>
+  <path d="M0 24 H16 M36 44 V48 M56 24 H72"/>
+  <path d="M38 17 L46 24 38 31 M27 17 L35 24 27 31" stroke-width="2"/>
+</g>
+</g>
+<g id="comparator" data-name="Comparator" data-name-zh="比较器" data-width="72" data-height="48" data-inputs="0,12;0,36" data-outputs="72,24">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <circle cx="36" cy="24" r="20"/>
+  <path d="M0 12 H20 M0 36 H20 M56 24 H72"/>
+  <text x="36" y="28" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">CMP</text>
+</g>
+</g>
+<g id="comparator-eq" data-name="Comparator" data-name-zh="相等" data-width="72" data-height="48" data-inputs="0,12;0,36" data-outputs="72,24" data-variant="eq">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <circle cx="36" cy="24" r="20"/>
+  <path d="M0 12 H20 M0 36 H20 M56 24 H72"/>
+  <text x="36" y="30" text-anchor="middle" font-size="18" fill="currentColor" stroke="none">=</text>
+</g>
+</g>
+<g id="comparator-ne" data-name="Comparator" data-name-zh="不等" data-width="72" data-height="48" data-inputs="0,12;0,36" data-outputs="72,24" data-variant="ne">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <circle cx="36" cy="24" r="20"/>
+  <path d="M0 12 H20 M0 36 H20 M56 24 H72"/>
+  <text x="36" y="30" text-anchor="middle" font-size="18" fill="currentColor" stroke="none">≠</text>
+</g>
+</g>
+<g id="comparator-lt" data-name="Comparator" data-name-zh="小于" data-width="72" data-height="48" data-inputs="0,12;0,36" data-outputs="72,24" data-variant="lt">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <circle cx="36" cy="24" r="20"/>
+  <path d="M0 12 H20 M0 36 H20 M56 24 H72"/>
+  <text x="36" y="30" text-anchor="middle" font-size="18" fill="currentColor" stroke="none">&lt;</text>
+</g>
+</g>
+<g id="comparator-le" data-name="Comparator" data-name-zh="小于等于" data-width="72" data-height="48" data-inputs="0,12;0,36" data-outputs="72,24" data-variant="le">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <circle cx="36" cy="24" r="20"/>
+  <path d="M0 12 H20 M0 36 H20 M56 24 H72"/>
+  <text x="36" y="30" text-anchor="middle" font-size="18" fill="currentColor" stroke="none">≤</text>
+</g>
+</g>
+<g id="comparator-gt" data-name="Comparator" data-name-zh="大于" data-width="72" data-height="48" data-inputs="0,12;0,36" data-outputs="72,24" data-variant="gt">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <circle cx="36" cy="24" r="20"/>
+  <path d="M0 12 H20 M0 36 H20 M56 24 H72"/>
+  <text x="36" y="30" text-anchor="middle" font-size="18" fill="currentColor" stroke="none">&gt;</text>
+</g>
+</g>
+<g id="comparator-ge" data-name="Comparator" data-name-zh="大于等于" data-width="72" data-height="48" data-inputs="0,12;0,36" data-outputs="72,24" data-variant="ge">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <circle cx="36" cy="24" r="20"/>
+  <path d="M0 12 H20 M0 36 H20 M56 24 H72"/>
+  <text x="36" y="30" text-anchor="middle" font-size="18" fill="currentColor" stroke="none">≥</text>
+</g>
+</g>
+<g id="comparator-multi" data-name="Comparator" data-name-zh="三路输出" data-width="72" data-height="48" data-inputs="0,12;0,36" data-outputs="72,10;72,24;72,38" data-variant="multi">
+<g fill="none" stroke="currentColor" stroke-width="1.2">
+  <rect x="12" y="2" width="48" height="44"/>
+  <path d="M0 12 H12 M0 36 H12 M60 10 H72 M60 24 H72 M60 38 H72"/>
+  <g fill="currentColor" stroke="none" text-anchor="middle" font-size="11">
+    <text x="36" y="14">A &gt; B</text>
+    <text x="36" y="28">A = B</text>
+    <text x="36" y="42">A &lt; B</text>
+  </g>
+</g>
+</g>
+<g id="comparator-selectable" data-name="Comparator" data-name-zh="可配置" data-width="72" data-height="48" data-inputs="0,12;0,36" data-outputs="72,24" data-control="36,48" data-variant="selectable">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <circle cx="36" cy="24" r="20"/>
+  <path d="M0 12 H20 M0 36 H20 M56 24 H72"/>
+  <text x="36" y="28" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">CMP</text>
+<path d="M36 44 V48"/></g>
+</g>
+</defs>
+<text x="24" y="36" font-size="20" font-weight="bold" fill="#162f47">2. 算术、移位与比较</text>
+<use xlink:href="#adder" transform="translate(120 118) scale(1.6) translate(-36 -24)"/>
+<text x="120" y="207" font-size="15" text-anchor="middle" fill="#162f47">Adder · 加法器</text>
+<use xlink:href="#subtractor" transform="translate(360 118) scale(1.6) translate(-36 -24)"/>
+<text x="360" y="207" font-size="15" text-anchor="middle" fill="#162f47">Subtractor · 减法器</text>
+<use xlink:href="#multiplier" transform="translate(600 118) scale(1.6) translate(-36 -24)"/>
+<text x="600" y="207" font-size="15" text-anchor="middle" fill="#162f47">Multiplier · 乘法器</text>
+<use xlink:href="#divider" transform="translate(120 298) scale(1.6) translate(-36 -24)"/>
+<text x="120" y="387" font-size="15" text-anchor="middle" fill="#162f47">Divider · 除法器</text>
+<use xlink:href="#mac" transform="translate(360 298) scale(1.6) translate(-36 -24)"/>
+<text x="360" y="387" font-size="15" text-anchor="middle" fill="#162f47">MAC · 乘加器</text>
+<use xlink:href="#alu" transform="translate(600 298) scale(1.6) translate(-36 -30)"/>
+<text x="600" y="387" font-size="15" text-anchor="middle" fill="#162f47">ALU · 算术逻辑单元</text>
+<use xlink:href="#left-shift" transform="translate(120 478) scale(1.6) translate(-36 -24)"/>
+<text x="120" y="567" font-size="15" text-anchor="middle" fill="#162f47">Left Shift · 左移器</text>
+<use xlink:href="#right-shift" transform="translate(360 478) scale(1.6) translate(-36 -24)"/>
+<text x="360" y="567" font-size="15" text-anchor="middle" fill="#162f47">Right Shift · 右移器</text>
+<use xlink:href="#comparator" transform="translate(600 478) scale(1.6) translate(-36 -24)"/>
+<text x="600" y="567" font-size="15" text-anchor="middle" fill="#162f47">Comparator · 比较器</text>
+<use xlink:href="#comparator-eq" transform="translate(120 658) scale(1.6) translate(-36 -24)"/>
+<text x="120" y="747" font-size="15" text-anchor="middle" fill="#162f47">EQ · 相等</text>
+<use xlink:href="#comparator-ne" transform="translate(360 658) scale(1.6) translate(-36 -24)"/>
+<text x="360" y="747" font-size="15" text-anchor="middle" fill="#162f47">NE · 不等</text>
+<use xlink:href="#comparator-lt" transform="translate(600 658) scale(1.6) translate(-36 -24)"/>
+<text x="600" y="747" font-size="15" text-anchor="middle" fill="#162f47">LT · 小于</text>
+<use xlink:href="#comparator-le" transform="translate(120 838) scale(1.6) translate(-36 -24)"/>
+<text x="120" y="927" font-size="15" text-anchor="middle" fill="#162f47">LE · 小于等于</text>
+<use xlink:href="#comparator-gt" transform="translate(360 838) scale(1.6) translate(-36 -24)"/>
+<text x="360" y="927" font-size="15" text-anchor="middle" fill="#162f47">GT · 大于</text>
+<use xlink:href="#comparator-ge" transform="translate(600 838) scale(1.6) translate(-36 -24)"/>
+<text x="600" y="927" font-size="15" text-anchor="middle" fill="#162f47">GE · 大于等于</text>
+<use xlink:href="#comparator-multi" transform="translate(120 1018) scale(1.6) translate(-36 -24)"/>
+<text x="120" y="1107" font-size="15" text-anchor="middle" fill="#162f47">MULTI · 三路输出</text>
+<use xlink:href="#comparator-selectable" transform="translate(360 1018) scale(1.6) translate(-36 -24)"/>
+<text x="360" y="1107" font-size="15" text-anchor="middle" fill="#162f47">SELECTABLE · 可配置</text>
+</svg>

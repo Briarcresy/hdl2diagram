@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""按名称从 references/drawing/symbol_library.md 提取硬件符号的 SVG 片段。
+"""按名称从 assets/symbols/ 提取硬件符号的 SVG 片段。
 
 示例：
   python3 scripts/symbols.py --list
@@ -10,12 +10,12 @@
 import argparse
 import math
 import xml.etree.ElementTree as ET
-from xml.sax.saxutils import escape, quoteattr
+from xml.sax.saxutils import quoteattr
 from pathlib import Path
 import re
 import sys
 
-LIBRARY = Path(__file__).resolve().parent.parent / "references" / "drawing" / "symbol_library.md"
+LIBRARY = Path(__file__).resolve().parent.parent / "assets" / "symbols"
 RELATIONS = {"eq": "=", "ne": "≠", "lt": "<", "le": "≤", "gt": ">", "ge": "≥"}
 ALIASES = {
     "cmp": "comparator",
@@ -48,7 +48,7 @@ ALIASES = {
 }
 
 
-def load(path=LIBRARY):
+def _legacy(path):
     """解析符号库，返回 [(标题, 简称, 分节说明, SVG, 符号说明)]。"""
     text = path.read_text(encoding="utf-8")
     sections = re.split(r"^## ", text, flags=re.M)[1:]
@@ -96,22 +96,46 @@ def find(items, query):
     raise KeyError("匹配到多个符号：" + "；".join(h[1] for h in hits))
 
 
+def _assets(path):
+    files = path.glob("*.svg") if path.is_dir() else [path]
+    for file in files:
+        root = ET.parse(file).getroot()
+        for el in root.iter():
+            el.tag = el.tag.removeprefix("{http://www.w3.org/2000/svg}")
+        for group in root.findall("defs/g"):
+            yield root.attrib["data-section"], group
+
+
+def _ports(group):
+    fields = []
+    for attr, title in (("inputs", "输入"), ("outputs", "输出"), ("control", "控制")):
+        points = group.get("data-" + attr)
+        if points:
+            fields.append(title + " " + "、".join(f"({p})" for p in points.split(";")))
+    return "，".join(fields)
+
+
+def load(path=LIBRARY, variant=None):
+    """从分类 SVG 读取图元。显式指定旧版 Markdown 时仍支持原格式。"""
+    if path.suffix == ".md":
+        return _legacy(path)
+    items = []
+    for section, group in _assets(path):
+        name = group.attrib["data-name"]
+        if group.get("data-variant") != (variant if name == "Comparator" else None):
+            continue
+        title = name + " · " + group.attrib["data-name-zh"]
+        size = f'{group.attrib["data-width"]} × {group.attrib["data-height"]}'
+        svg = ET.tostring(group[0], encoding="unicode").strip()
+        items.append((title, name, section, svg, size, _ports(group)))
+    if not items:
+        raise ValueError(f"未找到图元：{path}")
+    return sorted(items, key=lambda item: int(item[2].split(".")[0]))
+
+
 def comparator_variant(svg, mode):
-    if mode == "multi":
-        return """<g fill="none" stroke="currentColor" stroke-width="1.2">
-  <rect x="12" y="2" width="48" height="44"/>
-  <path d="M0 12 H12 M0 36 H12 M60 10 H72 M60 24 H72 M60 38 H72"/>
-  <g fill="currentColor" stroke="none" text-anchor="middle" font-size="11">
-    <text x="36" y="14">A &gt; B</text>
-    <text x="36" y="28">A = B</text>
-    <text x="36" y="42">A &lt; B</text>
-  </g>
-</g>"""
-    if mode == "selectable":
-        return svg.replace("</g>", '<path d="M36 44 V48"/></g>', 1)
-    return svg.replace('y="28"', 'y="30"').replace('font-size="12"', 'font-size="18"').replace(
-        ">CMP</text>", f">{escape(RELATIONS[mode])}</text>"
-    )
+    """兼容已有的图集生成调用。"""
+    return find(load(variant=mode), "cmp")[3]
 
 
 def render(svg, x, y, scale, color, ident):
@@ -153,7 +177,7 @@ def main(argv=None):
         print("错误：--scale 必须为正", file=sys.stderr)
         return 1
     try:
-        items = load(args.library)
+        items = load(args.library, None if args.list else args.compare)
         if args.list:
             for title, _, sec, *_ in items:
                 print(f"{title}\t[{sec}]")
@@ -164,9 +188,8 @@ def main(argv=None):
         if args.compare:
             if name != "Comparator":
                 ap.error("--compare 仅用于比较器")
-            svg = comparator_variant(svg, args.compare)
-            if args.compare == "multi":
-                intro = "72 × 48，A、B 分别接 (0,12)、(0,36)。三路输出见下文。"
+            if args.library.suffix == ".md":
+                _, _, _, svg, intro, note = find(load(variant=args.compare), "cmp")
         if args.inputs is not None and (name != "MUX" or args.inputs < 2):
             ap.error("--inputs 仅用于 MUX，输入数至少为 2")
         if args.outputs is not None and (name != "DEMUX" or args.outputs < 2):
@@ -181,7 +204,11 @@ def main(argv=None):
                 # 端口多时把首尾引线收进长边，避免落在梯形顶点之外。
                 margin = 2 if n >= 20 else 0
                 step = (80 - 2 * margin) / n
-                leads = " ".join(template.format(margin + step * (i + 0.5)) for i in range(n))
+                ys = [f"{margin + step * (i + 0.5):g}" for i in range(n)]
+                leads = " ".join(template.format(float(y)) for y in ys)
+                if args.library.suffix != ".md":
+                    side = "输入" if mux else "输出"
+                    note = re.sub(side + r" [^，]+", side + "端纵坐标 " + "、".join(ys), note)
                 if baseline not in svg:
                     ap.error("当前符号库缺少可调整的多路端口")
                 svg = svg.replace(baseline, leads)
@@ -191,7 +218,7 @@ def main(argv=None):
             note += f" 本次生成 {n} 路{'输入' if mux else '输出'}。"
         fragment = render(svg, args.x, args.y, args.scale, args.color, args.ident)
         ET.fromstring(fragment)
-    except (KeyError, OSError, ET.ParseError) as exc:
+    except (KeyError, OSError, ValueError, IndexError, ET.ParseError) as exc:
         print(f"错误：{exc}", file=sys.stderr)
         return 1
     if args.info:

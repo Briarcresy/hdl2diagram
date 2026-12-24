@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 244" data-section="6. 处理单元与归约" color="#162f47" font-family="Arial, sans-serif">
+<rect width="720" height="244" fill="white"/>
+<defs>
+<g id="pe" data-name="PE" data-name-zh="处理单元（Processing Element）" data-width="80" data-height="80" data-inputs="0,32;40,0" data-outputs="80,32;40,80;80,58">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <rect x="8" y="8" width="64" height="64"/>
+  <path d="M0 32 H8 M40 0 V8 M72 32 H80 M40 72 V80 M72 58 H80"/>
+  <text x="40" y="24" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">PE</text>
+  <circle cx="40" cy="40" r="11"/>
+  <path d="M32 37 L38 43 M32 43 L38 37 M42 40 H49 M45.5 36.5 V43.5 M40 51 V55"/>
+  <rect x="28" y="55" width="24" height="10"/>
+  <path d="M52 60 H62 V40 H51 M62 58 H72 M58 37 L54 40 58 43"/>
+  <circle cx="62" cy="58" r="1.6" fill="currentColor"/>
+</g>
+</g>
+<g id="pe-array" data-name="PE Array" data-name-zh="脉动阵列局部（Systolic Array）" data-width="144" data-height="144" data-inputs="0,36;0,108;36,0;108,0" data-outputs="144,36;144,108;36,144;108,144">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <rect x="16" y="16" width="40" height="40"/>
+  <text x="36" y="40" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">PE</text>
+  <rect x="88" y="16" width="40" height="40"/>
+  <text x="108" y="40" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">PE</text>
+  <rect x="16" y="88" width="40" height="40"/>
+  <text x="36" y="112" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">PE</text>
+  <rect x="88" y="88" width="40" height="40"/>
+  <text x="108" y="112" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">PE</text>
+  <path d="M0 36 H16 M56 36 H88 M128 36 H144 M0 108 H16 M56 108 H88 M128 108 H144"/>
+  <path d="M36 0 V16 M36 56 V88 M36 128 V144 M108 0 V16 M108 56 V88 M108 128 V144"/>
+  <path d="M68 32 L74 36 68 40 M68 104 L74 108 68 112 M32 68 L36 74 40 68 M104 68 L108 74 112 68"/>
+</g>
+</g>
+<g id="adder-tree" data-name="Adder Tree" data-name-zh="四输入归约树" data-width="120" data-height="96" data-inputs="0,15;0,33;0,63;0,81" data-outputs="120,48">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <circle cx="32" cy="24" r="15"/>
+  <circle cx="32" cy="72" r="15"/>
+  <circle cx="88" cy="48" r="15"/>
+  <path d="M0 15 H20 M0 33 H20 M0 63 H20 M0 81 H20 M47 24 H60 L76 39 M47 72 H60 L76 57 M103 48 H120"/>
+  <path d="M24 24 H40 M32 16 V32 M24 72 H40 M32 64 V80 M80 48 H96 M88 40 V56" stroke-width="1.8"/>
+</g>
+</g>
+</defs>
+<text x="24" y="36" font-size="20" font-weight="bold" fill="#162f47">6. 处理单元与归约</text>
+<use xlink:href="#pe" transform="translate(120 118) scale(1.4) translate(-40 -40)"/>
+<text x="120" y="207" font-size="15" text-anchor="middle" fill="#162f47">PE · 处理单元</text>
+<use xlink:href="#pe-array" transform="translate(360 118) scale(0.77778) translate(-72 -72)"/>
+<text x="360" y="207" font-size="15" text-anchor="middle" fill="#162f47">PE Array · 脉动阵列局部</text>
+<use xlink:href="#adder-tree" transform="translate(600 118) scale(1.1667) translate(-60 -48)"/>
+<text x="600" y="207" font-size="15" text-anchor="middle" fill="#162f47">Adder Tree · 四输入归约树</text>
+</svg>

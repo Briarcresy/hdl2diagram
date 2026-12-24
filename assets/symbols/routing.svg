@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 424" data-section="3. 选择、分发与互联" color="#162f47" font-family="Arial, sans-serif">
+<rect width="720" height="424" fill="white"/>
+<defs>
+<g id="mux" data-name="MUX" data-name-zh="多路选择器" data-width="64" data-height="80" data-inputs="0,20;0,60" data-outputs="64,40" data-control="32,80">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <polygon points="17,2 47,18 47,62 17,78"/>
+  <path d="M0 20 H17 M0 60 H17"/>
+  <path d="M47 40 H64 M32 70 V80"/>
+</g>
+</g>
+<g id="demux" data-name="DEMUX" data-name-zh="分路器" data-width="64" data-height="80" data-inputs="0,40" data-outputs="64,20;64,60" data-control="32,80">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <polygon points="17,18 47,2 47,78 17,62"/>
+  <path d="M0 40 H17"/>
+  <path d="M47 20 H64 M47 60 H64 M32 70 V80"/>
+</g>
+</g>
+<g id="arbiter" data-name="Arbiter" data-name-zh="仲裁器" data-width="64" data-height="64" data-inputs="0,8;0,24;0,40;0,56" data-outputs="64,32">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <rect x="8" y="4" width="48" height="56"/>
+  <path d="M0 8 H8 M0 24 H8 M0 40 H8 M0 56 H8 M56 32 H64"/>
+  <text x="32" y="36" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Arbiter</text>
+</g>
+</g>
+<g id="crossbar" data-name="Crossbar" data-name-zh="交叉开关" data-width="128" data-height="64" data-inputs="0,16;0,48" data-outputs="128,16;128,48">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <rect x="12" y="4" width="104" height="56"/>
+  <path d="M0 16 H12 M0 48 H12 M116 16 H128 M116 48 H128"/>
+  <path d="M23 20 H58 M23 44 H58 M23 20 L58 44 M23 44 L58 20" stroke-width="1.1"/>
+  <circle cx="23" cy="20" r="2.3" fill="currentColor"/>
+  <circle cx="58" cy="20" r="2.3" fill="currentColor"/>
+  <circle cx="23" cy="44" r="2.3" fill="currentColor"/>
+  <circle cx="58" cy="44" r="2.3" fill="currentColor"/>
+  <text x="87" y="36" text-anchor="middle" font-size="13" fill="currentColor" stroke="none">Xbar</text>
+</g>
+</g>
+</defs>
+<text x="24" y="36" font-size="20" font-weight="bold" fill="#162f47">3. 选择、分发与互联</text>
+<use xlink:href="#mux" transform="translate(120 118) scale(1.4) translate(-32 -40)"/>
+<text x="120" y="207" font-size="15" text-anchor="middle" fill="#162f47">MUX · 多路选择器</text>
+<use xlink:href="#demux" transform="translate(360 118) scale(1.4) translate(-32 -40)"/>
+<text x="360" y="207" font-size="15" text-anchor="middle" fill="#162f47">DEMUX · 分路器</text>
+<use xlink:href="#arbiter" transform="translate(600 118) scale(1.6) translate(-32 -32)"/>
+<text x="600" y="207" font-size="15" text-anchor="middle" fill="#162f47">Arbiter · 仲裁器</text>
+<use xlink:href="#crossbar" transform="translate(120 298) scale(1.5312) translate(-64 -32)"/>
+<text x="120" y="387" font-size="15" text-anchor="middle" fill="#162f47">Crossbar · 交叉开关</text>
+</svg>
