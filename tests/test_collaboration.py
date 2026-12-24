@@ -128,7 +128,7 @@ class CollaborationTest(unittest.TestCase):
             )
         )
 
-    def start(self, mode=P, *args, rc=0, raw=False):
+    def start(self, mode=P, *args, rc=0, raw=False, analyst="analyst"):
         src = ["--ir", self.raw] if raw else ["--top", "stages", "--config", "默认参数"]
         return self.call(
             "init",
@@ -136,14 +136,27 @@ class CollaborationTest(unittest.TestCase):
             mode,
             "--goal",
             "查阅流水线",
-            "--agent",
+            "--coordinator",
             "lead",
+            "--agent",
+            analyst,
             "--packets",
             self.root / "one",
             *src,
             *args,
             rc=rc,
         )
+
+    def test_coordinator_only_accepts_work(self):
+        self.assertIn("委派", self.start(analyst=" lead ", rc=1)["error"])
+        self.assertFalse(self.team.exists())
+        self.start()
+        packet = self.root / "one" / P / "architecture"
+        view = example("architecture/architecture_ir")
+        view.update(job=read(packet / "in/request.json")["job"])
+        put(packet / "out/architecture.json", view)
+        self.assertIn("协调者", self.submit(packet, "lead", rc=1)["error"])
+        self.assertEqual(self.submit(packet)["status"], "received")
 
     def test_logical_default_keeps_delegation(self):
         result = self.start()
@@ -286,7 +299,7 @@ class CollaborationTest(unittest.TestCase):
             {"request.json", "diagram.svg"},
         )
         self.review_packet(semantic)
-        for actor in ("lead", "architecture", "illustration"):
+        for actor in ("lead", "analyst", "architecture", "illustration"):
             self.assertEqual(self.submit(semantic, actor, rc=1)["status"], "blocked")
         self.submit(semantic)
         pending = self.next_round("remaining")[P]

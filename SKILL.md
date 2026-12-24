@@ -7,6 +7,8 @@ description: 根据 Verilog、SystemVerilog、VHDL、Chisel、SpinalHDL、Amaran
 
 ## 选择模式
 
+**被指定为解析子 Agent 时**，直接按[解析流程](references/collaboration.md#start)核实源码与配置，交回结果。不等待派工包，不再委派。
+
 **已收到角色派工单时**，直接按[角色职责](references/collaboration.md#roles)处理 `task.json` 指定的任务。只交回本角色的产物，不另行派工。
 
 用户指定的模式优先。只读对应指南，按任务需要查阅其中的专题。
@@ -24,11 +26,11 @@ description: 根据 Verilog、SystemVerilog、VHDL、Chisel、SpinalHDL、Amaran
 
 出图模式决定画什么，协作方式决定由谁完成。两者独立，优先遵守用户的选择和宿主的权限限制。
 
-- `multi-agent`（多 Agent）由主 Agent 按[协作流程](references/collaboration.md)调用真实的工作与审查 Agent。先读该流程，再做第 1 步。两种图复用同一次解析，各自完成视图、绘制和双人审查。
+- `multi-agent`（多 Agent）主 Agent 只负责协调和验收。先读[协作流程](references/collaboration.md)，从第 1 步起将 HDL 解析、视图组织、绘图、导出和审查交给子 Agent。两种图复用同一次解析，各自完成视图、绘制和双人审查。
 - `single-agent`（单 Agent）由当前 Agent 按下文完成全流程和自检，无需派工包或书面审查报告。
 - `auto`（默认）只要宿主允许且能实际委派，就执行上述多 Agent 流程，单张小图也一样。按[隔离等级](references/collaboration.md#isolation)选用宿主可用的最高等级，依次为 `strict`、`worktree`、`logical`。仅支持逻辑隔离也须派工。并发受限时串行委派。
 
-仅当用户指定单 Agent 或宿主确实无法委派时才单独执行。后者须说明限制及未完成的独立审查。用户明确要求多 Agent 时，先完成可独立开展的工作，列出缺少的角色。不得把自检称为独立审查。
+仅在用户明确指定 `single-agent` 时由当前 Agent 独立制作。若宿主无法委派，说明受限环节和缺少的角色，保留已有成果，不自行接手解析、制作或审查。不得把自检称为独立审查。
 
 ## 1. 核实 HDL 源码和配置
 

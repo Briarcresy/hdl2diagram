@@ -47,6 +47,8 @@ REVIEWS = {"semantic": ("normal", "corner"), "visual": ("overview", "detail")}
 
 
 def init(args, source_key, sources):
+    if not args.coordinator or args.coordinator == args.agent:
+        raise ValueError("请提供协调者的真实 ID，并将解析委派给不同的子 Agent")
     if args.book and args.mode == "presentation":
         raise ValueError("--book 只用于设计图")
     if (args.recursive or args.page_size is not None) and not args.book:
@@ -85,7 +87,8 @@ def init(args, source_key, sources):
         if args.scope and args.scope != top and not args.scope.startswith(top + "."):
             raise ValueError("作用域须从顶层开始")
     request = dict(
-        version="team/1",
+        version="team/2",
+        coordinator=args.coordinator,
         nonce=secrets.token_hex(8),
         mode=args.mode,
         goal=args.goal,
@@ -124,7 +127,8 @@ def load_job(team, source_key):
     req = design_view.read_json(team / "request.json")
     job = req.pop("job")
     if (
-        req.get("version") != "team/1"
+        req.get("version") != "team/2"
+        or not req.get("coordinator")
         or job != key_for(req)
         or req.get("mode") not in (*MODES, "both")
     ):
@@ -354,6 +358,10 @@ def inspect(args):
     modes = MODES if req["mode"] == "both" else [req["mode"]]
     records = team_packets.receipts(team, req["job"])
     team_packets.authors(records, "request.json", req["job"])
+    if any(r["agent"] == req["coordinator"] for r in records) or (
+        args.command == "submit" and args.agent == req["coordinator"]
+    ):
+        raise ValueError("协调者只负责派工与验收，不能提交解析、制作或审查产物")
     branches = {m: branch(team, req, raw, sources, m, records) for m in modes}
     # 共享的解析结论一旦被推翻，两份图都需要以新任务为准。
     for failed in branches.values():
@@ -418,6 +426,9 @@ def main():
     intake = sub.add_parser("submit", help="按宿主确认的身份回收一份当前派工结果")
     intake.add_argument(
         "--packet", type=Path, required=True, help="单个角色的派工包根目录"
+    )
+    start.add_argument(
+        "--coordinator", type=str.strip, required=True, help="主 Agent 的实际宿主 ID"
     )
     for cmd in (start, intake):
         cmd.add_argument(
