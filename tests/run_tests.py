@@ -340,6 +340,31 @@ with tempfile.TemporaryDirectory() as directory:
             '<marker/><style>.bg {fill:white}</style><rect class="bg" width="100%" height="100%"/>'
         ),
     )
+    plate = '<rect id="paper" class="bg page" width="100%" height="100%" fill="white"/>'
+    for css, expected in [
+        ("svg > g > rect.bg {fill:black}", False),
+        (".bg.page {opacity:.3}", False),
+        ("circle, g rect#paper.bg {fill-opacity:0}", False),
+        ("svg > g > rect {width:50%}", False),
+        ("svg > rect {fill:black}", True),
+        (":root .page {fill:black!important;fill:white}", False),
+        ("#paper {fill:white} .page.bg {fill:black}", True),
+        ("rect {fill:black} rect {fill:white !important}", True),
+        ("g {opacity:.5 !important}", False),
+        ("rect {rx:5px}", False),
+        ("rect {x:20%}", False),
+        ("rect {opacity:100%;fill-opacity:100%}", True),
+        ("g {visibility:hidden} rect {visibility:visible}", True),
+        ("rect:first-child {fill:black}", False),
+    ]:
+        check(css, verify(f"<style>{css}</style><g>{plate}</g>") == expected)
+    for inline, expected in [
+        ("fill:white", False),
+        ("fill:white !IMPORTANT", True),
+        ("fill:white !important; /* opacity */ opacity:0", False),
+    ]:
+        styled = plate.replace("<rect ", f'<rect style="{inline}" ')
+        check(inline, verify("<style>.bg{fill:black !important}</style>" + styled) == expected)
     for attr in [
         'opacity="0"',
         'display="none"',

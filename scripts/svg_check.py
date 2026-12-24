@@ -153,28 +153,79 @@ def num(value, default=None):
     return float(match.group(1)) if match else default
 
 
+BG_PROPERTIES = {
+    "fill", "fill-opacity", "opacity", "display", "visibility", "transform",
+    "clip-path", "mask", "x", "y", "width", "height", "rx", "ry",
+}
+
+
+def declarations(body):
+    for decl in re.sub(r"/\*.*?\*/", "", body, flags=re.S).split(";"):
+        name, sep, value = decl.partition(":")
+        name = name.strip().lower()
+        if not sep or name not in BG_PROPERTIES:
+            continue
+        value, important = re.subn(r"!\s*important\s*$", "", value.lower())
+        if value.strip():
+            yield name, value.strip(), important
+
+
+def background_selector(selector):
+    """解析复合选择器、后代和直接子元素，按 ID、类、标签分别计权。"""
+    selector = re.sub(r"\s*>\s*", ">", selector.strip())
+    tokens = re.split(r"(>|\s+)", selector)
+    if not all(tokens) or len(tokens) % 2 != 1:
+        raise ValueError("无法确认纯白背景，选择器无效：" + selector)
+    ids = classes = tags = 0
+    for i in range(0, len(tokens), 2):
+        part = tokens[i]
+        if not re.fullmatch(r"(?:\*|[\w-]+)?(?:[.#][\w-]+|:root)*", part):
+            raise ValueError("无法确认纯白背景，暂不支持选择器：" + selector)
+        tokens[i] = re.findall(r"[.#][\w-]+|:root|[\w-]+", part)
+        ids += part.count("#")
+        classes += part.count(".") + part.count(":")
+        tags += int(part[0] not in "*.#:")
+    return (ids, classes, tags), tokens
+
+
+def matches_background(tokens, path):
+    # 从根向下保留所有可能的匹配位置，避免重复祖先导致误判。
+    positions = set()
+    for i in range(0, len(tokens), 2):
+        start = 0 if not i else min(positions) + 1
+        direct = i and tokens[i - 1] == ">"
+        positions = {
+            j for j in range(start, len(path))
+            if (not direct or j - 1 in positions)
+            and all(key in path[j] for key in tokens[i])
+        }
+        if not positions:
+            return False
+    return len(path) - 1 in positions
+
+
+def opaque(value):
+    value = value.strip()
+    return float(value[:-1]) == 100 if value.endswith("%") else float(value) == 1
+
+
 def background(root):
-    """仅解析常见简单选择器。背景及祖先必须不透明、无变换。"""
+    """按重要性、内联样式、选择器优先级和源码顺序解析白底样式。"""
     rules = []
     for node in root.iter():
         if local(node.tag) != "style":
             continue
         css = re.sub(r"/\*.*?\*/", "", "".join(node.itertext()), flags=re.S)
+        if re.search(r"[^{}]*\{[^{}]*\{", css):
+            raise ValueError("无法确认纯白背景，暂不支持嵌套 CSS 规则")
         for selectors, body in re.findall(r"([^{}]+)\{([^{}]+)\}", css):
-            for selector in selectors.split(","):
-                key = selector.strip()
-                rules.append(
-                    (
-                        100 * key.count("#")
-                        + 10 * key.count(".")
-                        + int(key[:1].isalpha()),
-                        key,
-                        body,
-                    )
-                )
-    rules.sort(key=lambda item: item[0])
+            values = list(declarations(body))
+            if values:
+                for selector in selectors.split(","):
+                    rules.append((*background_selector(selector), values))
+    rules.sort(key=lambda rule: rule[0])
 
-    def visit(el, inherited):
+    def visit(el, inherited, path=()):
         tag = local(el.tag)
         if tag in {
             "defs",
@@ -191,19 +242,21 @@ def background(root):
             "pattern",
         }:
             return None
-        keys = {"*", tag}
-        for key in ["." + c for c in el.get("class", "").split()] + [
-            "#" + el.get("id", "")
-        ]:
-            keys.update((key, tag + key))
+        keys = {tag, "#" + el.get("id", "")}
+        keys.update("." + c for c in el.get("class", "").split())
+        if el is root:
+            keys.add(":root")
+        path = (*path, keys)
         props = {**inherited, **el.attrib}
-        bodies = [body for _, key, body in rules if key in keys]
-        for body in bodies + [el.get("style", "")]:
-            for decl in body.split(";"):
-                name, sep, val = decl.partition(":")
-                if sep:
-                    props[name.strip().lower()] = val.strip().lower()
-        if props.get("display") == "none" or props.get("visibility") in (
+        important = {}
+        styles = [values for _, tokens, values in rules if matches_background(tokens, path)]
+        styles.append(declarations(el.get("style", "")))
+        for values in styles:
+            for name, value, priority in values:
+                target = important if priority else props
+                target[name] = value
+        props.update(important)
+        if props.get("display") == "none" or tag not in ("svg", "g") and props.get("visibility") in (
             "hidden",
             "collapse",
         ):
@@ -213,7 +266,7 @@ def background(root):
                 props.get(k, "none") != "none"
                 for k in ("transform", "clip-path", "mask")
             )
-            or float(props.get("opacity", "1")) != 1
+            or not opaque(props.get("opacity", "1"))
         ):
             raise ValueError(
                 "无法确认纯白背景，请将不透明白底矩形置于根节点下，避免变换或裁剪"
@@ -221,14 +274,15 @@ def background(root):
         if tag in ("g", "svg"):
             for child in el:
                 result = visit(
-                    child, {k: props[k] for k in ("fill", "fill-opacity") if k in props}
+                    child, {k: props[k] for k in ("fill", "fill-opacity", "visibility") if k in props}, path
                 )
                 if result is not None:
                     return result
             return None
         if (
             tag == "rect"
-            and float(props.get("fill-opacity", "1")) == 1
+            and all(num(props.get(k, "0")) == 0 for k in ("rx", "ry"))
+            and opaque(props.get("fill-opacity", "1"))
             and re.sub(r"\s", "", props.get("fill", "").lower()) in WHITE
         ):
             return props
@@ -285,12 +339,14 @@ def check_hard_rules(root, box, errors, warnings):
     bg = background(root)
     ok = False
     if bg:
-        bx, by = num(bg.get("x"), 0), num(bg.get("y"), 0)
+        bx, by = num(bg.get("x", "0")), num(bg.get("y", "0"))
         bw, bh = bg.get("width", ""), bg.get("height", "")
         bw = w if bw.strip() == "100%" else num(bw)
         bh = h if bh.strip() == "100%" else num(bh)
         ok = (
-            bw is not None
+            bx is not None
+            and by is not None
+            and bw is not None
             and bh is not None
             and bx <= x
             and by <= y
