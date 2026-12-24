@@ -8,7 +8,7 @@ import unittest
 from test_projects import project
 from design_book import build_book
 from design_check import audit
-from design_layout import layout
+from rtl2diagram.design_layout import layout
 from design_view import build_view
 from render_design import render
 

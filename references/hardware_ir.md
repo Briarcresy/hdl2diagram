@@ -45,14 +45,14 @@ python3 "$SKILL_DIR/scripts/parse_verilog.py" --top spi_host_core -I path/to/occ
 | 摘要中的线索 | 回到 RTL 核对什么 | 对展示图的影响 |
 |---|---|---|
 | `top_module`、`module_count`、`scope_count` | 顶层是否符合任务，层级内有哪些模块和接口定义 | 定义数和作用域数都不能当作硬件实例数。 |
-| `modules[*].children` | 按原始类型统计的直接子实例是否采用相同参数、连接与使能条件 | 等价项可[合并并标出数量](design_patterns.md#repeat)。只有一个子实例时也要检查外层是否改变数据、时序或协议。 |
+| `modules[*].children` | 按原始类型统计的直接子实例是否采用相同参数、连接与使能条件 | 等价项可[合并并标出数量](architecture/patterns.md#repeat)。只有一个子实例时也要检查外层是否改变数据、时序或协议。 |
 | `ports.*.examples`、`parameters`、`parameter_values` | 端口只列样本。区分参数名和求值结果，核对数组维度、通道切片和有效位段 | 分清总位宽和每路位宽。未知宽度标为 `?`，不可猜测。 |
 | `connections_summary` | 在同一作用域内按类型和方向查数据来源。`boundary` 表示当前模块边界，`signal_count` 为去重线网数 | 连接多的单元可能只分发控制。确认它实际转发数据后，再考虑将其放在互联中心。信号数不能推算带宽。 |
-| `hints`、`parse_warnings` | 检查重复结构、单端接口、时钟复位提示，优先查重复定义、未解析的方向和多驱动 | 提示用于查源码。若摘要漏掉了表达式或过程内部的连接，按[操作追踪方法](abstraction_guide.md#trace)补全。 |
+| `hints`、`parse_warnings` | 检查重复结构、单端接口、时钟复位提示，优先查重复定义、未解析的方向和多驱动 | 提示用于查源码。若摘要漏掉了表达式或过程内部的连接，按[操作追踪方法](architecture/abstraction.md#trace)补全。 |
 
 ### 示例：实例数量与有效配置
 
-以默认配置的 `axis_switch` 为例，摘要列出 8 个 `axis_register` 实例。查顶层参数传递和子模块的 `generate` 分支可见，4 路输入的 `REG_TYPE=0` 直接旁路，4 路输出的 `REG_TYPE=2` 使用滑移缓冲。图中只在输出侧画这 4 个缓冲。输入数据端口共 32 位，对应 **4 路各 8 位**。继续查选择和授权条件，才能确定[仲裁与反压路径](bus_patterns.md#topologies)。
+以默认配置的 `axis_switch` 为例，摘要列出 8 个 `axis_register` 实例。查顶层参数传递和子模块的 `generate` 分支可见，4 路输入的 `REG_TYPE=0` 直接旁路，4 路输出的 `REG_TYPE=2` 使用滑移缓冲。图中只在输出侧画这 4 个缓冲。输入数据端口共 32 位，对应 **4 路各 8 位**。继续查选择和授权条件，才能确定[仲裁与反压路径](drawing/routing.md#topologies)。
 
 ### 接口成员与方向
 

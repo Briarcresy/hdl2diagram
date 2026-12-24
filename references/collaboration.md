@@ -49,7 +49,7 @@ python3 "$S/collaborate.py" init --rtl "$RTL" --team "$TEAM" --agent "$ANALYST_I
   --packets "$RUN/round1"
 ```
 
-- 没有文件列表时可用 `"$RTL"` 替换 `-f "$RTL/files.f"`。指定 `-I`、`-D` 等选项见[解析指南](arch_ir_schema.md)。独立快照允许 `.v .sv .vh .svh .inc .f .flist .vlt .mem .hex .mif` 文件。
+- 没有文件列表时可用 `"$RTL"` 替换 `-f "$RTL/files.f"`。指定 `-I`、`-D` 等选项见[解析指南](hardware_ir.md)。独立快照允许 `.v .sv .vh .svh .inc .f .flist .vlt .mem .hex .mif` 文件。
 - `--mode` 取 `design`、`presentation` 或 `both`。默认顶层，子层加 `--scope 'TOP.lane[0]'`。设计图册加 `--book`，按需要加 `--recursive` 和 `--page-size 32`。
 - 仅画小型展示图且可以直接核实源码时，允许将 `--ir ...` 换成 `--top TOP --config "默认参数，无额外宏"`。按实情写有效配置和限制。默认按语言分别初始化两个独立的 TEAM 目录，复用同一 RTL 配置和解析结果，在目标中写明语言。中文展示图加 `--allow-non-english`，英文版保留英文检查。仅在用户明确要求时使用 `--allow-rtl-names`。
 - `--goal` 记录必要的读者、范围、图幅、语言和交付要求，避免写入无关上下文。快照、配置、范围或目标改变后重新初始化。旧任务不能替新版本背书。
@@ -78,7 +78,7 @@ python3 "$S/collaborate.py" next --team "$TEAM" --rtl "$RTL" --packets "$RUN/rou
 | 角色 | 任务与产物 |
 |---|---|
 | `structure` 结构整理 | 对照 `project/` 和完整 IR 核实范围、端口与实际绑定，生成 `out/view.json`。未知绑定保留在视图中 |
-| `architecture` 架构抽象 | 精读 `project/`，按[架构交接规范](architecture_ir.md)生成 `out/architecture.json`。必要时从完整 IR 提取摘要定位源码 |
+| `architecture` 架构抽象 | 精读 `project/`，按[架构交接规范](architecture/architecture_ir.md)生成 `out/architecture.json`。必要时从完整 IR 提取摘要定位源码 |
 | `schematic` 工程绘图 | 从 Design IR 生成 `out/diagram.svg`。图册改从完整 IR 逐页构建视图，生成 `out/book/`。详见[设计模式](design_mode.md) |
 | `illustration` 出版绘图 | 从 `in/presentation/architecture.json` 自主构图，按[展示模式](presentation_mode.md#presentation-rules)画 `out/diagram.svg`，保留架构 ID。缺少依据时退回架构师 |
 | `semantic` 语义审查 | 用 RTL 和同版成图独立核对，交 `out/semantic.json` |
@@ -100,7 +100,7 @@ python3 "$S/design_book.py" --lang "$LANG_ID" --ir in/hardware.json --scope "$SC
 ## 4. 两位审查者各自给出证据
 
 - **语义**先从图上推演一次正常操作和一次边界情况，再回到源码查证。设计图核实实例类型、端口实参和跨页连接，展示图核实资源数量、共享关系和路径方向。写清源码位置和图上对应处，不能照抄架构师的预期。
-- **视觉**按[目检步骤](visual_style.md#proofing)实际渲染，检查目标尺寸全图及高清局部。设计图逐页查端口、网名、图例与页间标号，展示图查主次、走线、留白和缩印可读性。不能渲染或没看完时明示范围。
+- **视觉**按[目检步骤](drawing/visual_style.md#proofing)实际渲染，检查目标尺寸全图及高清局部。设计图逐页查端口、网名、图例与页间标号，展示图查主次、走线、留白和缩印可读性。不能渲染或没看完时明示范围。
 - 两人不交换意见。将 `task.json` 的 `role` 与 `revision` 原样写入报告。语义报告填写 `normal`、`corner` 和可追溯的源码位置 `rtl`。无法定位证据时只能报 `partial` 并说明原因。视觉报告改用 `overview`、`detail`，不填 `rtl`。以下是返工报告的格式示例。
 
 ```json

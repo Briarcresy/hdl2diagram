@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""按名称从 references/symbol_library.md 取出硬件符号的 SVG 片段，免去通读 640 行符号库。
+"""按名称从 references/drawing/symbol_library.md 提取硬件符号的 SVG 片段。
 
 示例：
   python3 scripts/symbols.py --list
@@ -15,7 +15,7 @@ from pathlib import Path
 import re
 import sys
 
-LIBRARY = Path(__file__).resolve().parent.parent / "references" / "symbol_library.md"
+LIBRARY = Path(__file__).resolve().parent.parent / "references" / "drawing" / "symbol_library.md"
 RELATIONS = {"eq": "=", "ne": "≠", "lt": "<", "le": "≤", "gt": ">", "ge": "≥"}
 ALIASES = {
     "cmp": "comparator",

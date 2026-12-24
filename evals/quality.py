@@ -1,4 +1,4 @@
-"""校验历史 SVG、准备匿名对照图或汇总人工评分。用法见 quality.md。"""
+"""校验历史 SVG、准备匿名对照图或汇总人工评分。用法见 README.md。"""
 
 import argparse
 import csv

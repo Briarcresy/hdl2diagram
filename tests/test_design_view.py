@@ -13,7 +13,7 @@ from design_view import (
     selection,
     split_drivers,
 )
-from design_layout import port_text
+from rtl2diagram.design_layout import port_text
 
 
 def lookup(view):

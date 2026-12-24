@@ -16,27 +16,27 @@
 <a id="architecture"></a>
 ## 1. 从源码提炼架构
 
-先用一句话明确读者看完图应能解释的机制。根据读者需要[确定展开深度](abstraction_guide.md#scope)，确认参数和生效分支，再[追踪一次操作](abstraction_guide.md#trace)。解析有疑问时按[配置排查表](arch_ir_schema.md#troubleshooting)回查。
+先用一句话明确读者看完图应能解释的机制。根据读者需要[确定展开深度](architecture/abstraction.md#scope)，确认参数和生效分支，再[追踪一次操作](architecture/abstraction.md#trace)。解析有疑问时按[配置排查表](hardware_ir.md#troubleshooting)回查。
 
-单 Agent 在上下文中整理架构视图（Architecture IR）。[多 Agent 协作](collaboration.md#roles)时，架构师将[带源码依据的架构视图](architecture_ir.md)交给绘图者，供绘制和语义审查使用。两种方式均无需向用户交付规划文件。
+单 Agent 在上下文中整理架构视图（Architecture IR）。[多 Agent 协作](collaboration.md#roles)时，架构师将[带源码依据的架构视图](architecture/architecture_ir.md)交给绘图者，供绘制和语义审查使用。两种方式均无需向用户交付规划文件。
 
 构图前先回答三个问题。
 
 - **画哪些单元？** 从实例或局部逻辑中找到计算、存储和控制单元。核对数量、共享范围、流水边界和独立停顿条件。
 - **怎样连接？** 从输入端追到实际使用结果的单元，再从输出反查来源。标明谁能获得授权、数据在哪里等待、结果如何返回。
-- **能省略什么？** 按[取舍依据](abstraction_guide.md#choices)合并等价项，保留特殊端口和例外路径。若删去某项会让读者误判资源数量、可达性或并行度，就保留它。
+- **能省略什么？** 按[取舍依据](architecture/abstraction.md#choices)合并等价项，保留特殊端口和例外路径。若删去某项会让读者误判资源数量、可达性或并行度，就保留它。
 
 ## 2. 确定构图
 
-1. **突出主路径。** 把最多空间留给核心机制，先放输入、关键决策点和输出。按[真实拓扑](design_patterns.md#layout)选择布局。
-2. **分配详略。** 若既要交代系统归属，又要解释单元内部过程，考虑[分层放大](design_patterns.md#zoom-plan)。难以安排多条路径或多个层次时，打开一张对应的[参考图](visual_examples.md)比较。
-3. **预留回路。** 先按[接口语义](bus_patterns.md#protocols)决定哪些信号可以合并成通道，再[安排端口](bus_patterns.md#ports)，给响应、旁路、反压和线注留出空间。仅改变位连接的拼接、截取、扩展和固定移位，优先[在线上标注](bus_patterns.md#bit-operations)。
+1. **突出主路径。** 把最多空间留给核心机制，先放输入、关键决策点和输出。按[真实拓扑](architecture/patterns.md#layout)选择布局。
+2. **分配详略。** 若既要交代系统归属，又要解释单元内部过程，考虑[分层放大](architecture/patterns.md#zoom-plan)。难以安排多条路径或多个层次时，打开一张对应的[参考图](drawing/examples.md)比较。
+3. **预留回路。** 先按[接口语义](drawing/routing.md#protocols)决定哪些信号可以合并成通道，再[安排端口](drawing/routing.md#ports)，给响应、旁路、反压和线注留出空间。仅改变位连接的拼接、截取、扩展和固定移位，优先[在线上标注](drawing/routing.md#bit-operations)。
 
 ## 3. 绘制 SVG
 
-遵循用户指定的版式与风格。未指定时按[视觉指南](visual_style.md)安排配色、字号和留白。用[简洁的架构术语](abstraction_guide.md#cases)标明功能，用图形表达结构。关键连线可在绘制时[标注端点和所属模块](visual_style.md#geometry)，便于校样。
+遵循用户指定的版式与风格。未指定时按[视觉指南](drawing/visual_style.md)安排配色、字号和留白。用[简洁的架构术语](architecture/abstraction.md#cases)标明功能，用图形表达结构。关键连线可在绘制时[标注端点和所属模块](drawing/visual_style.md#geometry)，便于校样。
 
-绘制前用 `symbols.py --list` 核对所需图元，只读[硬件符号库](symbol_library.md)中对应的小节及本类图元的共用说明。优先用 `symbols.py` 提取图元和锚点，保留语义属性。可以按实际端口和布局调整尺寸，也可组合或自绘。自绘选择器须按[选择器标注规则](symbol_library.md#selector-check)标明类型和路数。
+绘制前用 `symbols.py --list` 核对所需图元，只读[硬件符号库](drawing/symbol_library.md)中对应的小节及本类图元的共用说明。优先用 `symbols.py` 提取图元和锚点，保留语义属性。可以按实际端口和布局调整尺寸，也可组合或自绘。自绘选择器须按[选择器标注规则](drawing/symbol_library.md#selector-check)标明类型和路数。
 
 比较器按 RTL 选择画法。固定条件优先在圆内标关系符号（如 `cmp --compare eq`），多路同时输出用矩形（`multi`），运行时选择条件用带选择端的 `CMP`（`selectable`）。
 
@@ -74,4 +74,4 @@ for lang in zh en; do
 done
 ```
 
-按[目检清单](visual_style.md#proofing)先看目标尺寸下的全图，再看高清局部。修正后重新检查。脚本通过只能说明已检查的项目符合要求，不能证明硬件语义正确。
+按[目检清单](drawing/visual_style.md#proofing)先看目标尺寸下的全图，再看高清局部。修正后重新检查。脚本通过只能说明已检查的项目符合要求，不能证明硬件语义正确。

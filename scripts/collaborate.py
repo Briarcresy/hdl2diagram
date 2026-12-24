@@ -10,24 +10,23 @@ from types import SimpleNamespace
 import xml.etree.ElementTree as ET
 
 if __package__:
+    from .rtl2diagram import architecture_ir, team_packets
     from . import (
-        architecture_ir,
         design_book,
         design_check,
         design_view,
         svg_check,
-        team_packets,
     )
-    from .rtl_snapshot import snapshot_binding, digest, key_for, snapshot
+    from .rtl2diagram.rtl_snapshot import snapshot_binding, digest, key_for, snapshot
     from .parse_verilog import compute_canonical_digest
 else:
-    import architecture_ir
+    from rtl2diagram import architecture_ir
     import design_book
     import design_check
     import design_view
     import svg_check
-    import team_packets
-    from rtl_snapshot import snapshot_binding, digest, key_for, snapshot
+    from rtl2diagram import team_packets
+    from rtl2diagram.rtl_snapshot import snapshot_binding, digest, key_for, snapshot
     from parse_verilog import compute_canonical_digest
 
 

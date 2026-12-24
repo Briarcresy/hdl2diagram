@@ -5,12 +5,12 @@ from pathlib import Path
 import shutil
 import tempfile
 
-if __package__:
-    from .design_view import create_file, read_json
-    from .rtl_snapshot import digest, key_for
+from .rtl_snapshot import digest, key_for
+
+if "." in __package__:
+    from ..design_view import create_file, read_json
 else:
     from design_view import create_file, read_json
-    from rtl_snapshot import digest, key_for
 
 
 def write_json(path, value):

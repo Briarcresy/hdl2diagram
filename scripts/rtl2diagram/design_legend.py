@@ -1,9 +1,6 @@
 """设计图的图例与配色。图元和图例共用同一套符号。"""
 
-if __package__:
-    from .design_layout import signal_kind
-else:
-    from design_layout import signal_kind
+from .design_layout import signal_kind
 
 
 PALETTE = {
