@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 604" data-section="4. 时序与缓冲" color="#162f47" font-family="Arial, sans-serif">
+<rect width="720" height="604" fill="white"/>
+<defs>
+<g id="register-d-ff" data-name="Register / D-FF" data-name-zh="寄存器与 D 触发器" data-width="72" data-height="56" data-inputs="0,20" data-outputs="72,20" data-control="0,40">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <rect x="18" y="4" width="36" height="48"/>
+  <path d="M0 20 H18 M54 20 H72 M0 40 H18 M18 34 L27 40 18 46"/>
+  <text x="27" y="24" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">D</text>
+  <text x="45" y="24" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Q</text>
+</g>
+</g>
+<g id="latch" data-name="Latch" data-name-zh="锁存器" data-width="80" data-height="56" data-inputs="0,19" data-outputs="80,19" data-control="0,40">
+<g fill="none" stroke="currentColor" stroke-width="1.2">
+  <rect x="20" y="4" width="40" height="48"/>
+  <path d="M0 19 H20 M60 19 H80 M0 40 H20"/>
+  <g fill="currentColor" stroke="none" text-anchor="middle" font-size="10">
+    <text x="29" y="22.5">D</text>
+    <text x="51" y="22.5">Q</text>
+    <text x="29" y="43" font-size="8">EN</text>
+  </g>
+</g>
+</g>
+<g id="pipeline-register" data-name="Pipeline Register" data-name-zh="流水线寄存器" data-width="100" data-height="90" data-inputs="0,16;0,33;0,50" data-outputs="100,16;100,33;100,50" data-control="50,90">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <rect x="40" y="2" width="20" height="79"/>
+  <path d="M0 16 H40 M60 16 H100 M0 33 H40 M60 33 H100 M0 50 H40 M60 50 H100"/>
+  <path d="M50 81 V90 M44.5 81 L50 74 55.5 81"/>
+</g>
+</g>
+<g id="shift-register" data-name="Shift Register" data-name-zh="移位寄存器" data-width="120" data-height="48" data-inputs="0,24" data-outputs="120,24">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <rect x="12" y="8" width="96" height="32"/>
+  <path d="M0 24 H12 M108 24 H120"/>
+  <path d="M36 8 V40 M60 8 V40 M84 8 V40" stroke-width="0.8"/>
+  <path d="M20 19 L26 24 20 29 M44 19 L50 24 44 29 M68 19 L74 24 68 29 M92 19 L98 24 92 29"/>
+</g>
+</g>
+<g id="counter" data-name="Counter" data-name-zh="计数器" data-width="88" data-height="48" data-inputs="0,24" data-outputs="88,24">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <rect x="12" y="4" width="64" height="40"/>
+  <path d="M0 24 H12 M76 24 H88"/>
+  <text x="44" y="28" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Counter</text>
+</g>
+</g>
+<g id="sync-fifo" data-name="Sync FIFO" data-name-zh="同步队列" data-width="144" data-height="56" data-inputs="0,37" data-outputs="144,37">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <rect x="12" y="4" width="120" height="48"/>
+  <path d="M0 37 H12 M132 37 H144"/>
+  <path d="M12 22 H132 M32 22 V52 M52 22 V52 M72 22 V52 M92 22 V52 M112 22 V52" stroke-width="0.8"/>
+  <text x="72" y="17" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Sync FIFO</text>
+</g>
+</g>
+<g id="async-fifo" data-name="Async FIFO" data-name-zh="异步队列" data-width="144" data-height="56" data-inputs="0,37" data-outputs="144,37">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <rect x="12" y="4" width="120" height="48"/>
+  <path d="M0 37 H12 M132 37 H144"/>
+  <path d="M12 22 H132 M32 22 V52 M52 22 V52 M72 22 V52 M92 22 V52 M112 22 V52" stroke-width="0.8"/>
+  <text x="72" y="17" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">Async FIFO</text>
+</g>
+</g>
+</defs>
+<text x="24" y="36" font-size="20" font-weight="bold" fill="#162f47">4. 时序与缓冲</text>
+<use xlink:href="#register-d-ff" transform="translate(120 118) scale(1.6) translate(-36 -28)"/>
+<text x="120" y="207" font-size="15" text-anchor="middle" fill="#162f47">Register / D-FF · 寄存器与 D 触发器</text>
+<use xlink:href="#latch" transform="translate(360 118) scale(1.6) translate(-40 -28)"/>
+<text x="360" y="207" font-size="15" text-anchor="middle" fill="#162f47">Latch · 锁存器</text>
+<use xlink:href="#pipeline-register" transform="translate(600 118) scale(1.2444) translate(-50 -45)"/>
+<text x="600" y="207" font-size="15" text-anchor="middle" fill="#162f47">Pipeline Register · 流水线寄存器</text>
+<use xlink:href="#shift-register" transform="translate(120 298) scale(1.6) translate(-60 -24)"/>
+<text x="120" y="387" font-size="15" text-anchor="middle" fill="#162f47">Shift Register · 移位寄存器</text>
+<use xlink:href="#counter" transform="translate(360 298) scale(1.6) translate(-44 -24)"/>
+<text x="360" y="387" font-size="15" text-anchor="middle" fill="#162f47">Counter · 计数器</text>
+<use xlink:href="#sync-fifo" transform="translate(600 298) scale(1.3611) translate(-72 -28)"/>
+<text x="600" y="387" font-size="15" text-anchor="middle" fill="#162f47">Sync FIFO · 同步队列</text>
+<use xlink:href="#async-fifo" transform="translate(120 478) scale(1.3611) translate(-72 -28)"/>
+<text x="120" y="567" font-size="15" text-anchor="middle" fill="#162f47">Async FIFO · 异步队列</text>
+</svg>

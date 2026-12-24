@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 244" data-section="7. 非线性算子" color="#162f47" font-family="Arial, sans-serif">
+<rect width="720" height="244" fill="white"/>
+<defs>
+<g id="relu" data-name="ReLU" data-name-zh="修正线性单元" data-width="96" data-height="48" data-inputs="0,24" data-outputs="96,24">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <rect x="10" y="4" width="76" height="40"/>
+  <path d="M0 24 H10 M86 24 H96"/>
+  <path d="M17 32 H28 L42 16" stroke-width="2"/>
+  <text x="63" y="28" text-anchor="middle" font-size="12" fill="currentColor" stroke="none">ReLU</text>
+</g>
+</g>
+</defs>
+<text x="24" y="36" font-size="20" font-weight="bold" fill="#162f47">7. 非线性算子</text>
+<use xlink:href="#relu" transform="translate(120 118) scale(1.6) translate(-48 -24)"/>
+<text x="120" y="207" font-size="15" text-anchor="middle" fill="#162f47">ReLU · 修正线性单元</text>
+</svg>

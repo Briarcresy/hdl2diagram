@@ -36,7 +36,7 @@
 
 遵循用户指定的版式与风格。未指定时按[视觉指南](drawing/visual_style.md)安排配色、字号和留白。用[简洁的架构术语](architecture/abstraction.md#cases)标明功能，用图形表达结构。关键连线可在绘制时[标注端点和所属模块](drawing/visual_style.md#geometry)，便于校样。
 
-绘制前用 `symbols.py --list` 核对所需图元，只读[硬件符号库](drawing/symbol_library.md)中对应的小节及本类图元的共用说明。优先用 `symbols.py` 提取图元和锚点，保留语义属性。可以按实际端口和布局调整尺寸，也可组合或自绘。自绘选择器须按[选择器标注规则](drawing/symbol_library.md#selector-check)标明类型和路数。
+绘制前用 `symbols.py --list` 核对所需图元，只读[硬件符号库](drawing/symbols.md)中相关类别的使用说明。优先用 `symbols.py` 提取图元和锚点，保留语义属性。可以按实际端口和布局调整尺寸，也可组合或自绘。自绘选择器须按[选择器标注规则](drawing/symbols.md#selector-check)标明类型和路数。
 
 比较器按 RTL 选择画法。固定条件优先在圆内标关系符号（如 `cmp --compare eq`），多路同时输出用矩形（`multi`），运行时选择条件用带选择端的 `CMP`（`selectable`）。
 

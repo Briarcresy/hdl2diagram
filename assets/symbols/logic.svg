@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 604" data-section="1. 基础逻辑门" color="#162f47" font-family="Arial, sans-serif">
+<rect width="720" height="604" fill="white"/>
+<defs>
+<g id="buf" data-name="BUF" data-name-zh="缓冲器" data-width="72" data-height="48" data-inputs="0,24" data-outputs="72,24">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <polygon points="14,4 54,24 14,44"/>
+  <path d="M0 24 H14 M54 24 H72"/>
+</g>
+</g>
+<g id="not" data-name="NOT" data-name-zh="反相器" data-width="72" data-height="48" data-inputs="0,24" data-outputs="72,24">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <polygon points="14,4 54,24 14,44"/>
+  <circle cx="58" cy="24" r="4"/>
+  <path d="M0 24 H14 M62 24 H72"/>
+</g>
+</g>
+<g id="and" data-name="AND" data-name-zh="与门" data-width="72" data-height="48" data-inputs="0,14;0,34" data-outputs="72,24">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <path d="M14 4 H34 A20 20 0 0 1 34 44 H14 Z"/>
+  <path d="M0 14 H14 M0 34 H14 M54 24 H72"/>
+</g>
+</g>
+<g id="nand" data-name="NAND" data-name-zh="与非门" data-width="72" data-height="48" data-inputs="0,14;0,34" data-outputs="72,24">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <path d="M14 4 H34 A20 20 0 0 1 34 44 H14 Z"/>
+  <circle cx="58" cy="24" r="4"/>
+  <path d="M0 14 H14 M0 34 H14 M62 24 H72"/>
+</g>
+</g>
+<g id="or" data-name="OR" data-name-zh="或门" data-width="72" data-height="48" data-inputs="0,14;0,34" data-outputs="72,24">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <path d="M12 4 Q40 4 54 24 Q40 44 12 44 Q28 24 12 4 Z"/>
+  <path d="M0 14 H18 M0 34 H18 M54 24 H72"/>
+</g>
+</g>
+<g id="nor" data-name="NOR" data-name-zh="或非门" data-width="72" data-height="48" data-inputs="0,14;0,34" data-outputs="72,24">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <path d="M12 4 Q40 4 54 24 Q40 44 12 44 Q28 24 12 4 Z"/>
+  <circle cx="58" cy="24" r="4"/>
+  <path d="M0 14 H18 M0 34 H18 M62 24 H72"/>
+</g>
+</g>
+<g id="xor" data-name="XOR" data-name-zh="异或门" data-width="72" data-height="48" data-inputs="0,14;0,34" data-outputs="72,24">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <path d="M6 4 Q22 24 6 44"/>
+  <path d="M12 4 Q40 4 54 24 Q40 44 12 44 Q28 24 12 4 Z"/>
+  <path d="M0 14 H18 M0 34 H18 M54 24 H72"/>
+</g>
+</g>
+<g id="xnor" data-name="XNOR" data-name-zh="同或门" data-width="72" data-height="48" data-inputs="0,14;0,34" data-outputs="72,24">
+<g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+  <path d="M6 4 Q22 24 6 44"/>
+  <path d="M12 4 Q40 4 54 24 Q40 44 12 44 Q28 24 12 4 Z"/>
+  <circle cx="58" cy="24" r="4"/>
+  <path d="M0 14 H18 M0 34 H18 M62 24 H72"/>
+</g>
+</g>
+</defs>
+<text x="24" y="36" font-size="20" font-weight="bold" fill="#162f47">1. 基础逻辑门</text>
+<use xlink:href="#buf" transform="translate(120 118) scale(1.6) translate(-36 -24)"/>
+<text x="120" y="207" font-size="15" text-anchor="middle" fill="#162f47">BUF · 缓冲器</text>
+<use xlink:href="#not" transform="translate(360 118) scale(1.6) translate(-36 -24)"/>
+<text x="360" y="207" font-size="15" text-anchor="middle" fill="#162f47">NOT · 反相器</text>
+<use xlink:href="#and" transform="translate(600 118) scale(1.6) translate(-36 -24)"/>
+<text x="600" y="207" font-size="15" text-anchor="middle" fill="#162f47">AND · 与门</text>
+<use xlink:href="#nand" transform="translate(120 298) scale(1.6) translate(-36 -24)"/>
+<text x="120" y="387" font-size="15" text-anchor="middle" fill="#162f47">NAND · 与非门</text>
+<use xlink:href="#or" transform="translate(360 298) scale(1.6) translate(-36 -24)"/>
+<text x="360" y="387" font-size="15" text-anchor="middle" fill="#162f47">OR · 或门</text>
+<use xlink:href="#nor" transform="translate(600 298) scale(1.6) translate(-36 -24)"/>
+<text x="600" y="387" font-size="15" text-anchor="middle" fill="#162f47">NOR · 或非门</text>
+<use xlink:href="#xor" transform="translate(120 478) scale(1.6) translate(-36 -24)"/>
+<text x="120" y="567" font-size="15" text-anchor="middle" fill="#162f47">XOR · 异或门</text>
+<use xlink:href="#xnor" transform="translate(360 478) scale(1.6) translate(-36 -24)"/>
+<text x="360" y="567" font-size="15" text-anchor="middle" fill="#162f47">XNOR · 同或门</text>
+</svg>
