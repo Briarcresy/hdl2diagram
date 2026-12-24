@@ -10,7 +10,7 @@
 - **零代码噪音**：用硬件架构术语命名，保留必要的标准协议名称和关键规格。除用户明确要求保留的标识外，图内不出现 RTL 实例名、内部线网名、编译宏、工具生成的标识符或文件路径。
 - **分语言出图**：中文版用自然的中文硬件术语，英文版全英文。遵循[双语交付约定](../SKILL.md#delivery)。
 - **遵守图元规范**：布局和抽象层次可自行决定。使用库中已有的符号时，先查对应小节，自绘版本也须遵守形状、端口和留白要求。遵守[选择器标注规则](visualization/symbols.md#selector-check)。
-- **控制展示深度**：遵守[展开和停止条件](organization/abstraction.md#scope)，既要揭示核心机制，也要让读者在目标尺寸下看清主路径。不按 SVG 体积、代码行数或图元数量设限。
+- **控制展示深度**：优先尝试[分层放大](organization/patterns.md#zoom-plan)，局部没有新增信息时采用单幅图。遵守[展开和停止条件](organization/abstraction.md#scope)，既要揭示核心机制，也要让读者在目标尺寸下看清主路径。不按 SVG 体积、代码行数或图元数量设限。
 - **跨渲染器兼容**：遵守[通用 SVG 规范](../SKILL.md#svg-rules)。
 
 <a id="architecture"></a>
@@ -30,7 +30,7 @@
 ## 2. 确定构图
 
 1. **突出主路径。** 把最多空间留给核心机制，先放输入、关键决策点和输出。按[真实拓扑](organization/patterns.md#layout)选择布局。
-2. **分配详略。** 先画完整主路径，外围只交代接口与归属。把局部空间留给解释主题所必需的机制，如前递接入哪个选择器，或多个请求怎样共享端口。若既要交代系统归属，又要解释单元内部过程，考虑[分层放大](organization/patterns.md#zoom-plan)。难以安排多条路径或多个层次时，打开一张对应的[参考图](visualization/examples.md)比较。
+2. **分配详略。** 先画完整主路径，外围只交代接口与归属。把局部空间留给解释主题所必需的机制，如前递接入哪个选择器，或多个请求怎样共享端口。先试排总览和局部面板，检查能否从总览定位到放大的单元。难以安排多条路径或多个层次时，打开一张对应的[参考图](visualization/examples.md)比较。
 3. **预留回路。** 先按[接口语义](visualization/routing.md#protocols)决定哪些信号可以合并成通道，再[安排端口](visualization/routing.md#ports)，给响应、旁路、反压和线注留出空间。仅改变位连接的拼接、截取、扩展和固定移位，优先[在线上标注](visualization/routing.md#bit-operations)。
 
 <a id="drawing"></a>
