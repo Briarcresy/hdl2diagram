@@ -150,8 +150,8 @@ def prepare(args, stage):
     return w, h
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv=None, *, prog=None):
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     parser.add_argument("--svg", type=Path, required=True)
     parser.add_argument("-o", "--output", type=Path, required=True)
     size = parser.add_mutually_exclusive_group()
@@ -160,7 +160,7 @@ def main():
     parser.add_argument("--crop", action="append", default=[], metavar="x,y,w,h")
     parser.add_argument("--quadrants", type=Path)
     try:
-        export(parser.parse_args())
+        export(parser.parse_args(argv))
     except (ValueError, OSError, subprocess.SubprocessError) as exc:
         print(f"错误：{exc}", file=sys.stderr)
         return 1

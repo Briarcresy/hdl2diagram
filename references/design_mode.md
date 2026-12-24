@@ -4,7 +4,7 @@
 
 当前作用域内显式实例化的位操作模块（如 `sign_extend`）也要保留实例名、模块类型和端口连接。直接写在端口绑定中的拼接或截取按原表达式核对，不另造实例。
 
-[多 Agent 协作](collaboration.md#roles)时，结构整理者从同一份 Hardware IR 生成 Design IR，绘图者只读取 Design IR。图册由结构整理者用 `design_book.py --save-view` 交出分页视图，绘图者用 `--view` 读取，无需接触完整 IR。下文命令供单 Agent 连续执行，协作时按派工单替换输入和输出路径。
+[多 Agent 协作](collaboration.md#roles)时，结构整理者从同一份 Hardware IR 生成 Design IR，绘图者只读取 Design IR。图册由结构整理者用 `cli.py organization book --save-view` 交出分页视图，绘图者用 `cli.py visualization book --view` 读取，无需接触完整 IR。下文命令供单 Agent 连续执行，协作时按派工单替换输入和输出路径。
 
 <a id="single"></a>
 ## 单层互联图
@@ -14,12 +14,12 @@
 单 Agent 先执行[完整解析命令](analysis/hdl_frontends.md#single)。省略 `--scope` 时画顶层。仅当用户指定子层时才加该选项，用完整实例路径，例如 `--scope 'top.lane[1].dst'`，保留父层给出的参数。不要用特化后的内部类型名代替实例名。
 
 ```sh
-python3 "$SKILL_DIR/scripts/design_view.py" --ir "$RUN/hardware.json" -o "$RUN/view.json"
+python3 "$SKILL_DIR/scripts/cli.py" organization design --ir "$RUN/hardware.json" -o "$RUN/view.json"
 for lang in zh en; do
   base="TOP.design.$lang"
-  python3 "$SKILL_DIR/scripts/render_design.py" --view "$RUN/view.json" --lang "$lang" -o "$base.svg" || exit 1
-  python3 "$SKILL_DIR/scripts/design_check.py" --ir "$RUN/hardware.json" --view "$RUN/view.json" --svg "$base.svg" --strict || exit 1
-  python3 "$SKILL_DIR/scripts/export_png.py" --svg "$base.svg" -o "$base.png" --dpi 144 || exit 1
+  python3 "$SKILL_DIR/scripts/cli.py" visualization schematic --view "$RUN/view.json" --lang "$lang" -o "$base.svg" || exit 1
+  python3 "$SKILL_DIR/scripts/cli.py" validation design --ir "$RUN/hardware.json" --view "$RUN/view.json" --svg "$base.svg" --strict || exit 1
+  python3 "$SKILL_DIR/scripts/cli.py" visualization export --svg "$base.svg" -o "$base.png" --dpi 144 || exit 1
 done
 ```
 
@@ -32,10 +32,10 @@ done
 
 ```sh
 for lang in zh en; do
-  python3 "$SKILL_DIR/scripts/design_book.py" --ir "$RUN/hardware.json" --recursive --page-size 32 --lang "$lang" -o "TOP.design.$lang" || exit 1
-  python3 "$SKILL_DIR/scripts/design_book.py" --ir "$RUN/hardware.json" --recursive --page-size 32 --check "TOP.design.$lang" --strict || exit 1
+  python3 "$SKILL_DIR/scripts/cli.py" collaboration book --ir "$RUN/hardware.json" --recursive --page-size 32 --lang "$lang" -o "TOP.design.$lang" || exit 1
+  python3 "$SKILL_DIR/scripts/cli.py" validation book --ir "$RUN/hardware.json" --recursive --page-size 32 --check "TOP.design.$lang" --strict || exit 1
   for page in TOP.design."$lang"/*.svg; do
-    python3 "$SKILL_DIR/scripts/export_png.py" --svg "$page" -o "${page%.svg}.png" --dpi 144 || exit 1
+    python3 "$SKILL_DIR/scripts/cli.py" visualization export --svg "$page" -o "${page%.svg}.png" --dpi 144 || exit 1
   done
 done
 ```
@@ -61,12 +61,12 @@ done
 - 长线、高扇出、切片、双向信号等可按网络标号追踪。不同层的同名线网不自动相连。总线按实际成员和位段核对。
 - `mem [0:15] × [7:0]` 代表下标为 0 至 15、每项 8 位的非打包数组。`bits(x)` 按打包后的位号定位。不同过程写同一个数组时，只有确定写入区域互不重叠，才按分段驱动处理。
 - 对照本层 RTL，至少追踪一条主要数据线和一条分支或反馈。抽查同类型实例、时钟复位、条件编译和未接端口。叶模块保留边界及可确认的局部逻辑；若解析未覆盖内部实现，明确说明。
-- 查看原尺寸图及局部放大图。标题、端口、网络标签与线端应一一对应。几何检查可单独运行 `svg_check.py --svg TOP.design.zh.svg --design --bbox-check --strict`，不要启用 `--warn-instance-names`。
+- 查看原尺寸图及局部放大图。标题、端口、网络标签与线端应一一对应。几何检查可单独运行 `cli.py validation svg --svg TOP.design.zh.svg --design --bbox-check --strict`，不要启用 `--warn-instance-names`。
 
 <a id="verification"></a>
 ## 验收及异常
 
-`design_check.py` 先按声明清点边界端口和实例端口，逐项比较实参与绑定，再核对图例、配色、文字、端口锚点、网络标号和正交线段。旧版图纸缺少完整图例，需从 RTL 重新解析并出图，才能使用新版识别结果和校验规则。接口按形参计数，成员分开核对。脚本能识别部分遮挡和重叠走线，仍需目检。它只支持本工具的 SVG 结构，额外变换或自定义图元可能无法复核。保持 `data-from`、`data-to` 指向真实 SVG 锚点 ID，并保留 `data-node-id`、`data-pin-id` 和 `data-net-id` 的对应关系。修改图面后重新核对。
+`cli.py validation design` 先按声明清点边界端口和实例端口，逐项比较实参与绑定，再核对图例、配色、文字、端口锚点、网络标号和正交线段。旧版图纸缺少完整图例，需从 RTL 重新解析并出图，才能使用新版识别结果和校验规则。接口按形参计数，成员分开核对。脚本能识别部分遮挡和重叠走线，仍需目检。它只支持本工具的 SVG 结构，额外变换或自定义图元可能无法复核。保持 `data-from`、`data-to` 指向真实 SVG 锚点 ID，并保留 `data-node-id`、`data-pin-id` 和 `data-net-id` 的对应关系。修改图面后重新核对。
 
 | 状态 | 交付原则 |
 |---|---|

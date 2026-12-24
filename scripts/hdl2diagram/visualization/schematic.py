@@ -516,8 +516,8 @@ def render(view, fixed=(), lang="en"):
     return ET.tostring(root, encoding="unicode") + "\n"
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv=None, *, prog=None):
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     parser.add_argument(
         "--columns",
         type=json.loads,
@@ -527,7 +527,7 @@ def main():
     parser.add_argument("--lang", choices=("en", "zh"), default="en")
     parser.add_argument("--view", required=True, type=Path)
     parser.add_argument("-o", "--output", type=Path, required=True)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         create_file(args.output, render(read_json(args.view), args.columns, args.lang))
     except (ValueError, OSError, KeyError, TypeError, AttributeError) as e:

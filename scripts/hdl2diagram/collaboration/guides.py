@@ -117,14 +117,14 @@ def section(ref):
     return "\n".join(lines).strip()
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv=None, *, prog=None):
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     parser.add_argument("--role", choices=ROLES)
     parser.add_argument("--mode", choices=("design", "presentation"))
     parser.add_argument(
         "--topic", choices=TOPICS, action="append", help="指定时仅显示所选专题，可重复"
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if not args.role and not args.topic:
         parser.error("请指定 --role 或 --topic")
     plan = reading(args.role, args.mode) if args.role else None

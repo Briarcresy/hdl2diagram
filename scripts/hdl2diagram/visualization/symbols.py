@@ -2,9 +2,9 @@
 """按名称从 assets/symbols/ 提取硬件符号的 SVG 片段。
 
 示例：
-  python3 scripts/symbols.py --list
-  python3 scripts/symbols.py mux --inputs 2 --x 120 --y 80 --scale 1.5 --color "#2f5d8a" --id mux_sel
-  python3 scripts/symbols.py fifo --info      # 附带该符号的尺寸与端口坐标说明
+  python3 scripts/cli.py visualization symbols --list
+  python3 scripts/cli.py visualization symbols mux --inputs 2 --x 120 --y 80 --scale 1.5 --color "#2f5d8a" --id mux_sel
+  python3 scripts/cli.py visualization symbols fifo --info      # 附带该符号的尺寸与端口坐标说明
 """
 
 import argparse
@@ -147,8 +147,9 @@ def render(svg, x, y, scale, color, ident):
     return f"<g {' '.join(attrs)}>\n{svg}\n</g>"
 
 
-def main(argv=None):
+def main(argv=None, *, prog=None):
     ap = argparse.ArgumentParser(
+        prog=prog,
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument("name", nargs="?", help="符号名，如 adder、mux、sync fifo")

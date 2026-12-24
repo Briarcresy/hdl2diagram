@@ -32,7 +32,7 @@ description: 根据 Verilog、SystemVerilog、VHDL、Chisel、SpinalHDL、Amaran
 
 仅在用户明确指定 `single-agent` 时由当前 Agent 独立制作。若宿主无法委派，说明受限环节和缺少的角色，保留已有成果，不自行接手解析、制作或审查。不得把自检称为独立审查。
 
-技能根目录记为 `SKILL_DIR`。协调者和解析者先运行 `python3 "$SKILL_DIR/scripts/read_guide.py" --role coordinator` 或 `--role analysis`。后续角色先读派工包的 `read_first`，遇到具体问题再按 `read_on_demand` 查阅。使用 `--topic routing` 等可单独取出专题。
+技能根目录记为 `SKILL_DIR`。协调者和解析者先运行 `python3 "$SKILL_DIR/scripts/cli.py" common guide --role coordinator` 或 `--role analysis`。后续角色先读派工包的 `read_first`，遇到具体问题再按 `read_on_demand` 查阅。使用 `--topic routing` 等可单独取出专题。
 
 ## 1. 核实 HDL 源码和配置
 
@@ -40,7 +40,7 @@ description: 根据 Verilog、SystemVerilog、VHDL、Chisel、SpinalHDL、Amaran
 
 确认顶层、文件列表、参数覆盖、编译宏和实际生效的分支。两种模式都须忠于 RTL。源码或配置变化后重新解析，不能仅凭结构摘要值判断行为是否变化。
 
-单 Agent 见[解析命令](references/analysis/hdl_frontends.md#single)。设计图使用[完整 IR](references/analysis/hardware_ir.md#full)，展示图可从源码直接核实或借助[结构摘要](references/analysis/hardware_ir.md#fields)定位。大工程用 [query_ir.py](references/analysis/hardware_ir.md#query) 按作用域取证。
+单 Agent 见[解析命令](references/analysis/hdl_frontends.md#single)。设计图使用[完整 IR](references/analysis/hardware_ir.md#full)，展示图可从源码直接核实或借助[结构摘要](references/analysis/hardware_ir.md#fields)定位。大工程用 [cli.py analysis query](references/analysis/hardware_ir.md#query) 按作用域取证。
 
 ## 2. 组织视图
 
@@ -54,8 +54,8 @@ description: 根据 Verilog、SystemVerilog、VHDL、Chisel、SpinalHDL、Amaran
 
 两种模式的 SVG 都保留可编辑文字。根元素声明 `xmlns="http://www.w3.org/2000/svg"` 和 `viewBox`，宽高比与 `viewBox` 一致，首个可见图元为覆盖画布的纯白矩形。使用标准 SVG 图元，ID 全局唯一，多行文字用 `tspan`。禁用 DOCTYPE、滤镜、`foreignObject`、HTML、脚本及外部依赖。
 
-- 设计图用 `design_check.py` 对照完整 IR 核对图纸，按原尺寸放大检查端口和网名。
-- 展示图按[校样步骤](references/presentation_mode.md#review)推演正常操作与边界情况，运行 `svg_check.py`，按论文栏宽或投影尺寸检查渲染结果。
+- 设计图用 `cli.py validation design` 对照完整 IR 核对图纸，按原尺寸放大检查端口和网名。
+- 展示图按[校样步骤](references/presentation_mode.md#review)推演正常操作与边界情况，运行 `cli.py validation svg`，按论文栏宽或投影尺寸检查渲染结果。
 
 缺少工具时，按[环境指南](references/environment.md)检查依赖，注明未完成的校验。
 
@@ -66,4 +66,4 @@ description: 根据 Verilog、SystemVerilog、VHDL、Chisel、SpinalHDL、Amaran
 
 两版共用 RTL 配置、架构、连线和配色。分别翻译标题、功能说明、图例与线注，保留标准缩写、数值、位宽和设计图中的原始 RTL 标识符。按字长微调排版，分别校验 SVG，从对应终版导出 PNG，检查中文缺字、裁切和重叠。不得用改名副本充当翻译。逐项链接四份成图，缺项说明原因。
 
-单页双语图可用 [deliver.py](references/environment.md#delivery) 统一检查并导出。说明图纸范围、主要源码、配置、校验与目检结果，列出未确认项。多 Agent 交付前核对[每个分支的审查结论](references/collaboration.md#finish)，如实列明未完成的核验。临时 IR、派工包和校样切片等无需随图交付。
+单页双语图可用 [cli.py collaboration deliver](references/environment.md#delivery) 统一检查并导出。说明图纸范围、主要源码、配置、校验与目检结果，列出未确认项。多 Agent 交付前核对[每个分支的审查结论](references/collaboration.md#finish)，如实列明未完成的核验。临时 IR、派工包和校样切片等无需随图交付。

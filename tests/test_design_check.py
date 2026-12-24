@@ -7,10 +7,10 @@ import unittest
 from xml.etree import ElementTree as ET
 
 from test_structure import parse
-from design_view import build_view
-from render_design import render
-from design_check import audit, check
-from svg_check import local, route_points
+from hdl2diagram.organization.design import build_view
+from hdl2diagram.visualization.schematic import render
+from hdl2diagram.validation.design import audit, check
+from hdl2diagram.validation.svg_check import local, route_points
 
 
 @unittest.skipUnless(shutil.which("verilator"), "缺少 Verilator")

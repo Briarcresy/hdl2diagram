@@ -66,11 +66,11 @@
 使用解析阶段的完整 JSON。先看摘要，再按实例路径缩小范围。命令只读文件，向标准输出写 JSON。
 
 ```sh
-python3 "$S/query_ir.py" hardware.json --summary
-python3 "$S/query_ir.py" hardware.json --scope 'top.lane[0]'
-python3 "$S/query_ir.py" hardware.json --instances PE --scope top.core
-python3 "$S/query_ir.py" hardware.json --connections top.core --limit 10
-python3 "$S/query_ir.py" hardware.json --trace result --scope top.core
+python3 "$S/cli.py" analysis query hardware.json --summary
+python3 "$S/cli.py" analysis query hardware.json --scope 'top.lane[0]'
+python3 "$S/cli.py" analysis query hardware.json --instances PE --scope top.core
+python3 "$S/cli.py" analysis query hardware.json --connections top.core --limit 10
+python3 "$S/cli.py" analysis query hardware.json --trace result --scope top.core
 ```
 
 `S` 指向技能的 scripts 目录。单独指定作用域只列直接子实例，按类型检索则遍历该子树，匹配原始或特化类型。默认返回 20 项，上限 200，用 `--offset` 接续 `next_offset`，为 null 时结束。静态 2.0 仅提供顶层概要。

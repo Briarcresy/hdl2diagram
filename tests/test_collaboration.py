@@ -104,7 +104,7 @@ class CollaborationTest(unittest.TestCase):
 
     def script(self, script, *args, cwd=None, rc=0, env=None):
         result = subprocess.run(
-            [sys.executable, SCRIPTS / (script + ".py"), *args],
+            [sys.executable, SCRIPTS / "cli.py", *script.split(), *args],
             capture_output=True,
             text=True,
             cwd=cwd or self.root,
@@ -118,7 +118,7 @@ class CollaborationTest(unittest.TestCase):
     def call(self, cmd, *args, **kwargs):
         return json.loads(
             self.script(
-                "collaborate",
+                "collaboration",
                 cmd,
                 "--team",
                 self.team,
@@ -420,7 +420,7 @@ class CollaborationTest(unittest.TestCase):
         if not shutil.which("verilator"):
             self.skipTest("缺少 Verilator")
         self.script(
-            "parse_verilog",
+            "analysis verilog",
             "--top",
             "stages",
             "--snapshot-root",
@@ -441,7 +441,7 @@ class CollaborationTest(unittest.TestCase):
             (arch / "in/hardware.json").read_bytes(),
         )
         self.script(
-            "design_view",
+            "organization design",
             "--ir",
             "in/hardware.json",
             "--scope",
@@ -457,7 +457,7 @@ class CollaborationTest(unittest.TestCase):
         schematic = self.root / "two" / D / "schematic"
         self.assertFalse((schematic / "in/hardware.json").exists())
         self.script(
-            "render_design",
+            "visualization schematic",
             "--view",
             "in/design/view.json",
             "-o",
@@ -479,7 +479,7 @@ class CollaborationTest(unittest.TestCase):
         structure = self.root / "one" / D / "structure"
         self.architecture(self.root / "one" / P / "architecture")
         self.script(
-            "design_view",
+            "organization design",
             "--ir",
             "in/hardware.json",
             "-o",
@@ -490,7 +490,7 @@ class CollaborationTest(unittest.TestCase):
         self.next_round("two")
         schematic = self.root / "two" / D / "schematic"
         self.script(
-            "render_design",
+            "visualization schematic",
             "--view",
             "in/design/view.json",
             "-o",
@@ -543,7 +543,7 @@ class CollaborationTest(unittest.TestCase):
         (self.rtl / "rtl.f").write_text("-f src/body.f\n")
         (src / "body.f").write_text("-D TEST -I . stages.sv\n")
         self.script(
-            "parse_verilog",
+            "analysis verilog",
             "--top",
             "stages",
             "--snapshot-root",
@@ -560,7 +560,7 @@ class CollaborationTest(unittest.TestCase):
         self.assertEqual(read(self.team / "request.json")["scope"], "stages.second")
         (src / "body.f").write_text("-f ../../forbidden.f\n")
         self.script(
-            "parse_verilog", "-f", self.rtl / "rtl.f", "--snapshot-root", self.rtl, rc=1
+            "analysis verilog", "-f", self.rtl / "rtl.f", "--snapshot-root", self.rtl, rc=1
         )
         self.assertEqual(self.call("next", rc=1)["status"], "blocked")
 
@@ -569,7 +569,7 @@ class CollaborationTest(unittest.TestCase):
         self.start(D, "--book", "--recursive", "--page-size", "2", raw=True)
         path = self.root / "one" / D / "structure"
         self.script(
-            "design_book",
+            "organization book",
             "--ir",
             "in/hardware.json",
             "--recursive",
@@ -584,7 +584,7 @@ class CollaborationTest(unittest.TestCase):
         self.next_round("two")
         path = self.root / "two" / D / "schematic"
         self.assertFalse((path / "in/hardware.json").exists())
-        self.script("design_book", "--view", "in/design/view.json", "-o", "out/book", cwd=path)
+        self.script("visualization book", "--view", "in/design/view.json", "-o", "out/book", cwd=path)
         for actor in ("analyst", "structure"):
             self.assertEqual(self.submit(path, actor, rc=1)["status"], "blocked")
         self.submit(path)
@@ -606,7 +606,7 @@ class CollaborationTest(unittest.TestCase):
         self.assertEqual(self.start(D, raw=True, rc=1)["status"], "blocked")
         self.assertFalse(self.team.exists())
         self.script(
-            "parse_verilog",
+            "analysis verilog",
             "--snapshot-root",
             self.rtl,
             STAGES,
@@ -617,7 +617,7 @@ class CollaborationTest(unittest.TestCase):
             rc=1,
         )
         self.script(
-            "parse_verilog",
+            "analysis verilog",
             "--snapshot-root",
             self.rtl,
             self.rtl,

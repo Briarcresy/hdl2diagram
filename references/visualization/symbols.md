@@ -1,6 +1,6 @@
 # 硬件符号库
 
-> 优先用 `python3 "$SKILL_DIR/scripts/symbols.py" 名称 --info` 提取单个图元及局部坐标。下列分类链接可直接预览。图形、尺寸和端口均保存在 SVG 的 `defs` 内。
+> 优先用 `python3 "$SKILL_DIR/scripts/cli.py" visualization symbols 名称 --info` 提取单个图元及局部坐标。下列分类链接可直接预览。图形、尺寸和端口均保存在 SVG 的 `defs` 内。
 
 按需复制一个完整的 `<g>`，放入主图的 SVG 根元素中。按 RTL 选择图元和端口，槽数、行数和端口数均为示例。配色与字体沿用[主图样式](visual_style.md)，跨模块连线参考[总线画法](routing.md)。
 
@@ -49,17 +49,17 @@ MUX 与 DEMUX 的梯形互为镜像。长边接多路，短边接单路，选择
 
 **选择器标注规则**。脚本自动在梯形轮廓上写入 `data-symbol="mux" data-inputs="3"` 或 `data-symbol="demux" data-outputs="2"`，数字按实际路数填写。自绘时把属性放在轮廓或仅含一个选择器的组上。多路端的每条引线都要在长边处起止。比例、端口名和功能说明放在轮廓外。
 
-`svg_check.py --bbox-check --strict` 按画布坐标检查左右边竖直、上下对称的梯形。使用 `polygon` 或以 Z 闭合的直线 `path`，引线用直线、折线或线性路径。检查包括文字包围盒、显式起止箭头的锚点、独立三角形的中心及长边不同端点的数量。未标注的疑似选择器会触发警告。其他用途的相似梯形可用真实的 `data-symbol` 名称区分。
+`cli.py validation svg --bbox-check --strict` 按画布坐标检查左右边竖直、上下对称的梯形。使用 `polygon` 或以 Z 闭合的直线 `path`，引线用直线、折线或线性路径。检查包括文字包围盒、显式起止箭头的锚点、独立三角形的中心及长边不同端点的数量。未标注的疑似选择器会触发警告。其他用途的相似梯形可用真实的 `data-symbol` 名称区分。
 
 支持平移、缩放和无旋转错切的矩阵。旋转、曲线、`use` 引用和样式表定义的箭头等情况需目检。自动检查不验证选择极性或 RTL 绑定。
 
 ### MUX · 多路选择器
 
-多路输入接左侧。用 `symbols.py mux --inputs N --info` 获取实际端口位置。按实际选择极性连接，不在图元内标输入编号。端口过密时加高梯形。
+多路输入接左侧。用 `cli.py visualization symbols mux --inputs N --info` 获取实际端口位置。按实际选择极性连接，不在图元内标输入编号。端口过密时加高梯形。
 
 ### DEMUX · 分路器
 
-多路输出接右侧。用 `symbols.py demux --outputs N --info` 获取实际端口位置。
+多路输出接右侧。用 `cli.py visualization symbols demux --outputs N --info` 获取实际端口位置。
 
 ### Arbiter · 仲裁器
 

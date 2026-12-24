@@ -62,8 +62,8 @@ def inspect(args, errors, warnings, info):
     return False
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv=None, *, prog=None):
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     parser.add_argument("--svg", required=True, type=Path)
     parser.add_argument(
         "--english-only",
@@ -75,7 +75,7 @@ def main():
     )
     for flag in ("warn-instance-names", "bbox-check", "strict"):
         parser.add_argument("--" + flag, action="store_true")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     errors, warnings, info = [], [], []
     bbox_done = False
     try:

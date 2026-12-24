@@ -80,9 +80,9 @@ class Boundaries(unittest.TestCase):
 
     def test_section_boundaries(self):
         text = guides.section(guides.TOPICS["commands"])
-        self.assertIn("render_design.py", text)
+        self.assertIn("visualization schematic", text)
         self.assertNotIn("详略由谁决定", text)
-        self.assertNotIn("collaborate.py", guides.section(guides.TOPICS["analysis"]))
+        self.assertNotIn("cli.py collaboration", guides.section(guides.TOPICS["analysis"]))
 
 
 class Queries(unittest.TestCase):

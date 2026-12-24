@@ -7,8 +7,8 @@ import platform
 from .platform import executable
 
 
-def main():
-    argparse.ArgumentParser(description=__doc__).parse_args()
+def main(argv=None, *, prog=None):
+    argparse.ArgumentParser(prog=prog, description=__doc__).parse_args(argv)
     report = dict(
         system=platform.system(), python=platform.python_version(), static=True
     )

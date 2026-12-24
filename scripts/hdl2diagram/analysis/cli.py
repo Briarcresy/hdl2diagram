@@ -13,7 +13,7 @@ from .inputs import collect_files, expand_lists
 from .verilator import build_ir_raw
 
 
-def main(argv: list[str] | None = None, *, legacy=False) -> int:
+def main(argv: list[str] | None = None, *, prog=None, legacy=False) -> int:
     class Parser(argparse.ArgumentParser):
         def format_help(self):
             return super().format_help().replace("usage:", "用法：", 1)
@@ -22,6 +22,7 @@ def main(argv: list[str] | None = None, *, legacy=False) -> int:
             self.exit(2, f"参数无效：{message}。请使用 --help 查看用法。\n")
 
     parser = Parser(
+        prog=prog,
         add_help=False,
         usage="%(prog)s [选项] 源码路径 ...",
         description="基于 verilator --json-only 解析 Verilog/SystemVerilog 并生成 ir_raw.json",

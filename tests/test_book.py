@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from test_structure import parse
-from design_book import build_book, filename, index, inspect_book, publish
+from hdl2diagram.collaboration.book import build_book, filename, index, inspect_book, publish
 
 
 @unittest.skipUnless(shutil.which("verilator"), "缺少 Verilator")

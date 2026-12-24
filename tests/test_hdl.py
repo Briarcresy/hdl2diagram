@@ -12,8 +12,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 S = ROOT / "scripts"
 sys.path.insert(0, str(S))
-import svg_check  # noqa: E402
-from design_view import build_view  # noqa: E402
+from hdl2diagram.validation import svg_check  # noqa: E402
+from hdl2diagram.organization.design import build_view  # noqa: E402
 
 SAMPLES = {
     "adder.vhd": ("vhdl", "entity Top is port (a: in std_logic); end entity;"),
@@ -44,7 +44,7 @@ class HDL(unittest.TestCase):
 
     def cmd(self, script, *args, success=True, env=None):
         r = subprocess.run(
-            [sys.executable, "-X", "utf8", S / (script + ".py"), *args],
+            [sys.executable, "-X", "utf8", S / "cli.py", *script.split(), *args],
             cwd=self.folder,
             env=env,
             capture_output=True,
@@ -60,16 +60,16 @@ class HDL(unittest.TestCase):
         return path
 
     def raw(self, *args):
-        self.cmd("parse_hdl", *args, "-o", "ir.json")
+        self.cmd("analysis parse", *args, "-o", "ir.json")
         return json.loads((self.folder / "ir.json").read_text(encoding="utf8"))
 
     def test_context_commands(self):
         name = "module.sv"
         self.raw("--backend", "static", self.write(name, SAMPLES[name][1]))
-        summary = self.cmd("query_ir", "ir.json", "--summary")
+        summary = self.cmd("analysis query", "ir.json", "--summary")
         self.assertEqual(json.loads(summary.stdout)["top"], "Top")
-        self.cmd("query_ir", "ir.json", "--trace", "a", success=False)
-        guide = self.cmd("read_guide", "--role", "architecture", "--topic", "abstraction")
+        self.cmd("analysis query", "ir.json", "--trace", "a", success=False)
+        guide = self.cmd("common guide", "--role", "architecture", "--topic", "abstraction")
         self.assertIn("abstraction.md#scope", guide.stdout)
         self.assertNotIn("architecture_ir.md", guide.stdout)
         self.assertEqual(guide.stdout.count("【references/"), 1)
@@ -86,15 +86,15 @@ class HDL(unittest.TestCase):
                 self.assertIn(
                     "静态",
                     self.cmd(
-                        "parse_hdl", "--from-ir", "ir.json", "--brief", "--format", "md"
+                        "analysis parse", "--from-ir", "ir.json", "--brief", "--format", "md"
                     ).stdout,
                 )
-                self.cmd("parse_hdl", "--backend", "static", f, "-o", f, success=False)
+                self.cmd("analysis parse", "--backend", "static", f, "-o", f, success=False)
                 self.assertEqual(f.read_text(encoding="utf8"), src)
 
     def test_snapshot(self):
         f = self.write("top.scala", SAMPLES["counter.scala"][1])
-        self.cmd("parse_hdl", f, "--snapshot-root", self.folder, "-o", "../raw.json")
+        self.cmd("analysis parse", f, "--snapshot-root", self.folder, "-o", "../raw.json")
         self.assertIn(
             "snapshot",
             json.loads((self.folder.parent / "raw.json").read_text(encoding="utf8")),
@@ -102,8 +102,8 @@ class HDL(unittest.TestCase):
 
     def test_config(self):
         f = self.write("t.sv", SAMPLES["module.sv"][1])
-        self.cmd("parse_hdl", "--backend", "static", "-DX", f, success=False)
-        self.cmd("parse_hdl", "--verilator", "missing-tool", f, success=False)
+        self.cmd("analysis parse", "--backend", "static", "-DX", f, success=False)
+        self.cmd("analysis parse", "--verilator", "missing-tool", f, success=False)
 
     @unittest.skipUnless(find_spec("pyslang"), "缺少 pyslang")
     def test_slang(self):
@@ -126,7 +126,7 @@ endmodule""",
         self.assertTrue(build_view(raw)["issues"])
         self.assertEqual(build_view(raw, "Top.lane[0].u")["module"], "Cell")
         self.write("broken.sv", "module Bad; Missing u(); endmodule")
-        self.cmd("parse_hdl", "--backend", "pyslang", "broken.sv", success=False)
+        self.cmd("analysis parse", "--backend", "pyslang", "broken.sv", success=False)
 
     @unittest.skipUnless(find_spec("pyslang"), "缺少 pyslang")
     def test_filelist(self):
@@ -160,7 +160,7 @@ endmodule""",
         svg = (ROOT / "tests/fixtures/good.svg").read_text(encoding="utf8")
         for lang in ("zh", "en"):
             self.write("T.presentation." + lang + ".svg", svg)
-        self.cmd("deliver", "T.presentation", success=False)
+        self.cmd("collaboration deliver", "T.presentation", success=False)
         self.assertFalse(list(self.folder.glob("*.png")))
 
     @unittest.skipUnless(
@@ -172,10 +172,10 @@ endmodule""",
         )
         self.write("source.f", f'"{src}"')
         self.raw("--backend", "pyslang", "-f", "source.f")
-        self.cmd("design_view", "--ir", "ir.json", "-o", "view.json")
+        self.cmd("organization design", "--ir", "ir.json", "-o", "view.json")
         for lang in ("zh", "en"):
             self.cmd(
-                "render_design",
+                "visualization schematic",
                 "--view",
                 "view.json",
                 "--lang",
@@ -183,5 +183,5 @@ endmodule""",
                 "-o",
                 f"Top.design.{lang}.svg",
             )
-        self.cmd("deliver", "Top.design", "--ir", "ir.json", "--view", "view.json")
+        self.cmd("collaboration deliver", "Top.design", "--ir", "ir.json", "--view", "view.json")
         self.assertEqual(len(list(self.folder.glob("*.png"))), 2)

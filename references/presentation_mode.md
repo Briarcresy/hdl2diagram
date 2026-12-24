@@ -38,7 +38,7 @@
 
 遵循用户指定的版式与风格。未指定时按[视觉指南](visualization/visual_style.md)安排配色、字号和留白。用[简洁的架构术语](organization/abstraction.md#cases)标明功能，用图形表达结构。关键连线可在绘制时[标注端点和所属模块](visualization/visual_style.md#geometry)，便于校样。
 
-绘制前用 `symbols.py --list` 核对所需图元，只读[硬件符号库](visualization/symbols.md)中相关类别的使用说明。优先用 `symbols.py` 提取图元和锚点，保留语义属性。可以按实际端口和布局调整尺寸，也可组合或自绘。自绘选择器须按[选择器标注规则](visualization/symbols.md#selector-check)标明类型和路数。
+绘制前用 `cli.py visualization symbols --list` 核对所需图元，只读[硬件符号库](visualization/symbols.md)中相关类别的使用说明。优先用 `cli.py visualization symbols` 提取图元和锚点，保留语义属性。可以按实际端口和布局调整尺寸，也可组合或自绘。自绘选择器须按[选择器标注规则](visualization/symbols.md#selector-check)标明类型和路数。
 
 比较器按[实际输出与选择端](visualization/symbols.md#comparator)选用。
 
@@ -47,9 +47,9 @@
 以下命令在用户工程目录执行，`SKILL_DIR` 指向技能根目录。
 
 ```sh
-python3 "$SKILL_DIR/scripts/symbols.py" --list
-python3 "$SKILL_DIR/scripts/symbols.py" mux --inputs 3 --id result_select --info
-python3 "$SKILL_DIR/scripts/symbols.py" "sync fifo" --x 120 --y 80 --scale 1.2 --id fifo_a --color "#2f5d8a" --info
+python3 "$SKILL_DIR/scripts/cli.py" visualization symbols --list
+python3 "$SKILL_DIR/scripts/cli.py" visualization symbols mux --inputs 3 --id result_select --info
+python3 "$SKILL_DIR/scripts/cli.py" visualization symbols "sync fifo" --x 120 --y 80 --scale 1.2 --id fifo_a --color "#2f5d8a" --info
 ```
 
 <a id="review"></a>
@@ -75,8 +75,8 @@ for lang in zh en; do
   base="TOP.presentation.$lang"
   flag=""
   if [ "$lang" = en ]; then flag=--english-only; fi
-  python3 "$SKILL_DIR/scripts/svg_check.py" --svg "$base.svg" $flag --warn-instance-names --bbox-check --strict || exit 1
-  python3 "$SKILL_DIR/scripts/export_png.py" --svg "$base.svg" -o "$base.png" --dpi 200 --quadrants "$RUN/crops-$lang" || exit 1
+  python3 "$SKILL_DIR/scripts/cli.py" validation svg --svg "$base.svg" $flag --warn-instance-names --bbox-check --strict || exit 1
+  python3 "$SKILL_DIR/scripts/cli.py" visualization export --svg "$base.svg" -o "$base.png" --dpi 200 --quadrants "$RUN/crops-$lang" || exit 1
 done
 ```
 

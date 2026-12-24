@@ -525,8 +525,8 @@ def audit(raw, view, svg, bbox=True):
     return result
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv=None, *, prog=None):
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     for arg in ("ir", "view", "svg"):
         parser.add_argument("--" + arg, type=Path, required=True)
     parser.add_argument(
@@ -535,7 +535,7 @@ def main():
         help="跳过 Inkscape 校样，只能给出部分核对结论",
     )
     parser.add_argument("--strict", action="store_true", help="部分核对也返回非零")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         result = audit(
             read_json(args.ir), read_json(args.view), args.svg, not args.skip_bbox

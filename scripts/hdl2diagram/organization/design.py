@@ -401,12 +401,12 @@ def build_view(raw, scope=None):
     return sheet.finish()
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv=None, *, prog=None):
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     parser.add_argument("--ir", type=Path, required=True)
     parser.add_argument("--scope", help="完整实例路径，默认顶层")
     parser.add_argument("-o", "--output", type=Path, required=True)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         view = build_view(read_json(args.ir), args.scope)
         create_file(args.output, json.dumps(view, ensure_ascii=False, indent=2) + "\n")

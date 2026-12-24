@@ -105,7 +105,7 @@ class Commands(CommandCase):
         r = subprocess.run(
             [
                 PY,
-                "scripts/svg_check.py",
+                "scripts/cli.py", "validation", "svg",
                 "--svg",
                 FIX / "good.svg",
                 "--strict",

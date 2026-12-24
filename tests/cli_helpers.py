@@ -16,7 +16,7 @@ def run(*args):
 
 
 def svg(name, *flags):
-    r = run("scripts/svg_check.py", "--svg", FIX / name, *flags)
+    r = run("scripts/cli.py", "validation", "svg", "--svg", FIX / name, *flags)
     return r.returncode, json.loads(r.stdout)
 
 

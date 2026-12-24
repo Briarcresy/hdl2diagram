@@ -25,20 +25,67 @@ class PathTests(unittest.TestCase):
                     target = page.parent / path if path else page
                     self.assertTrue(target.is_file())
                     if anchor:
-                        self.assertIn(f'id="{anchor}"', target.read_text(encoding="utf-8"))
+                        self.assertIn(
+                            f'id="{anchor}"', target.read_text(encoding="utf-8")
+                        )
+
+    def test_cli_boundaries(self):
+        scripts = ROOT / "scripts"
+        self.assertEqual([p.name for p in scripts.glob("*.py")], ["cli.py"])
+        for command in (
+            "unknown",
+            "analysis missing",
+            "organization book --view x -o y",
+            "visualization book --ir x -o y",
+            "validation book --ir x -o y",
+        ):
+            with self.subTest(command=command):
+                result = subprocess.run(
+                    [sys.executable, scripts / "cli.py", *command.split()],
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
 
     def test_linked_commands(self):
         with tempfile.TemporaryDirectory() as tmp:
             skill = Path(tmp) / "hdl2diagram"
             skill.symlink_to(ROOT, target_is_directory=True)
-            for name in ("read_guide", "query_ir", "doctor", "deliver", "parse_hdl", "parse_verilog", "design_view", "render_design", "design_book",
-                         "design_check", "collaborate", "symbols", "svg_check", "export_png"):
+            for name in [
+                "analysis parse",
+                "analysis verilog",
+                "analysis query",
+                "organization design",
+                "collaboration book",
+                "visualization schematic",
+                "visualization symbols",
+                "visualization export",
+                "validation design",
+                "validation svg",
+                "collaboration deliver",
+                "common doctor",
+                "common guide",
+                "collaboration init",
+                "collaboration next",
+                "collaboration submit",
+                "organization book",
+                "visualization book",
+                "validation book",
+            ]:
                 with self.subTest(name=name):
-                    args = ["alu"] if name == "symbols" else ["--help"]
+                    args = ["alu"] if name == "visualization symbols" else ["--help"]
                     result = subprocess.run(
-                        [sys.executable, skill / "scripts" / (name + ".py"), *args],
-                        cwd=tmp, capture_output=True, text=True,
+                        [
+                            sys.executable,
+                            skill / "scripts" / "cli.py",
+                            *name.split(),
+                            *args,
+                        ],
+                        cwd=tmp,
+                        capture_output=True,
+                        text=True,
                     )
                     self.assertEqual(result.returncode, 0, result.stderr)
-                    if name == "symbols":
+                    if name == "visualization symbols":
                         self.assertIn(">ALU<", result.stdout)

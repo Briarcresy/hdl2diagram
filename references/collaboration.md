@@ -55,7 +55,7 @@ flowchart TD
 
  此时尚未初始化团队，不依赖 `task.json`。即使只画小型展示图，也要由子 Agent 核实源码。协调者确定目标、模式和隔离等级，提供用户已知的顶层与编译选项、只读快照 `RTL`、技能脚本目录 `S` 和独立输出位置。快照仅含本次 HDL 与必要编译输入，保留相对目录，排除符号链接、历史图纸、文档及其他工程。
 
-派工示例：“你是解析子 Agent（`analysis`）。先运行 `python3 "$S/read_guide.py" --role analysis`，核实指定快照，只向指定输出目录写入解析结果。不要绘图或再次委派。”随指令传入本次路径和已知配置。
+派工示例：“你是解析子 Agent（`analysis`）。先运行 `python3 "$S/cli.py" common guide --role analysis`，核实指定快照，只向指定输出目录写入解析结果。不要绘图或再次委派。”随指令传入本次路径和已知配置。
 
 <a id="analyst"></a>
 ### 解析子 Agent 执行
@@ -63,7 +63,7 @@ flowchart TD
 核实顶层、参数、宏、生效分支和嵌套文件列表，确认头文件均来自快照。按[解析指南](analysis/hdl_frontends.md)选择前端，不执行生成器。只回传产物路径、有效配置、诊断摘要和未确认项，不再派工。以下命令在子 Agent 的私有工作目录执行，`OUT` 位于快照之外。
 
 ```sh
-python3 "$S/parse_hdl.py" --snapshot-root "$RTL" --top TOP -f "$RTL/files.f" -o "$OUT/hardware.json"
+python3 "$S/cli.py" analysis parse --snapshot-root "$RTL" --top TOP -f "$RTL/files.f" -o "$OUT/hardware.json"
 ```
 
 <a id="init"></a>
@@ -75,7 +75,7 @@ python3 "$S/parse_hdl.py" --snapshot-root "$RTL" --top TOP -f "$RTL/files.f" -o 
 S="$SKILL_DIR/scripts"
 TEAM="$RUN/team"
 LEVEL=logical  # 按宿主确认的最高隔离等级替换
-python3 "$S/collaborate.py" init --rtl "$RTL" --team "$TEAM" --coordinator "$COORDINATOR_ID" --agent "$ANALYST_ID" \
+python3 "$S/cli.py" collaboration init --rtl "$RTL" --team "$TEAM" --coordinator "$COORDINATOR_ID" --agent "$ANALYST_ID" \
   --available-isolation "$LEVEL" --ir "$RUN/hardware.json" --mode both --goal "核对顶层接线，展示图突出仲裁和返回路径，适合双栏论文通栏" \
   --packets "$RUN/round1"
 ```
@@ -95,8 +95,8 @@ python3 "$S/collaborate.py" init --rtl "$RTL" --team "$TEAM" --coordinator "$COO
 
 ```sh
 ACTUAL="$LEVEL"  # 若本次委派降级，改为实际使用的等级
-python3 "$S/collaborate.py" submit --isolation "$ACTUAL" --team "$TEAM" --rtl "$RTL" --agent "$WORKER_ID" --packet "$RUN/round1/design/structure"
-python3 "$S/collaborate.py" next --team "$TEAM" --rtl "$RTL" --packets "$RUN/round2"
+python3 "$S/cli.py" collaboration submit --isolation "$ACTUAL" --team "$TEAM" --rtl "$RTL" --agent "$WORKER_ID" --packet "$RUN/round1/design/structure"
+python3 "$S/cli.py" collaboration next --team "$TEAM" --rtl "$RTL" --packets "$RUN/round2"
 ```
 
 `received` 只表示已收件，验收看 `next`。每次提交指定一个角色包，不能把整个轮次目录交给工作者。无需导出新包时省略 `--packets`。脚本按当前待办核对派工单、回执和内容版本，拒收过期任务或重复交件。身份真实性与权限隔离仍由宿主保证。
@@ -107,7 +107,7 @@ python3 "$S/collaborate.py" next --team "$TEAM" --rtl "$RTL" --packets "$RUN/rou
 <a id="work"></a>
 ### 交接约定
 
-派工包的 `stage` 对应当前阶段。`read_first` 和 `read_on_demand` 分别列出首读章节和备查专题，路径相对于技能的 references 目录。运行 `python3 "$S/read_guide.py" --role illustration` 读取绘图要点，替换角色名即可切换。审查时加 `--mode design` 或 `--mode presentation`。指定 `--topic routing` 时仅输出对应专题。只回报状态、产物路径、关键结论、未确认项和需要协调的问题，不在对话中转发整份 IR、源码、日志或工作过程。
+派工包的 `stage` 对应当前阶段。`read_first` 和 `read_on_demand` 分别列出首读章节和备查专题，路径相对于技能的 references 目录。运行 `python3 "$S/cli.py" common guide --role illustration` 读取绘图要点，替换角色名即可切换。审查时加 `--mode design` 或 `--mode presentation`。指定 `--topic routing` 时仅输出对应专题。只回报状态、产物路径、关键结论、未确认项和需要协调的问题，不在对话中转发整份 IR、源码、日志或工作过程。
 
 以本角色包为工作目录。先读 `task.json` 和 `in/request.json`，只做 `role` 指定的工作。只将 `output` 指定的一项写入 `out/`，不派生其他 Agent。中间图、日志和校样放在私有临时目录。遇到冲突或阻塞时报告位置和所缺证据，交协调者处理。
 
@@ -130,14 +130,14 @@ python3 "$S/collaborate.py" next --team "$TEAM" --rtl "$RTL" --packets "$RUN/rou
 
 ```sh
 # structure，单张图
-python3 "$S/design_view.py" --ir in/hardware.json --scope "$SCOPE" -o out/view.json
+python3 "$S/cli.py" organization design --ir in/hardware.json --scope "$SCOPE" -o out/view.json
 # structure，图册（仅递归展开时加 --recursive）
-python3 "$S/design_book.py" --ir in/hardware.json --scope "$SCOPE" --page-size "$SIZE" --save-view out/view.json
+python3 "$S/cli.py" organization book --ir in/hardware.json --scope "$SCOPE" --page-size "$SIZE" --save-view out/view.json
 # schematic，单张图
 # 按本次派工设置 LANG_ID 为 zh 或 en
-python3 "$S/render_design.py" --lang "$LANG_ID" --view in/design/view.json -o out/diagram.svg
+python3 "$S/cli.py" visualization schematic --lang "$LANG_ID" --view in/design/view.json -o out/diagram.svg
 # schematic，图册
-python3 "$S/design_book.py" --lang "$LANG_ID" --view in/design/view.json -o out/book
+python3 "$S/cli.py" visualization book --lang "$LANG_ID" --view in/design/view.json -o out/book
 ```
 
 <a id="depth"></a>
@@ -187,7 +187,7 @@ python3 "$S/design_book.py" --lang "$LANG_ID" --view in/design/view.json -o out/
 视图改变会换用新的绘图目录，成图改变需重新完成两项审查。若 Design IR 已与脚本生成结果一致，仍发现接线有误，应回查作用域、配置和解析结果，不要手改视图。相同问题反复出现时回查上游依据，无法消除的限制如实报告。
 
 ```sh
-python3 "$S/collaborate.py" next --team "$TEAM" --rtl "$RTL" --strict
+python3 "$S/cli.py" collaboration next --team "$TEAM" --rtl "$RTL" --strict
 ```
 
 普通检查在 `blocked` 或 `revise` 时返回非零。严格检查要求所有分支都达到 `ready`。两种语言分别审查，由绘图子 Agent 从各分支已审定的 `candidate` 导出对应 PNG，协调者核对版本和文件清单，按[交付约定](../SKILL.md#delivery)交付。`partial` 表示仍有未确认项、自动检查缺失或独立审查受限，列明 `limitations`，只作参考图。缺少独立报告时保留 `work`。若某位审查者报 `partial`，待缺少的条件补齐后，可按返回的待办仅补做该项审查。脚本只能检查交接件和身份记录，最终由协调者核实报告是否言之有据，再按[交付要求](../SKILL.md)答复。

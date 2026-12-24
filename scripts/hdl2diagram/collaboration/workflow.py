@@ -410,8 +410,8 @@ def inspect(args):
     )
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv=None, *, prog=None):
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     start = sub.add_parser("init", help="冻结输入，创建新任务并列出首批分工")
     check = sub.add_parser("next", help="只读复查，列出下一批分工或返工原因")
@@ -463,7 +463,7 @@ def main():
     check.add_argument("--strict", action="store_true", help="仅 ready 返回零")
     start.set_defaults(strict=False)
     intake.set_defaults(strict=False, packets=None)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         result = inspect(args)
     except FAILURES as exc:

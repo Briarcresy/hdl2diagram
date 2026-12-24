@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 from test_structure import ROOT, parse
-from parse_verilog import brief
+from hdl2diagram.ir.hardware import brief
 
 
 @unittest.skipUnless(shutil.which("verilator"), "缺少 Verilator")
@@ -24,7 +24,7 @@ class ModeTests(unittest.TestCase):
                 return subprocess.run(
                     [
                         sys.executable,
-                        ROOT / "scripts/parse_verilog.py",
+                        ROOT / "scripts/cli.py", "analysis", "verilog",
                         "--from-ir",
                         f,
                         "--brief",

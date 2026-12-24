@@ -10,28 +10,35 @@ import xml.etree.ElementTree as ET
 from ..validation import svg_check
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv=None, *, prog=None):
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     parser.add_argument(
         "base", type=Path, help="例如 out/TOP.presentation 或 out/TOP.design"
     )
     parser.add_argument("--ir", type=Path)
     parser.add_argument("--view", type=Path)
     parser.add_argument("--strict", action="store_true")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    try:
+        return deliver(args)
+    except (ValueError, OSError, subprocess.CalledProcessError) as exc:
+        parser.exit(1, f"交付失败：{exc}\n")
+
+
+def deliver(args):
     design = args.base.suffix == ".design"
     if (
         not (design or args.base.suffix == ".presentation")
         or (design and not (args.ir and args.view))
         or (not design and (args.ir or args.view))
     ):
-        parser.error("设计图需要 .design、--ir 和 --view，展示图仅需 .presentation")
+        raise ValueError("设计图需要 .design、--ir 和 --view，展示图仅需 .presentation")
 
-    def run(script, *options):
+    def run(*options):
         subprocess.run(
             [
                 sys.executable,
-                Path(__file__).resolve().parents[2].joinpath(script + ".py"),
+                Path(__file__).resolve().parents[2].joinpath("cli.py"),
                 *options,
             ],
             check=True,
@@ -48,7 +55,8 @@ def main():
             strict = ["--strict"] if args.strict else []
             if design:
                 run(
-                    "design_check",
+                    "validation",
+                    "design",
                     "--ir",
                     args.ir,
                     "--view",
@@ -59,7 +67,8 @@ def main():
                 )
             else:
                 run(
-                    "svg_check",
+                    "validation",
+                    "svg",
                     "--svg",
                     svg,
                     "--bbox-check",
@@ -81,7 +90,8 @@ def main():
             raise ValueError("请核对中文译文，两版不能只改文件名")
         for svg, stage, out in jobs:
             run(
-                "export_png",
+                "visualization",
+                "export",
                 "--svg",
                 svg,
                 "-o",

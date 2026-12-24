@@ -3,7 +3,7 @@
 import shutil
 import unittest
 from test_structure import parse
-from parse_verilog import brief
+from hdl2diagram.ir.hardware import brief
 from hdl2diagram.ir.timing import name_role, annotate_timing
 
 

@@ -85,8 +85,8 @@ def query(
     return result
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv=None, *, prog=None):
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     parser.add_argument("ir", type=Path)
     parser.add_argument("--scope", help="限定实例路径，单独使用时列出直接子实例")
     group = parser.add_mutually_exclusive_group()
@@ -96,7 +96,7 @@ def main():
     group.add_argument("--trace", metavar="NET", help="精确匹配当前作用域的线网名")
     parser.add_argument("--limit", type=int, default=20)
     parser.add_argument("--offset", type=int, default=0)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         result = query(
             read_json(args.ir),

@@ -5,8 +5,8 @@ import shutil
 import tempfile
 import unittest
 from test_structure import ROOT, parse
-from parse_verilog import build_ir_raw
-from design_view import (
+from hdl2diagram.analysis.verilator import build_ir_raw
+from hdl2diagram.organization.design import (
     build_view,
     create_file,
     parameter_value,

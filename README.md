@@ -13,7 +13,20 @@
 
 按[环境指南](references/environment.md)安装并检查本机工具。也可以让 Agent 直接读取 [SKILL.md](SKILL.md)。提交请求时请提供源码、顶层、配置和用途。
 
-从 `rtl2diagram` 升级时，将技能目录或软链接改为 `hdl2diagram`。新任务统一使用 `scripts/parse_hdl.py`，旧版 Verilator 命令仍可使用 `scripts/parse_verilog.py`。
+从 `rtl2diagram` 升级时，将技能目录或软链接改为 `hdl2diagram`。原有的独立脚本已移除，外部自动化请改用 `python3 scripts/cli.py 阶段 子命令 [选项]`。在技能目录外调用时，使用入口的绝对路径。
+
+### 命令速查
+
+运行 `python3 scripts/cli.py --help` 查看阶段，运行 `python3 scripts/cli.py analysis --help` 查看解析命令。每条子命令均支持 `--help`。
+
+| 阶段 | 子命令 | 用途 |
+|---|---|---|
+| `analysis` | `parse`、`verilog`、`query` | 多 HDL 解析、仅用 Verilator 解析、查询 Hardware IR |
+| `organization` | `design`、`book` | 组织单层视图或分页视图 |
+| `visualization` | `schematic`、`book`、`symbols`、`export` | 绘制工程图与图册、提取图元、导出 PNG |
+| `validation` | `design`、`book`、`svg` | 核对工程图、图册与 SVG |
+| `collaboration` | `init`、`next`、`submit`、`book`、`deliver` | 团队调度、单 Agent 生成整本图册、双语交付 |
+| `common` | `doctor`、`guide` | 检查依赖、按角色和专题查阅指南 |
 
 ## 绘图架构
 
@@ -45,15 +58,15 @@ flowchart TD
 
 ### 维护边界
 
-- `scripts/` 顶层保留命令入口，内部模块放在 `scripts/hdl2diagram/`。脚本既能从工程外按路径运行，也能通过 Python 包导入。
+- `scripts/cli.py` 是唯一命令入口，内部模块放在 `scripts/hdl2diagram/`。脚本既能从工程外按路径运行，也能通过 Python 包导入。
 - [协作流程](references/collaboration.md)中，主 Agent 只协调和验收，解析、视图组织、绘图、语义审查和视觉审查分别由五名不同的子 Agent 完成。脚本负责快照、交接和进度检查。宿主决定隔离能力。
 - [参考图导航](references/visualization/examples.md)按构图问题链接到 `assets/figures/`。图元和比较器变体由 `assets/symbols/` 下的分类 SVG 定义。每个定义组保存名称、尺寸与锚点，唯一的直接子组是可提取的图形。预览通过 `use` 引用定义组。
 - `tests/` 验证程序行为，[evals](evals/README.md)组织成图评测。评测结论不能由程序测试通过率代替。
 - `scripts/hdl2diagram/analysis/` 管理输入、命令行和后端选择。Verilator 与 pyslang 共享 `ir/hardware.py`，静态分析按语言分放在 `analysis/static/`。
 - `organization/` 组织设计视图与分页，核对展示视图的共享关系和主路径。展示图的抽象和构图仍由 Agent 决定。
 - `visualization/` 负责布局、图例、工程绘图、符号和导出。三个制作阶段各自使用 `ir/` 与 `common/`，互不导入。跨阶段流程由 `collaboration/` 串联，成图核验归入 `validation/`。
-- `references/` 中的 `analysis/`、`organization/`、`visualization/` 与制作阶段同名。角色清单由 `collaboration/guides.py` 统一提供。用 `python3 scripts/read_guide.py --role architecture` 查阅架构师指南，用 `python3 scripts/query_ir.py hardware.json --summary` 查看[硬件摘要与局部查询](references/analysis/hardware_ir.md#query)。
-- `validation/svg_rules.py` 检查文档和样式，`svg_geometry.py` 核对图元边界与布局，`svg_routing.py` 检查走线与选择器。外部仍统一调用 `scripts/svg_check.py`。
+- `references/` 中的 `analysis/`、`organization/`、`visualization/` 与制作阶段同名。角色清单由 `collaboration/guides.py` 统一提供。用 `python3 scripts/cli.py common guide --role architecture` 查阅架构师指南，用 `python3 scripts/cli.py analysis query hardware.json --summary` 查看[硬件摘要与局部查询](references/analysis/hardware_ir.md#query)。
+- `validation/svg_rules.py` 检查文档和样式，`svg_geometry.py` 核对图元边界与布局，`svg_routing.py` 检查走线与选择器。外部仍统一调用 `scripts/cli.py validation svg`。
 
 ## 开发与验证
 
