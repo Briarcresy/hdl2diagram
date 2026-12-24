@@ -178,10 +178,16 @@ def main(argv=None):
             if n != 2:
                 template = "M0 {:g} H17" if mux else "M47 {:g} H64"
                 baseline = template.format(20) + " " + template.format(60)
-                leads = " ".join(template.format(80 * (i + 0.5) / n) for i in range(n))
+                # 端口多时把首尾引线收进长边，避免落在梯形顶点之外。
+                margin = 2 if n >= 20 else 0
+                step = (80 - 2 * margin) / n
+                leads = " ".join(template.format(margin + step * (i + 0.5)) for i in range(n))
                 if baseline not in svg:
                     ap.error("当前符号库缺少可调整的多路端口")
                 svg = svg.replace(baseline, leads)
+            field = "inputs" if mux else "outputs"
+            svg = svg.replace("<polygon ", f'<polygon data-symbol="{name.lower()}" data-{field}="{n}" ', 1)
+            note += " 梯形内留白，文字和箭头放在外部。"
             note += f" 本次生成 {n} 路{'输入' if mux else '输出'}。"
         fragment = render(svg, args.x, args.y, args.scale, args.color, args.ident)
         ET.fromstring(fragment)

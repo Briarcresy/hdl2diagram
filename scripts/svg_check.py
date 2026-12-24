@@ -368,12 +368,12 @@ def route_points(el):
         if None in coords:
             return []
         return [[tuple(coords[:2]), tuple(coords[2:])]]
-    raw = el.get("points" if tag == "polyline" else "d", "")
+    raw = el.get("points" if tag in ("polyline", "polygon") else "d", "")
     token = NUMBER + r"|[MmLlHhVvZz]"
     if re.sub(token + r"|[\s,]", "", raw):
         return []
     tokens = re.findall(token, raw)
-    if tag == "polyline":
+    if tag in ("polyline", "polygon"):
         tokens.insert(0, "M")
     paths = []
     i = 0
@@ -407,7 +407,7 @@ def route_points(el):
     return paths
 
 
-def route_segments(root, box):
+def canvas_paths(root, box):
     """把嵌套平移及缩放换算到 Inkscape 查询所用的画布坐标。"""
 
     def visit(el, sx, sy, tx, ty):
@@ -450,18 +450,111 @@ def route_segments(root, box):
                     sy *= v[-1]
             else:
                 return
-        if tag in ("line", "path", "polyline"):
-            paths = route_points(el)
-            segments = []
-            for path in paths:
-                points = [(x * sx + tx, y * sy + ty) for x, y in path]
-                segments.extend((a, b) for a, b in zip(points, points[1:]) if a != b)
-            if segments:
-                yield el, segments
+        if tag in ("line", "path", "polyline", "polygon"):
+            yield el, [
+                [(x * sx + tx, y * sy + ty) for x, y in path]
+                for path in route_points(el)
+            ]
         for child in el:
             yield from visit(child, sx, sy, tx, ty)
 
     yield from visit(root, 1, 1, -box[0], -box[1])
+
+
+def route_segments(root, box):
+    for el, paths in canvas_paths(root, box):
+        if local(el.tag) == "polygon":
+            continue
+        segments = [(a, b) for path in paths for a, b in zip(path, path[1:]) if a != b]
+        if segments:
+            yield el, segments
+
+
+def selector_shape(points):
+    """识别左右两边竖直、上下斜边对称的梯形，返回长边所在侧及坐标。"""
+    if len(points) != 4:
+        return None
+    (x, a), (u, b), (v, c), (y, d) = sorted(points)
+    if x != u or v != y or x >= y or a >= b or c >= d:
+        return None
+    if abs(a + b - c - d) > 0.01 or abs(a - c) < 0.01:
+        return None
+    return ("mux", x, a, b) if a < c else ("demux", y, c, d)
+
+
+def overlaps_selector(points, rect):
+    """分离轴判定。文字包围盒仅接触边界或落在梯形外角时不算侵入。"""
+    x, y, r, b = rect
+    corners = [(x, y), (x, b), (r, y), (r, b)]
+    axes = [(1, 0), (0, 1)]
+    for (ax, ay), (bx, by) in zip(points, points[1:] + points[:1]):
+        axes.append((by - ay, ax - bx))
+    for dx, dy in axes:
+        p = [i * dx + j * dy for i, j in points]
+        q = [i * dx + j * dy for i, j in corners]
+        if min(max(p), max(q)) - max(min(p), min(q)) <= 0.01 * math.hypot(dx, dy):
+            return False
+    return True
+
+
+def check_selectors(root, box, labels, descriptions, errors, warnings):
+    """按画布坐标检查选择器。图元组外的文字和连线也参与检查。"""
+    owners = {}
+    for el in root.iter():
+        if el.get("data-symbol", "").lower() in ("mux", "demux"):
+            owners.update((child, el) for child in el.iter())
+    found = set()
+    bodies, leads, arrows = [], [], []
+    for el, paths in canvas_paths(root, box):
+        for pts in paths:
+            if len(pts) < 2:
+                continue
+            closed = pts[0] == pts[-1] or local(el.tag) == "polygon"
+            if closed:
+                vertices = pts[:-1] if pts[0] == pts[-1] else pts
+                shape = selector_shape(vertices)
+                if shape:
+                    bodies.append((el, vertices, shape))
+                elif len(vertices) == 3:
+                    arrows.append(tuple(sum(axis) / 3 for axis in zip(*vertices)))
+                continue
+            leads.extend((pts[0], pts[-1]))
+            for side, point in (("start", pts[0]), ("end", pts[-1])):
+                key = "marker-" + side
+                if "url(" in el.get(key, "") or re.search(key + r"\s*:\s*url\(", el.get("style", "")):
+                    arrows.append(point)
+    for el, pts, (kind, x, top, bottom) in bodies:
+        owner = owners.get(el)
+        ident = el.get("id")
+        report = errors
+        if owner is None:
+            if el.get("data-symbol"):
+                continue
+            warnings.append(f"{ident} 疑似 {kind.upper()}，请核实并标注 data-symbol")
+            report = warnings
+        else:
+            found.add(owner)
+            declared = owner.get("data-symbol").lower()
+            if declared != kind:
+                errors.append(f"{ident} 声明为 {declared.upper()}，长边方向却对应 {kind.upper()}")
+            attr = "data-inputs" if declared == "mux" else "data-outputs"
+            count = owner.get(attr, "")
+            ports = {round(j, 5) for i, j in leads if abs(i - x) < 0.01 and top <= j <= bottom}
+            if not re.fullmatch(r"[1-9][0-9]*", count) or count == "1":
+                errors.append(f"{ident} 的 {attr} 必须是至少为 2 的整数")
+            elif count != str(len(ports)):
+                errors.append(f"{ident} 声明 {count} 路，长边实际检测到 {len(ports)} 个端点")
+        for key, rect in labels.items():
+            if overlaps_selector(pts, rect):
+                report.append(f"{ident} {kind.upper()} 内部须留白，发现文字 {descriptions[key]}")
+        for i, j in arrows:
+            # 凸多边形内部点在所有有向边的同一侧，边界上的端口箭头合法。
+            cross = [(b - a) * (j - c) - (d - c) * (i - a)
+                     for (a, c), (b, d) in zip(pts, pts[1:] + pts[:1])]
+            if min(cross) > 1e-6 or max(cross) < -1e-6:
+                report.append(f"{ident} {kind.upper()} 内部有箭头，请移至轮廓外")
+    for owner in set(owners.values()) - found:
+        warnings.append(f"{owner.get('id') or owner.get('data-symbol')} 无法识别选择器轮廓或变换，请核查")
 
 
 def luminance(color):
@@ -641,7 +734,7 @@ def check_routes(root, box, bounds, labels, descriptions, warnings):
                     break
 
 
-def geometry(root, box, warnings, info):
+def geometry(root, box, errors, warnings, info):
     if not shutil.which("inkscape"):
         info.append("未安装 Inkscape，跳过边界检查")
         return
@@ -708,6 +801,7 @@ def geometry(root, box, warnings, info):
     owners = {
         el.get("id"): el.get("data-box") for el in root.iter() if el.get("data-box")
     }
+    check_selectors(root, box, labels, descriptions, errors, warnings)
     check_layout(root, bounds, warnings)
     check_routes(root, box, bounds, labels, descriptions, warnings)
     for key, (x, y, r, b) in labels.items():
@@ -770,7 +864,9 @@ def inspect(args, errors, warnings, info):
     if not errors:
         check_font_scale(root, box, warnings, getattr(args, "design", False))
     if args.bbox_check and not errors:
-        geometry(root, box, warnings, info)
+        geometry(root, box, errors, warnings, info)
+        return not info
+    return False
 
 
 def main():
@@ -788,8 +884,9 @@ def main():
         parser.add_argument("--" + flag, action="store_true")
     args = parser.parse_args()
     errors, warnings, info = [], [], []
+    bbox_done = False
     try:
-        inspect(args, errors, warnings, info)
+        bbox_done = inspect(args, errors, warnings, info)
     except (
         subprocess.TimeoutExpired,
         ET.ParseError,
@@ -799,7 +896,7 @@ def main():
     ) as exc:
         errors.append(str(exc))
     warnings = list(dict.fromkeys(warnings))
-    skipped = ["bbox"] if args.bbox_check and (info or errors) else []
+    skipped = ["bbox"] if args.bbox_check and not bbox_done else []
     if skipped and args.strict and not errors:
         errors.extend(info)
     ok = not errors and not (args.strict and warnings)

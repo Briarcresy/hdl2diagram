@@ -61,7 +61,7 @@ python3 "$SKILL_DIR/scripts/parse_verilog.py" --from-ir "$RUN/hardware.json" --b
 ## 2. 组织视图
 
 - **设计图**按完整实例路径展开，保留父层端口和所有直接子实例。区分直连、常量、表达式、未接和未知绑定，不从摘要反推接线。按[单层互联图或图册流程](references/design_mode.md)生成图纸。
-- **展示图**先读[六条硬性要求](references/presentation_mode.md#presentation-rules)。从源码追踪主路径，决定展开、合并和省略哪些细节。采用中英文对应的架构术语，隐藏内部标识符。按[展示图流程](references/presentation_mode.md#architecture)自主构图。
+- **展示图**先读[展示图硬性要求](references/presentation_mode.md#presentation-rules)。从源码追踪主路径，决定展开、合并和省略哪些细节。采用中英文对应的架构术语，隐藏内部标识符。按[展示图流程](references/presentation_mode.md#architecture)自主构图。
 
 先确定要表达的内容，再安排位置。信息不足时回查源码，布局拥挤时调整分区和走线，不可为美观改变连接。
 
