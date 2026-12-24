@@ -29,7 +29,7 @@
 ## 2. 确定构图
 
 1. **突出主路径。** 把最多空间留给核心机制，先放输入、关键决策点和输出。按[真实拓扑](architecture/patterns.md#layout)选择布局。
-2. **分配详略。** 若既要交代系统归属，又要解释单元内部过程，考虑[分层放大](architecture/patterns.md#zoom-plan)。难以安排多条路径或多个层次时，打开一张对应的[参考图](drawing/examples.md)比较。
+2. **分配详略。** 留白充足时，优先展开与主题相关、能从 RTL 核实的微架构细节。例如，画出前递路径接入哪个选择器，或多个请求如何经仲裁访问共享端口。保留必要的分区间距和走线空间，不用无关副标填空。 若既要交代系统归属，又要解释单元内部过程，考虑[分层放大](architecture/patterns.md#zoom-plan)。难以安排多条路径或多个层次时，打开一张对应的[参考图](drawing/examples.md)比较。
 3. **预留回路。** 先按[接口语义](drawing/routing.md#protocols)决定哪些信号可以合并成通道，再[安排端口](drawing/routing.md#ports)，给响应、旁路、反压和线注留出空间。仅改变位连接的拼接、截取、扩展和固定移位，优先[在线上标注](drawing/routing.md#bit-operations)。
 
 ## 3. 绘制 SVG
