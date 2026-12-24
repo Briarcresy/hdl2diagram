@@ -35,7 +35,7 @@ python3 "$S/collaborate.py" init --rtl "$RTL" --team "$TEAM" --agent "$ANALYST_I
 
 - 没有文件列表时可用 `"$RTL"` 替换 `-f "$RTL/files.f"`。指定 `-I`、`-D` 等选项见[解析指南](arch_ir_schema.md)。独立快照允许 `.v .sv .vh .svh .inc .f .flist .vlt .mem .hex .mif` 文件。
 - `--mode` 取 `design`、`presentation` 或 `both`。默认顶层，子层加 `--scope 'TOP.lane[0]'`。设计图册加 `--book`，按需要加 `--recursive` 和 `--page-size 32`。
-- 仅画小型展示图且可以直接核实源码时，允许将 `--ir ...` 换成 `--top TOP --config "默认参数，无额外宏"`。按实情写有效配置和限制。只有用户明确要求时，才用 `--allow-non-english` 或 `--allow-rtl-names` 放宽相应展示图检查。
+- 仅画小型展示图且可以直接核实源码时，允许将 `--ir ...` 换成 `--top TOP --config "默认参数，无额外宏"`。按实情写有效配置和限制。默认按语言分别初始化两个独立的 TEAM 目录，复用同一 RTL 配置和解析结果，在目标中写明语言。中文展示图加 `--allow-non-english`，英文版保留英文检查。仅在用户明确要求时使用 `--allow-rtl-names`。
 - `--goal` 记录必要的读者、范围、图幅、语言和交付要求，避免写入无关上下文。快照、配置、范围或目标改变后重新初始化。旧任务不能替新版本背书。
 
 <a id="dispatch"></a>
@@ -73,9 +73,10 @@ python3 "$S/collaborate.py" next --team "$TEAM" --rtl "$RTL" --packets "$RUN/rou
 # structure
 python3 "$S/design_view.py" --ir in/hardware.json --scope "$SCOPE" -o out/view.json
 # schematic，单张图
-python3 "$S/render_design.py" --view in/design/view.json -o out/diagram.svg
+# 按本次派工设置 LANG_ID 为 zh 或 en
+python3 "$S/render_design.py" --lang "$LANG_ID" --view in/design/view.json -o out/diagram.svg
 # schematic，图册
-python3 "$S/design_book.py" --ir in/hardware.json --scope "$SCOPE" --page-size "$SIZE" -o out/book
+python3 "$S/design_book.py" --lang "$LANG_ID" --ir in/hardware.json --scope "$SCOPE" --page-size "$SIZE" -o out/book
 ```
 
 <a id="review"></a>
@@ -121,4 +122,4 @@ python3 "$S/design_book.py" --ir in/hardware.json --scope "$SCOPE" --page-size "
 python3 "$S/collaborate.py" next --team "$TEAM" --rtl "$RTL" --strict
 ```
 
-普通检查在 `blocked` 或 `revise` 时返回非零。严格检查要求所有分支都达到 `ready`。按各分支的 `candidate` 提取终版，按用户需要另导出 PNG。`partial` 表示仍有未确认项、自动检查缺失或独立审查受限，列明 `limitations`，只作参考图。缺少独立报告时保留 `work`。若某位审查者报 `partial`，待缺少的条件补齐后，可按返回的待办仅补做该项审查。脚本只能检查交接件和身份记录，最终由协调者核实报告是否言之有据，再按[交付要求](../SKILL.md)答复。
+普通检查在 `blocked` 或 `revise` 时返回非零。严格检查要求所有分支都达到 `ready`。两种语言分别审查，按各分支的 `candidate` 提取终版并导出对应 PNG，按入口的四文件约定交付。`partial` 表示仍有未确认项、自动检查缺失或独立审查受限，列明 `limitations`，只作参考图。缺少独立报告时保留 `work`。若某位审查者报 `partial`，待缺少的条件补齐后，可按返回的待办仅补做该项审查。脚本只能检查交接件和身份记录，最终由协调者核实报告是否言之有据，再按[交付要求](../SKILL.md)答复。

@@ -12,28 +12,31 @@
 
 ```sh
 python3 "$SKILL_DIR/scripts/design_view.py" --ir "$RUN/hardware.json" -o "$RUN/view.json"
-python3 "$SKILL_DIR/scripts/render_design.py" --view "$RUN/view.json" -o TOP.design.svg
-python3 "$SKILL_DIR/scripts/design_check.py" --ir "$RUN/hardware.json" --view "$RUN/view.json" --svg TOP.design.svg --strict
+for lang in zh en; do
+  base="TOP.design.$lang"
+  python3 "$SKILL_DIR/scripts/render_design.py" --view "$RUN/view.json" --lang "$lang" -o "$base.svg" || exit 1
+  python3 "$SKILL_DIR/scripts/design_check.py" --ir "$RUN/hardware.json" --view "$RUN/view.json" --svg "$base.svg" --strict || exit 1
+  python3 "$SKILL_DIR/scripts/export_png.py" --svg "$base.svg" -o "$base.png" --dpi 144 || exit 1
+done
 ```
 
 临时视图（Design IR）保存作用域、图元、端口绑定、网络端点和未确认项。绘图脚本只读取视图，不改 RTL 事实。自动布局会优先排列时序实例间的数据通路，列次不代表时钟周期。需要调整时，重新生成到新文件。比如 `--columns '[["pc_inst","if_id"],["id_ex"],["ex_mem"],["mem_wb"]]'` 按从左至右的顺序把所列实例安排到指定列，其他图元自动排布。使用当前作用域内的实际实例名，每个名字只列一次。
-
-若需要 PNG，按原图比例导出，例如：
-
-```sh
-python3 "$SKILL_DIR/scripts/export_png.py" --svg TOP.design.svg -o TOP.design.png --dpi 144
-```
 
 ## 分页与逐层展开
 
 用户需要整套图纸时，用以下命令代替单层渲染。默认每页最多 32 个图元，单个模块不拆开。只有选用 `--recursive` 才会展开指定作用域下的全部实例；大型工程先选定目标子树，避免生成无关图纸。只想把一层拆成多页时去掉 `--recursive`。
 
 ```sh
-python3 "$SKILL_DIR/scripts/design_book.py" --ir "$RUN/hardware.json" --recursive --page-size 32 -o TOP.design
-python3 "$SKILL_DIR/scripts/design_book.py" --ir "$RUN/hardware.json" --recursive --page-size 32 --check TOP.design --strict
+for lang in zh en; do
+  python3 "$SKILL_DIR/scripts/design_book.py" --ir "$RUN/hardware.json" --recursive --page-size 32 --lang "$lang" -o "TOP.design.$lang" || exit 1
+  python3 "$SKILL_DIR/scripts/design_book.py" --ir "$RUN/hardware.json" --recursive --page-size 32 --check "TOP.design.$lang" --strict || exit 1
+  for page in TOP.design."$lang"/*.svg; do
+    python3 "$SKILL_DIR/scripts/export_png.py" --svg "$page" -o "${page%.svg}.png" --dpi 144 || exit 1
+  done
+done
 ```
 
-目录须尚不存在。交付其中的 `index.md` 和各页 SVG；对应 PNG 按需导出。实例框中的 `p.` 指向内部详图首页，跨页网络的标号和目标页写在页脚，具体端口按索引查找。目录中的“待核实的 RTL”列出未确认的硬件信息和所在页，几何校样结果另见命令输出。改动 SVG 后用相同作用域、深度和分页参数重新核对。图册只要有一页待核实，整册就不能称为全部通过。
+目录须尚不存在。分别交付两套图册的 `index.md` 和各页 SVG、PNG。实例框中的 `p.` 指向内部详图首页，跨页网络的标号和目标页写在页脚，具体端口按索引查找。目录中的“待核实的 RTL”列出未确认的硬件信息和所在页，几何校样结果另见命令输出。改动 SVG 后用相同作用域、深度和分页参数重新核对。图册只要有一页待核实，整册就不能称为全部通过。
 
 ## 读图与核对
 
@@ -53,7 +56,7 @@ python3 "$SKILL_DIR/scripts/design_book.py" --ir "$RUN/hardware.json" --recursiv
 - 长线、高扇出、切片、双向信号等可按网络标号追踪。不同层的同名线网不自动相连。总线按实际成员和位段核对。
 - `mem [0:15] × [7:0]` 代表下标为 0 至 15、每项 8 位的非打包数组。`bits(x)` 按打包后的位号定位。不同过程写同一个数组时，只有确定写入区域互不重叠，才按分段驱动处理。
 - 对照本层 RTL，至少追踪一条主要数据线和一条分支或反馈。抽查同类型实例、时钟复位、条件编译和未接端口。叶模块保留边界及可确认的局部逻辑；若解析未覆盖内部实现，明确说明。
-- 查看原尺寸图及局部放大图。标题、端口、网络标签与线端应一一对应。几何检查可单独运行 `svg_check.py --svg TOP.design.svg --design --bbox-check --strict`，不要启用 `--warn-instance-names`。
+- 查看原尺寸图及局部放大图。标题、端口、网络标签与线端应一一对应。几何检查可单独运行 `svg_check.py --svg TOP.design.zh.svg --design --bbox-check --strict`，不要启用 `--warn-instance-names`。
 
 <a id="verification"></a>
 ## 验收及异常

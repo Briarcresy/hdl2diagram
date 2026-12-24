@@ -17,6 +17,14 @@ class BookTests(unittest.TestCase):
         self.raw = parse("paths")
         self.pages = build_book(self.raw, recursive=True, size=3)
 
+    def test_chinese_book(self):
+        report = publish(self.pages, self.folder, bbox=False, lang="zh")
+        self.assertEqual(report["status"], "partial", report)
+        page = (self.folder / filename(1)).read_text()
+        self.assertIn("模块互联", page)
+        self.assertIn("模块实例", page)
+        self.assertNotIn("Module instance", page)
+
     def test_scope(self):
         sub = build_book(self.raw, "paths.lane[1].other.dst", True)
         self.assertEqual(len(sub), 1)
