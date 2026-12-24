@@ -16,7 +16,7 @@
 <a id="architecture"></a>
 ## 1. 从源码提炼架构
 
-先用一句话明确读者看完图应能解释的机制。根据读者需要[确定展开深度](architecture/abstraction.md#scope)，确认参数和生效分支，再[追踪一次操作](architecture/abstraction.md#trace)。解析有疑问时按[配置排查表](hardware_ir.md#troubleshooting)回查。
+先用一句话明确读者看完图应能解释的机制。根据读者需要[确定展开深度](architecture/abstraction.md#scope)，确认参数和生效分支，再[追踪一次操作](architecture/abstraction.md#trace)。遇到 SpinalHDL 或 Chisel，先[核实生成配置与外部实现](architecture/abstraction.md#generators)。解析有疑问时按[配置排查表](hardware_ir.md#troubleshooting)回查。
 
 单 Agent 在上下文中整理架构视图（Architecture IR）。[多 Agent 协作](collaboration.md#roles)时，架构师将[带源码依据的架构视图](architecture/architecture_ir.md)交给绘图者，供绘制和语义审查使用。两种方式均无需向用户交付规划文件。
 
