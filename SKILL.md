@@ -26,7 +26,7 @@ description: 根据 Verilog、SystemVerilog、VHDL、Chisel、SpinalHDL、Amaran
 
 出图模式决定画什么，协作方式决定由谁完成。两者独立，优先遵守用户的选择和宿主的权限限制。
 
-- `multi-agent`（多 Agent）主 Agent 只负责协调和验收。先读[协作流程](references/collaboration.md)，从第 1 步起将 HDL 解析、视图组织、绘图、导出和审查交给子 Agent。两种图复用同一次解析，各自完成视图、绘制和双人审查。
+- `multi-agent`（多 Agent）主 Agent 只负责协调和验收。先读[协作流程](references/collaboration.md)，从第 1 步起将 HDL 解析、视图组织、绘图、导出和审查交给子 Agent。解析、视图组织和绘图必须分别交给三个不同的子 Agent，另由两名不同的子 Agent 独立审查语义和视觉。两种图复用同一次解析，串行或返工也不得跨阶段兼任。
 - `single-agent`（单 Agent）由当前 Agent 按下文完成全流程和自检，无需派工包或书面审查报告。
 - `auto`（默认）只要宿主允许且能实际委派，就执行上述多 Agent 流程，单张小图也一样。按[隔离等级](references/collaboration.md#isolation)选用宿主可用的最高等级，依次为 `strict`、`worktree`、`logical`。仅支持逻辑隔离也须派工。并发受限时串行委派。
 

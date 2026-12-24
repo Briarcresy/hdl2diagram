@@ -163,8 +163,7 @@ def check_presentation(request, view, path):
 
 def check_design(raw, view, path, request):
     if request["book"]:
-        pages = design_book.build_book(raw, scope=request["scope"], **request["book"])
-        result = design_book.inspect_book(pages, path)
+        result = design_book.inspect_book(view, path)
     else:
         result = design_check.audit(raw, view, path)
     issues = (
@@ -269,34 +268,36 @@ def branch(team, req, raw, sources, mode, records):
     inputs = ["RTL"] + (["hardware.json"] if raw else [])
     view_file = "design/view.json" if design else "presentation/architecture.json"
     organize = task("structure" if design else "architecture", inputs, view_file)
-    view = None
-    if not book:
-        path = team / view_file
-        if not path.exists():
-            return dict(status="work", tasks=[organize])
-        try:
-            view = design_view.read_json(path)
-            if design:
-                if view != design_view.build_view(raw, req["scope"]):
-                    raise ValueError("设计视图与本次作用域或配置不符")
-            else:
-                architecture_ir.validate(view, req, sources)
-            team_packets.authors(records, view_file, digest(path.read_bytes()))
-        except FAILURES as exc:
-            return dict(
-                status="revise",
-                stage="view",
-                error=str(exc),
-                tasks=[repair(team, organize, str(exc))],
+    path = team / view_file
+    if not path.exists():
+        return dict(status="work", tasks=[organize])
+    try:
+        view = design_view.read_json(path)
+        if design:
+            expected = (
+                design_book.build_book(raw, scope=req["scope"], **book)
+                if book else design_view.build_view(raw, req["scope"])
             )
-        inputs.append(view_file)
+            if view != expected:
+                raise ValueError("设计视图与本次作用域或配置不符")
+        else:
+            architecture_ir.validate(view, req, sources)
+        team_packets.authors(records, view_file, digest(path.read_bytes()))
+    except FAILURES as exc:
+        return dict(
+            status="revise",
+            stage="view",
+            error=str(exc),
+            tasks=[repair(team, organize, str(exc))],
+        )
+    inputs.append(view_file)
 
     # 更改视图即换用新的绘图目录，旧图不会误入下一轮。
     version = key_for(req["job"], mode, view)
     candidate = f"{mode}/{version}/" + ("book" if book else "diagram.svg")
     draw = task(
         "schematic" if design else "illustration",
-        ["hardware.json" if book else view_file],
+        [view_file],
         candidate,
     )
     path = team / candidate
@@ -328,7 +329,7 @@ def branch(team, req, raw, sources, mode, records):
         sources,
     )
     if result.get("stage") in ("view", "drawing"):
-        assignment = organize if result["stage"] == "view" and not book else draw
+        assignment = organize if result["stage"] == "view" else draw
         result["tasks"] = [repair(team, assignment, result["findings"], previous=True)]
     return result
 
@@ -357,6 +358,7 @@ def inspect(args):
     preferred = req.get("preferred_isolation", "logical")
     modes = MODES if req["mode"] == "both" else [req["mode"]]
     records = team_packets.receipts(team, req["job"])
+    team_packets.check_roles(records)
     team_packets.authors(records, "request.json", req["job"])
     if any(r["agent"] == req["coordinator"] for r in records) or (
         args.command == "submit" and args.agent == req["coordinator"]
@@ -383,7 +385,6 @@ def inspect(args):
             branches,
             args.agent,
             records,
-            REVIEWS,
             args.isolation,
         )
     status = next(

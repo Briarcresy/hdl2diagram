@@ -17,7 +17,17 @@ flowchart TD
     PS --> V
 ```
 
-只派用户所需的分支。两种图共用一次解析，此后可并行推进。每个分支在视图通过后才绘制，自动检查通过后才发给两位独立审查者。资源紧张时可串行派工，子 Agent 可兼任制作角色。审查者不参与制作，语义和视觉分别由不同 Agent 担任。
+只派用户所需的分支。两种图共用一次解析，此后可并行推进。每个分支在视图通过后才绘制，自动检查通过后才发给两位独立审查者。资源紧张时可以串行派工，但不得合并阶段。每项多 Agent 任务至少需要一名协调者和五名不同的子 Agent。
+
+| 阶段 | 设计模式 | 展示模式 |
+|---|---|---|
+| 解析 | `analysis` | `analysis` |
+| 视图组织 | `structure` | `architecture` |
+| 绘图 | `schematic` | `illustration` |
+| 独立语义审查 | `semantic` | `semantic` |
+| 独立视觉审查 | `visual` | `visual` |
+
+每名子 Agent 只能承担表中一个阶段。两个模式和两种语言可在同一阶段复用人员。返工可由原负责人或未参与其他阶段的新人员完成。协调者须跨语言、跨重新初始化的任务核对身份；脚本只能检查同一任务目录内的宿主 ID 和历史回执。身份不足时说明缺少的角色，不用别名补位。
 
 <a id="isolation"></a>
 ## 选择宿主可用的最高隔离等级
@@ -86,23 +96,25 @@ python3 "$S/collaborate.py" next --team "$TEAM" --rtl "$RTL" --packets "$RUN/rou
 
 | 角色 | 任务与产物 |
 |---|---|
-| `structure` 结构整理 | 对照 `project/` 和完整 IR 核实范围、端口与实际绑定，生成 `out/view.json`。未知绑定保留在视图中 |
+| `structure` 结构整理 | 对照 `project/` 和完整 IR 核实范围、端口与实际绑定，生成 `out/view.json`。图册一次交回全部分页视图。未知绑定保留在视图中 |
 | `architecture` 架构抽象 | 精读 `project/`，按[架构交接规范](architecture/architecture_ir.md)生成 `out/architecture.json`。必要时从完整 IR 提取摘要定位源码 |
-| `schematic` 工程绘图 | 从 Design IR 生成 `out/diagram.svg`。图册改从完整 IR 逐页构建视图，生成 `out/book/`。详见[设计模式](design_mode.md) |
+| `schematic` 工程绘图 | 从 Design IR 生成 `out/diagram.svg`。图册只读已验收的分页视图，生成 `out/book/`。详见[设计模式](design_mode.md) |
 | `illustration` 出版绘图 | 从 `in/presentation/architecture.json` 自主构图，按[展示模式](presentation_mode.md#presentation-rules)画 `out/diagram.svg`，保留架构 ID。缺少依据时退回架构师 |
 | `semantic` 语义审查 | 用 RTL 和同版成图独立核对，交 `out/semantic.json` |
 | `visual` 视觉审查 | 只看任务要求和同版成图，实际渲染后交 `out/visual.json` |
 
-工程图命令分别在对应角色包中运行。`S` 指向只读技能的 `scripts/`，`SCOPE`、`SIZE` 对应请求中的 `scope` 和 `book.size`。图册在 `book.recursive` 为真时另加 `--recursive`。
+工程图命令分别在对应角色包中运行。`S` 指向只读技能的 `scripts/`，`SCOPE`、`SIZE` 对应请求中的 `scope` 和 `book.size`。图册仅在结构整理阶段且 `book.recursive` 为真时另加 `--recursive`。
 
 ```sh
-# structure
+# structure，单张图
 python3 "$S/design_view.py" --ir in/hardware.json --scope "$SCOPE" -o out/view.json
+# structure，图册（仅递归展开时加 --recursive）
+python3 "$S/design_book.py" --ir in/hardware.json --scope "$SCOPE" --page-size "$SIZE" --save-view out/view.json
 # schematic，单张图
 # 按本次派工设置 LANG_ID 为 zh 或 en
 python3 "$S/render_design.py" --lang "$LANG_ID" --view in/design/view.json -o out/diagram.svg
 # schematic，图册
-python3 "$S/design_book.py" --lang "$LANG_ID" --ir in/hardware.json --scope "$SCOPE" --page-size "$SIZE" -o out/book
+python3 "$S/design_book.py" --lang "$LANG_ID" --view in/design/view.json -o out/book
 ```
 
 <a id="review"></a>
@@ -136,7 +148,7 @@ python3 "$S/design_book.py" --lang "$LANG_ID" --ir in/hardware.json --scope "$SC
 | 阶段 | 协调者的处理 |
 |---|---|
 | `analysis` | 退回解析子 Agent 核实顶层、编译选项和源码并重新解析。验收后用新目录初始化所有受影响的分支 |
-| `view` | 重新派给结构整理者或架构师。图册的视图由工程绘图者一并重建 |
+| `view` | 重新派给结构整理者或架构师。图册也由结构整理者重新分页 |
 | `drawing` | 保留已核实的视图，只重派绘图 |
 | `review` | 只重派报告不合格的审查任务，另一份有效报告仍保留 |
 

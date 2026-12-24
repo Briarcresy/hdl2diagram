@@ -4,7 +4,7 @@
 
 当前作用域内显式实例化的位操作模块（如 `sign_extend`）也要保留实例名、模块类型和端口连接。直接写在端口绑定中的拼接或截取按原表达式核对，不另造实例。
 
-[多 Agent 协作](collaboration.md#roles)时，结构整理者从同一份 Hardware IR 生成 Design IR，绘图者只读取 Design IR。图册由 `design_book.py` 在内部逐页组织视图。下文命令供单 Agent 连续执行，协作时按派工单替换输入和输出路径。
+[多 Agent 协作](collaboration.md#roles)时，结构整理者从同一份 Hardware IR 生成 Design IR，绘图者只读取 Design IR。图册由结构整理者用 `design_book.py --save-view` 交出分页视图，绘图者用 `--view` 读取，无需接触完整 IR。下文命令供单 Agent 连续执行，协作时按派工单替换输入和输出路径。
 
 ## 单层互联图
 

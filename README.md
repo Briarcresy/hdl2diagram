@@ -46,7 +46,7 @@ flowchart TD
 ### 维护边界
 
 - `scripts/` 顶层保留命令入口，内部模块放在 `scripts/hdl2diagram/`。脚本既能从工程外按路径运行，也能通过 Python 包导入。
-- [协作流程](references/collaboration.md)中，主 Agent 只协调和验收，解析子 Agent 先核实源码与配置，后续制作与独立审查也由子 Agent 完成。脚本负责快照、交接和进度检查。宿主决定隔离能力。
+- [协作流程](references/collaboration.md)中，主 Agent 只协调和验收，解析、视图组织、绘图、语义审查和视觉审查分别由五名不同的子 Agent 完成。脚本负责快照、交接和进度检查。宿主决定隔离能力。
 - [参考图导航](references/drawing/examples.md)按构图问题链接到 `assets/figures/`。图元和比较器变体由 `assets/symbols/` 下的分类 SVG 定义。每个定义组保存名称、尺寸与锚点，唯一的直接子组是可提取的图形。预览通过 `use` 引用定义组。
 - `tests/` 验证程序行为，[evals](evals/README.md)组织成图评测。评测结论不能由程序测试通过率代替。
 - `scripts/hdl2diagram/parsing/` 管理输入、命令行和后端选择。Verilator 与 pyslang 共享 `hardware_ir.py`，静态分析按语言分放在 `parsing/static/`。

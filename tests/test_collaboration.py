@@ -147,6 +147,20 @@ class CollaborationTest(unittest.TestCase):
             rc=rc,
         )
 
+    def test_three_distinct_producers(self):
+        self.start()
+        packet = self.root / "one" / P / "architecture"
+        put(packet / "out/architecture.json", dict(example("architecture/architecture_ir"),
+            job=read(packet / "in/request.json")["job"]))
+        self.assertEqual(self.submit(packet, "analyst", rc=1)["status"], "blocked")
+        self.submit(packet)
+        self.next_round("two")
+        drawing = self.root / "two" / P / "illustration"
+        shutil.copyfile(SVG, drawing / "out/diagram.svg")
+        for actor in ("analyst", "architecture"):
+            self.assertEqual(self.submit(drawing, actor, rc=1)["status"], "blocked")
+        self.assertEqual(self.submit(drawing)["status"], "received")
+
     def test_coordinator_only_accepts_work(self):
         self.assertIn("委派", self.start(analyst=" lead ", rc=1)["error"])
         self.assertFalse(self.team.exists())
@@ -552,7 +566,7 @@ class CollaborationTest(unittest.TestCase):
     def test_book_and_scope(self):
         self.parse()
         self.start(D, "--book", "--recursive", "--page-size", "2", raw=True)
-        path = self.root / "one" / D / "schematic"
+        path = self.root / "one" / D / "structure"
         self.script(
             "design_book",
             "--ir",
@@ -560,12 +574,20 @@ class CollaborationTest(unittest.TestCase):
             "--recursive",
             "--page-size",
             "2",
-            "-o",
-            "out/book",
+            "--save-view",
+            "out/view.json",
             cwd=path,
         )
+        self.assertEqual(self.submit(path, "analyst", rc=1)["status"], "blocked")
         self.submit(path)
-        branch = self.next_round("two")[D]
+        self.next_round("two")
+        path = self.root / "two" / D / "schematic"
+        self.assertFalse((path / "in/hardware.json").exists())
+        self.script("design_book", "--view", "in/design/view.json", "-o", "out/book", cwd=path)
+        for actor in ("analyst", "structure"):
+            self.assertEqual(self.submit(path, actor, rc=1)["status"], "blocked")
+        self.submit(path)
+        branch = self.next_round("three")[D]
         folder = self.team / branch["candidate"]
         self.assertGreater(len(list(folder.glob("*.svg"))), 1)
         (folder / "index.md").write_text("invalid")
