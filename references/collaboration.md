@@ -16,10 +16,25 @@ flowchart TD
 
 只派用户所需的分支。两种图共用一次解析，此后可并行推进。每个分支在视图通过后才绘制，自动检查通过后才发给两位独立审查者。资源紧张时可串行派工，制作角色可兼任。审查者不参与制作，语义和视觉分别由不同 Agent 担任。
 
+<a id="isolation"></a>
+## 选择宿主可用的最高隔离等级
+
+协调者先检查本次会话能调用的委派工具和实际权限。只要能委派就启动真实的工作者与审查者。按下表从上到下选择首个可行等级，某一级不可用时继续尝试下一级，保留已验收的产物。用户明确指定最低隔离等级时遵守该限制。
+
+| 等级 | 判定依据 | 派工方式 |
+|---|---|---|
+| `strict` | 宿主能对整个工作者及其工具强制执行文件访问边界 | 仅提供本角色输入、只读技能和必要运行依赖，仅允许写入 `out/` 和私有临时目录 |
+| `worktree` | 宿主能给工作者创建独立工作树并交接本次派工包 | 每个工作者使用自己的工作树，按派工包读取本次快照。工作树仅隔离文件变更，不阻止跨目录读取 |
+| `logical` | 宿主可委派，但只能共享工作区或无法确认更强隔离 | 给每个角色单独的派工包路径和任务指令，靠角色约定限制读写。不得宣称实现了系统级访问控制 |
+
+仅凭已安装容器工具、能运行沙箱命令或能切换工作目录，不能认定隔离等级为 `strict`。尽量用全新上下文。无法避免继承历史时仍按角色委派，披露上下文共享及其对盲审的影响。若审查者已接触另一份报告或参与制作，另派合适人选，无法补齐时明确记录审查限制。
+
+`init` 可重复传入 `--available-isolation` 声明宿主已确认的可用等级，脚本按上述顺序选出 `preferred_isolation`，未传时保守采用 `logical`。脚本不创建沙箱或工作树。每次派工均按实际能力选择，回收时用 `submit --isolation` 记录实际等级。交付时根据 `next` 的 `actual_isolation` 说明各角色的隔离情况及降级原因，旧回执的 `unknown` 表示未记录。验收参数 `next --strict` 只要求任务完成，与隔离等级无关。
+
 <a id="start"></a>
 ## 1. 解析一次，确定任务边界
 
-协调者可以兼任解析者。若委派解析，由宿主单独提供用户要求、顶层、编译选项和干净的 RTL。只读项目目录 `RTL` 仅含所需的 RTL 和编译输入，保留相对目录，排除符号链接、历史图纸、文档、评测材料及其他工程。核实嵌套文件列表和头文件均取自快照。工作目录、技能目录和项目目录相互独立。
+协调者可以兼任解析者。若委派解析，由宿主单独提供用户要求、顶层、编译选项和干净的 RTL。按只读方式使用的项目目录 `RTL` 仅含所需的 RTL 和编译输入，保留相对目录，排除符号链接、历史图纸、文档、评测材料及其他工程。核实嵌套文件列表和头文件均取自快照。工作目录、技能目录和项目目录相互独立。
 
 以下命令由协调者在工作目录执行。将 `SKILL_DIR` 和 `RTL` 设为绝对路径，`ANALYST_ID` 取实际解析者在宿主中的唯一标识。按实际配置替换 `TOP`、文件列表、模式和目标。若解析者已在隔离环境生成完整 IR，取回该文件即可。
 
@@ -27,9 +42,10 @@ flowchart TD
 RUN=$(mktemp -d)
 S="$SKILL_DIR/scripts"
 TEAM="$RUN/team"
+LEVEL=logical  # 按宿主确认的最高可用等级替换
 python3 "$S/parse_verilog.py" --snapshot-root "$RTL" --top TOP -f "$RTL/files.f" -o "$RUN/hardware.json"
 python3 "$S/collaborate.py" init --rtl "$RTL" --team "$TEAM" --agent "$ANALYST_ID" \
-  --ir "$RUN/hardware.json" --mode both --goal "核对顶层接线，展示图突出仲裁和返回路径，适合双栏论文通栏" \
+  --available-isolation "$LEVEL" --ir "$RUN/hardware.json" --mode both --goal "核对顶层接线，展示图突出仲裁和返回路径，适合双栏论文通栏" \
   --packets "$RUN/round1"
 ```
 
@@ -42,12 +58,13 @@ python3 "$S/collaborate.py" init --rtl "$RTL" --team "$TEAM" --agent "$ANALYST_I
 ## 2. 派工与回收
 
 1. 查看每个 `branches.<mode>.tasks`，为每项待办找到 `round1/<mode>/<role>/`。通过宿主实际委派，不重复启动尚在执行的同一项任务。可并行处理不同的待办。
-2. 使用全新上下文，只挂载本角色的派工包及只读技能脚本和指南。工作者只能访问分配给自己的输入，项目目录若存在，只含本次 RTL。禁止访问协调目录、其他派工包、历史成图、父对话和评测答案。只开放 `out/` 和私有临时目录写入。复制文件或切换工作目录不能隔离权限，宿主无法限制访问时按[入口](../SKILL.md)处理。
-3. 给每位工作者一句话即可。例如“请按 rtl2diagram 的协作指南和当前 task.json 独立完成分配的角色，只将指定产物写到 out/，遇到证据缺口请直接告知协调者。”
+2. 按选定等级提供本角色的派工包、技能路径和私有临时目录。各级均仅允许使用本角色输入及技能资料，禁止查阅协调目录、其他派工包、历史成图、父对话和评测答案。只有 `strict` 要求宿主强制执行这些边界。
+3. 在派工指令中提供准确路径。例如“请按 rtl2diagram 协作指南，在指定角色目录读取 task.json，仅使用本包输入和技能资料。只将指定产物写入 out/，临时文件放在私有临时目录。不读其他角色或父对话，不再派工。”
 4. 协调者保留原始 `task.json`，将各角色的 `out/` 带回对应派工包，逐份执行 `submit`。使用宿主返回的真实 Agent ID，不接受工作者自行声明的身份。每批回收后调用 `next`，为新一轮选择未使用过的目录。
 
 ```sh
-python3 "$S/collaborate.py" submit --team "$TEAM" --rtl "$RTL" --agent "$WORKER_ID" --packet "$RUN/round1/design/structure"
+ACTUAL="$LEVEL"  # 若本次委派降级，改为实际使用的等级
+python3 "$S/collaborate.py" submit --isolation "$ACTUAL" --team "$TEAM" --rtl "$RTL" --agent "$WORKER_ID" --packet "$RUN/round1/design/structure"
 python3 "$S/collaborate.py" next --team "$TEAM" --rtl "$RTL" --packets "$RUN/round2"
 ```
 

@@ -145,6 +145,46 @@ class CollaborationTest(unittest.TestCase):
             rc=rc,
         )
 
+    def test_logical_default_keeps_delegation(self):
+        result = self.start()
+        self.assertEqual(result["preferred_isolation"], "logical")
+        packet = self.root / "one" / P / "architecture"
+        self.assertEqual(read(packet / "task.json")["role"], "architecture")
+        self.assertEqual(self.architecture(packet)["isolation"], "logical")
+        self.assertEqual(
+            self.call("next")["actual_isolation"],
+            {"presentation/architecture.json": "logical"},
+        )
+
+    def test_highest_available_and_actual_fallback(self):
+        result = self.start(
+            P,
+            "--available-isolation",
+            "worktree",
+            "--available-isolation",
+            "strict",
+            "--available-isolation",
+            "logical",
+        )
+        self.assertEqual(result["preferred_isolation"], "strict")
+        packet = self.root / "one" / P / "architecture"
+        view = dict(example("architecture_ir"), job=result["job"])
+        put(packet / "out/architecture.json", view)
+        self.call(
+            "submit", "--packet", packet, "--agent", "worker", "--isolation", "worktree"
+        )
+        state = self.call("next")
+        self.assertEqual(
+            state["actual_isolation"], {"presentation/architecture.json": "worktree"}
+        )
+        self.assertEqual(state["status"], "work")
+
+    def test_worktree_over_logical(self):
+        result = self.start(
+            P, "--available-isolation", "logical", "--available-isolation", "worktree"
+        )
+        self.assertEqual(result["preferred_isolation"], "worktree")
+
     def next_round(self, name, **kwargs):
         return self.call("next", "--packets", self.root / name, **kwargs)["branches"]
 
@@ -258,6 +298,8 @@ class CollaborationTest(unittest.TestCase):
         expected = "ready" if shutil.which("inkscape") else "partial"
         result = self.call("next", "--strict", rc=int(expected != "ready"))
         self.assertEqual(result["status"], expected, result)
+        self.assertEqual(len(result["actual_isolation"]), 4)
+        self.assertEqual(set(result["actual_isolation"].values()), {"logical"})
         skipped = self.call("next", "--strict", env=dict(os.environ, PATH=""), rc=1)
         self.assertEqual(skipped["status"], "partial")
 

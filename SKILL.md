@@ -26,9 +26,9 @@ description: 根据 Verilog 或 SystemVerilog RTL 绘制中英文架构图，每
 
 - `multi-agent`（多 Agent）由主 Agent 按[协作流程](references/collaboration.md)调用真实的工作与审查 Agent。先读该流程，再做第 1 步。两种图复用同一次解析，各自完成视图、绘制和双人审查。
 - `single-agent`（单 Agent）由当前 Agent 按下文完成全流程和自检，无需派工包或书面审查报告。
-- `auto`（默认）在两种图都要、层次复杂或需要独立复核时，优先采用多 Agent。小范围单图通常由一个 Agent 完成。
+- `auto`（默认）只要宿主允许且能实际委派，就执行上述多 Agent 流程，单张小图也一样。按[隔离等级](references/collaboration.md#isolation)选用宿主可用的最高等级，依次为 `strict`、`worktree`、`logical`。仅支持逻辑隔离也须派工。并发受限时串行委派。
 
-无法委派或隔离时说明限制。`auto` 可转单 Agent 自检。用户明确要求多 Agent 时，先完成可独立开展的解析等工作，说明尚缺哪些角色，不能将自检称为独立审查。
+仅当用户指定单 Agent 或宿主确实无法委派时才单独执行。后者须说明限制及未完成的独立审查。用户明确要求多 Agent 时，先完成可独立开展的工作，列出缺少的角色。不得把自检称为独立审查。
 
 ## 1. 核实 RTL 和配置
 

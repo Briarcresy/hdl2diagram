@@ -71,8 +71,10 @@ def fingerprint(path):
     return key_for([(f.name, digest(f.read_bytes())) for f in files])
 
 
-def record(team, job, output, hash_value, role, agent):
+def record(team, job, output, hash_value, role, agent, isolation=None):
     receipt = dict(job=job, output=output, digest=hash_value, role=role, agent=agent)
+    if isolation is not None:
+        receipt["isolation"] = isolation
     path = team / "receipts" / (key_for(receipt) + ".json")
     if not path.exists():
         write_json(path, receipt)
@@ -99,7 +101,9 @@ def authors(records, output, hash_value):
     return agents
 
 
-def submit(packet, team, job, branches, agent, records, review_roles):
+def submit(
+    packet, team, job, branches, agent, records, review_roles, isolation="logical"
+):
     """按当前待办反查目标路径。只接收指定产物，不信任工作端提供的路径和身份。"""
     if (
         packet.is_symlink()
@@ -144,7 +148,7 @@ def submit(packet, team, job, branches, agent, records, review_roles):
             raise ValueError("该任务已交件")
         if previous and (previous == expected or previous != fingerprint(dest)):
             raise ValueError("返工件未修改或已过期，请重新查看待办")
-        record(team, job, output, expected, role, agent)
+        record(team, job, output, expected, role, agent, isolation)
         if previous:
             history = team / "history"
             history.mkdir(exist_ok=True)
@@ -156,4 +160,6 @@ def submit(packet, team, job, branches, agent, records, review_roles):
             if previous:
                 archive.rename(dest)
             raise
-    return dict(status="received", mode=mode, role=role, output=output)
+    return dict(
+        status="received", isolation=isolation, mode=mode, role=role, output=output
+    )
