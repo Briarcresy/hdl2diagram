@@ -1,13 +1,28 @@
-# RTL 解析、结构摘要与完整 IR
+# HDL 解析、结构摘要与完整 IR
 
 展示图可用[结构摘要](#fields)定位关键源码。设计图需要[完整 IR](#full)还原每个实例的绑定。遇到报错先查[配置排查表](#troubleshooting)。
+
+<a id="backends"></a>
+## 多 HDL 分析
+
+`parse_hdl.py --backend auto` 先按文件类型选前端。Verilog/SV 优先用 Verilator，其次是 pyslang 11。两者都不存在时才做静态分析。编译出错时保留诊断，先核实配置，不能换用静态结果掩盖错误。可用 `--backend verilator`、`--backend pyslang` 或 `--backend static` 固定前端。旧入口 `parse_verilog.py` 仍只调用 Verilator。
+
+| 输入和分析级别 | 能核实什么 | 使用边界 |
+|---|---|---|
+| Verilog/SV，`elaborated` | 当前配置的实例、端口和绑定，输出 2.1 版 IR | 两种模式均可用。pyslang 按实例路径区分参数特化，支持直接接线与简单别名。复杂表达式、过程逻辑等列为待核实项，接口优先用 Verilator |
+| Verilog/SV，`structural` | 静态模块、端口和可能的实例 | 不处理宏或包含目录，不能据此确认实际展开结果 |
+| VHDL、Scala HDL、Python HDL、BSV，`semantic` | 实体与例化、Bundle 和流接口、子模块、规则与方法等源码线索 | 仅供展示图。VHDL 绑定、循环次数、Python 信号方向、BSV 调度均需读源码核实 |
+
+后两类保留 2.0 版静态结构，`capabilities.design=false`。查看 `analysis_level`、`parser.backend`、`capabilities` 和 `parse_warnings`。完整设计图只接受已展开 IR。不要把静态结构、未解析绑定或未完成的校验标为已核实。
+
+原始 HDL 与同一配置生成的 RTL 可同时传入，例如 `python3 scripts/parse_hdl.py src/Top.scala generated/Top.sv --top Top -o hardware.json`。顶层指生成后的模块。展开结果决定实例和接线，`semantic_sources` 单独记录源码线索。结合生成配置、源码位置和编译器映射确认对应关系，不能凭同名认定二者等价。若目录混有测试台、不同配置或无关语言，请明确列出文件。静态分析不执行用户的 Python、Scala 或构建脚本。
 
 ## 命令行参数
 
 在用户工程目录调用，`SKILL_DIR` 指向技能根目录。
 
 ```sh
-python3 "$SKILL_DIR/scripts/parse_verilog.py" [--top TOP] [-I DIR]... [-D MACRO]... [-f FILELIST]... [--snapshot-root DIR] [--brief] [--format json|md] [-o OUT] [INPUT...]
+python3 "$SKILL_DIR/scripts/parse_hdl.py" [--top TOP] [-I DIR]... [-D MACRO]... [-f FILELIST]... [--snapshot-root DIR] [--brief] [--format json|md] [-o OUT] [INPUT...]
 ```
 
 源码按给定顺序读取，`-f` 在原位置展开。列表内可使用带引号的路径、嵌套的 `-f` 或 `-F`，路径均相对于所在列表。支持 `-I inc`、`-D WIDTH=4` 及其紧凑写法，宏和包含目录对本次调用全局生效。遇到不支持的选项，请按行号核对构建脚本。仅扫描目录时会根据 `包名::成员` 推测依赖顺序，无法准确判断条件编译分支。
@@ -16,7 +31,7 @@ python3 "$SKILL_DIR/scripts/parse_verilog.py" [--top TOP] [-I DIR]... [-D MACRO]
 
 | 参数 | 说明 |
 |---|---|
-| `INPUT...` | 一个或多个 Verilog / SystemVerilog 源文件（`.v` / `.sv`）或源码目录路径 |
+| `INPUT...` | 源码文件或目录，支持 `.v .sv .vhd .vhdl .scala .py .bsv`，Python 仅识别硬件框架源码 |
 | `-f, --filelist F` | 读取 `.f` 文件列表（支持 `+incdir+`、`+define+`、`-I`、`-D`，相对路径以 `.f` 所在目录为准），可重复；可与 `INPUT` 混用 |
 | `--top TOP` | 显式指定顶层模块名（例如 `--top tinyriscv_soc_top`）；省略时自动推断未被引用的顶层模块 |
 | `-I DIR` | 头文件（`` `include ``）额外搜索路径，可重复指定多次（如 `-I rtl/include -I common/`） |
@@ -31,10 +46,10 @@ python3 "$SKILL_DIR/scripts/parse_verilog.py" [--top TOP] [-I DIR]... [-D MACRO]
 
 ```sh
 # 以 Markdown 查看 SoC 结构
-python3 "$SKILL_DIR/scripts/parse_verilog.py" --top tinyriscv_soc_top -I path/to/tinyriscv/rtl/core --brief --format md path/to/tinyriscv/rtl
+python3 "$SKILL_DIR/scripts/parse_hdl.py" --top tinyriscv_soc_top -I path/to/tinyriscv/rtl/core --brief --format md path/to/tinyriscv/rtl
 
 # 带头文件目录解析 SystemVerilog 子系统并输出 JSON 摘要
-python3 "$SKILL_DIR/scripts/parse_verilog.py" --top spi_host_core -I path/to/occamy --brief --format json path/to/occamy
+python3 "$SKILL_DIR/scripts/parse_hdl.py" --top spi_host_core -I path/to/occamy --brief --format json path/to/occamy
 ```
 
 <a id="fields"></a>

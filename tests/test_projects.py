@@ -1,4 +1,4 @@
-"""可选的外部 RTL 回归。RTL2DIAGRAM_CASES 指向含 jyd、uart 等工程的目录。"""
+"""可选的外部 RTL 回归。HDL2DIAGRAM_CASES 指向含 jyd、uart 等工程的目录。"""
 
 import os
 from pathlib import Path
@@ -7,7 +7,7 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-CASES = Path(os.environ.get("RTL2DIAGRAM_CASES", ROOT.parent / "tests"))
+CASES = Path(os.environ.get("HDL2DIAGRAM_CASES", os.environ.get("RTL2DIAGRAM_CASES", ROOT.parent / "tests")))
 sys.path.insert(0, str(ROOT / "scripts"))
 from parse_verilog import build_ir_raw  # noqa: E402
 

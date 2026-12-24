@@ -1,12 +1,14 @@
-# RTL 绘图架构
+# HDL 绘图架构
 
 [技能入口](../SKILL.md)根据用户用途选择模式。两种模式共用同一份 RTL 配置，各自决定图中应保留的信息。
 
 ```mermaid
 flowchart TD
-    R[RTL 与生效配置] --> A[① RTL 解析]
+    R[Verilog/SV 与生效配置] --> A[① 展开 RTL]
+    G[原始 HDL] --> B[① 静态分析与源码阅读]
+    B -->|语义线索| P
     A --> H[Hardware IR]
-    H --> D[② 组织实例和连接]
+    H -->|已展开| D[② 组织实例和连接]
     H --> P[② 提炼架构和主路径]
     D --> V[Design IR]
     P --> W[Architecture IR]
@@ -26,7 +28,7 @@ flowchart TD
 
 ## 维护边界
 
-- `scripts/` 顶层保留命令入口，内部模块放在 `scripts/rtl2diagram/`。脚本既能从工程外按路径运行，也能通过 Python 包导入。
+- `scripts/` 顶层保留命令入口，内部模块放在 `scripts/hdl2diagram/`。脚本既能从工程外按路径运行，也能通过 Python 包导入。
 - [协作流程](../references/collaboration.md)由宿主派工，脚本负责快照、交接和进度检查。宿主决定隔离能力。
 - [参考图导航](../references/drawing/examples.md)按构图问题链接到 `assets/figures/`。图元和比较器变体由 `assets/symbols/` 下的分类 SVG 定义。每个定义组保存名称、尺寸与锚点，唯一的直接子组是可提取的图形。预览通过 `use` 引用定义组。
 - `tests/` 验证程序行为，[evals](../evals/README.md)组织成图评测。评测结论不能由程序测试通过率代替。

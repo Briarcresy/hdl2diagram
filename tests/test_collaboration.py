@@ -11,8 +11,8 @@ import tempfile
 import unittest
 
 from test_structure import ROOT
-from rtl2diagram import architecture_ir
-from rtl2diagram.rtl_snapshot import snapshot
+from hdl2diagram import architecture_ir
+from hdl2diagram.rtl_snapshot import snapshot
 
 SCRIPTS = ROOT / "scripts"
 STAGES = ROOT / "tests/fixtures/structure/stages.sv"

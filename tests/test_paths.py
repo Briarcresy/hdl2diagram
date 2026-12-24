@@ -29,9 +29,9 @@ class PathTests(unittest.TestCase):
 
     def test_linked_commands(self):
         with tempfile.TemporaryDirectory() as tmp:
-            skill = Path(tmp) / "rtl2diagram"
+            skill = Path(tmp) / "hdl2diagram"
             skill.symlink_to(ROOT, target_is_directory=True)
-            for name in ("parse_verilog", "design_view", "render_design", "design_book",
+            for name in ("doctor", "deliver", "parse_hdl", "parse_verilog", "design_view", "render_design", "design_book",
                          "design_check", "collaborate", "symbols", "svg_check", "export_png"):
                 with self.subTest(name=name):
                     args = ["alu"] if name == "symbols" else ["--help"]

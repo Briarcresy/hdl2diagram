@@ -1,9 +1,9 @@
 ---
-name: rtl2diagram
-description: 根据 Verilog 或 SystemVerilog RTL 绘制中英文架构图，每种语言交付可编辑 SVG 和 PNG。设计模式用于编写和审查 RTL，逐实例核对模块类型、端口与信号接线。展示模式用于论文、报告和 PPT，提炼硬件架构与数据通路。支持单 Agent 绘图和多 Agent 分工、独立审图。Use for RTL schematics, module instance and port connectivity diagrams, or publication-quality hardware architecture figures.
+name: hdl2diagram
+description: 根据 Verilog、SystemVerilog、VHDL、Chisel、SpinalHDL、Amaranth、MyHDL 或 Bluespec 源码绘制中英文架构图，每种语言交付可编辑 SVG 和 PNG。设计模式基于实际展开的 Verilog/SV，逐实例核对模块类型、端口与信号接线。展示模式用于论文、报告和 PPT，提炼硬件架构与数据通路。支持单 Agent 绘图和多 Agent 分工、独立审图。Use for RTL schematics, module instance and port connectivity diagrams, or publication-quality hardware architecture figures.
 ---
 
-# RTL 设计图与展示图
+# HDL 设计图与展示图
 
 ## 选择模式
 
@@ -30,7 +30,9 @@ description: 根据 Verilog 或 SystemVerilog RTL 绘制中英文架构图，每
 
 仅当用户指定单 Agent 或宿主确实无法委派时才单独执行。后者须说明限制及未完成的独立审查。用户明确要求多 Agent 时，先完成可独立开展的工作，列出缺少的角色。不得把自检称为独立审查。
 
-## 1. 核实 RTL 和配置
+## 1. 核实 HDL 源码和配置
+
+先区分原始 HDL 和生成的 RTL。展示图从源码理解设计意图，再用同一配置的生成结果核对数量、位宽与连接。设计图以展开后的 Verilog/SV 为准。只有生成器、VHDL 或 BSV 时，可画展示图；若用户要设计图，请索取对应的生成结果。不要自行执行生成器。见[多 HDL 分析](references/hardware_ir.md#backends)和[Windows 操作](references/windows.md)。
 
 确认顶层、文件列表、参数覆盖、编译宏和实际生效的分支。两种模式都须忠于 RTL。源码或配置变化后重新解析，不能仅凭结构摘要值判断行为是否变化。
 
@@ -38,11 +40,11 @@ description: 根据 Verilog 或 SystemVerilog RTL 绘制中英文架构图，每
 
 ### 设计图：生成完整 IR
 
-用支持 `--json-only` 的 Verilator 生成[完整中间表示（Hardware IR）](references/hardware_ir.md#full)。工作文件放在临时目录，无需用户准备 JSON。
+用 Verilator 或 pyslang 生成[完整中间表示（Hardware IR）](references/hardware_ir.md#full)。检查 `capabilities.design`，静态结果不能用于核线。工作文件放在临时目录，无需用户准备 JSON。
 
 ```sh
 RUN=$(mktemp -d)
-python3 "$SKILL_DIR/scripts/parse_verilog.py" --top TOP -f files.f -o "$RUN/hardware.json"
+python3 "$SKILL_DIR/scripts/parse_hdl.py" --top TOP -f files.f -o "$RUN/hardware.json"
 ```
 
 ### 展示图：按需提取摘要
@@ -51,12 +53,12 @@ python3 "$SKILL_DIR/scripts/parse_verilog.py" --top TOP -f files.f -o "$RUN/hard
 
 ```sh
 # 只画展示图，直接从 RTL 取摘要
-python3 "$SKILL_DIR/scripts/parse_verilog.py" --brief --format md --top TOP -f files.f
+python3 "$SKILL_DIR/scripts/parse_hdl.py" --brief --format md --top TOP -f files.f
 # 两种都画，复用本次完整 IR
-python3 "$SKILL_DIR/scripts/parse_verilog.py" --from-ir "$RUN/hardware.json" --brief --format md
+python3 "$SKILL_DIR/scripts/parse_hdl.py" --from-ir "$RUN/hardware.json" --brief --format md
 ```
 
-遇到诊断按[解析指南](references/hardware_ir.md#troubleshooting)补全配置。外部工具默认限时 180 秒，复杂工程可调整环境变量 `RTL2DIAGRAM_TIMEOUT`（秒）。
+遇到诊断按[解析指南](references/hardware_ir.md#troubleshooting)补全配置。外部工具默认限时 180 秒，复杂工程可调整环境变量 `HDL2DIAGRAM_TIMEOUT`（秒）。
 
 ## 2. 组织视图
 
@@ -73,7 +75,7 @@ python3 "$SKILL_DIR/scripts/parse_verilog.py" --from-ir "$RUN/hardware.json" --b
 - 设计图用 `design_check.py` 对照完整 IR 核对图纸，按原尺寸放大检查端口和网名。
 - 展示图按[校样步骤](references/presentation_mode.md#review)推演正常操作与边界情况，运行 `svg_check.py`，按论文栏宽或投影尺寸检查渲染结果。
 
-边界检查需要 Inkscape。整图导出需要 Inkscape 或 rsvg-convert，裁剪需要 Pillow 或 Inkscape。无法执行的检查须如实说明。
+运行 `scripts/doctor.py` 可检查环境。无 Inkscape 时仅粗估边界，注明未完成精确校验。整图可用 Inkscape、rsvg-convert 或 Playwright 驱动的 Edge/Chromium，裁剪需要 Pillow 或 Inkscape。
 
 ## 4. 交付
 
@@ -81,4 +83,4 @@ python3 "$SKILL_DIR/scripts/parse_verilog.py" --from-ir "$RUN/hardware.json" --b
 
 两版共用 RTL 配置、架构、连线和配色。分别翻译标题、功能说明、图例与线注，保留标准缩写、数值、位宽和设计图中的原始 RTL 标识符。按字长微调排版，分别校验 SVG，从对应终版导出 PNG，检查中文缺字、裁切和重叠。不得用改名副本充当翻译。逐项链接四份成图，缺项说明原因。
 
-说明图纸范围、主要源码、配置、校验与目检结果，列出未确认项。多 Agent 交付前核对[每个分支的审查结论](references/collaboration.md#finish)，如实列明未完成的核验。临时 IR、派工包和校样切片等无需随图交付。
+单页双语图可用 [deliver.py](references/windows.md) 统一检查并导出。说明图纸范围、主要源码、配置、校验与目检结果，列出未确认项。多 Agent 交付前核对[每个分支的审查结论](references/collaboration.md#finish)，如实列明未完成的核验。临时 IR、派工包和校样切片等无需随图交付。

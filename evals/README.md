@@ -4,7 +4,7 @@
 
 ## 双模式回归
 
-从技能根目录运行 `python3 tests/run_tests.py`。它先检查原有命令，再运行 `unittest` 专项测试。只跑后者时用 `python3 -m unittest discover -s tests -v`。完整回归需要 Verilator 和 Inkscape。外部工程默认在 `../tests/`，也可用 `RTL2DIAGRAM_CASES` 指向样例根目录。缺少工具或外部工程时查看跳过清单。
+从技能根目录运行 `python3 tests/run_tests.py`。它先检查原有命令，再运行 `unittest` 专项测试。只跑后者时用 `python3 -m unittest discover -s tests -v`。完整回归需要 Verilator 和 Inkscape。外部工程默认在 `../tests/`，也可用 `HDL2DIAGRAM_CASES` 指向样例根目录。缺少工具或外部工程时查看跳过清单。
 
 设计图按端口与接线核对，和下文的展示图评分分开。仓库内的小样例覆盖生成块、接口、位段、配置、实例位置和分页。修改脚本后还要验证篡改图面能否报错，包括交换端口、漏掉分支、改错网络标号、遮住标签和删除子页。
 

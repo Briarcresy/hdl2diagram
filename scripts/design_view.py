@@ -8,9 +8,9 @@ from pathlib import Path
 import re
 
 if __package__:
-    from .rtl2diagram.rtl_expr import integer
+    from .hdl2diagram.rtl_expr import integer
 else:
-    from rtl2diagram.rtl_expr import integer
+    from hdl2diagram.rtl_expr import integer
 
 
 def read_json(path):
@@ -27,6 +27,10 @@ def create_file(path, content):
 
 def resolve(raw, scope):
     """逐层沿实际例化关系解析路径，不能用原始类型代替特化后的定义。"""
+    if not raw.get("capabilities", {}).get("design", True):
+        raise ValueError(
+            "静态结果只能用于展示图。请提供已生成的 Verilog/SV 并使用 Verilator 或 pyslang 展开。"
+        )
     if raw.get("schema_version") != "2.1":
         raise ValueError(
             "设计模式需要 2.1 版完整 IR，请用同版解析器重新解析，勿使用 --brief"

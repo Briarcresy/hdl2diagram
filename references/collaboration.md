@@ -43,15 +43,15 @@ RUN=$(mktemp -d)
 S="$SKILL_DIR/scripts"
 TEAM="$RUN/team"
 LEVEL=logical  # 按宿主确认的最高可用等级替换
-python3 "$S/parse_verilog.py" --snapshot-root "$RTL" --top TOP -f "$RTL/files.f" -o "$RUN/hardware.json"
+python3 "$S/parse_hdl.py" --snapshot-root "$RTL" --top TOP -f "$RTL/files.f" -o "$RUN/hardware.json"
 python3 "$S/collaborate.py" init --rtl "$RTL" --team "$TEAM" --agent "$ANALYST_ID" \
   --available-isolation "$LEVEL" --ir "$RUN/hardware.json" --mode both --goal "核对顶层接线，展示图突出仲裁和返回路径，适合双栏论文通栏" \
   --packets "$RUN/round1"
 ```
 
-- 没有文件列表时可用 `"$RTL"` 替换 `-f "$RTL/files.f"`。指定 `-I`、`-D` 等选项见[解析指南](hardware_ir.md)。独立快照允许 `.v .sv .vh .svh .inc .f .flist .vlt .mem .hex .mif` 文件。
+- 没有文件列表时可用 `"$RTL"` 替换 `-f "$RTL/files.f"`。指定 `-I`、`-D` 等选项见[解析指南](hardware_ir.md)。独立快照允许 `.v .sv .vhd .vhdl .scala .py .bsv .vh .svh .inc .f .flist .vlt .mem .hex .mif` 文件。
 - `--mode` 取 `design`、`presentation` 或 `both`。默认顶层，子层加 `--scope 'TOP.lane[0]'`。设计图册加 `--book`，按需要加 `--recursive` 和 `--page-size 32`。
-- 仅画小型展示图且可以直接核实源码时，允许将 `--ir ...` 换成 `--top TOP --config "默认参数，无额外宏"`。按实情写有效配置和限制。默认按语言分别初始化两个独立的 TEAM 目录，复用同一 RTL 配置和解析结果，在目标中写明语言。中文展示图加 `--allow-non-english`，英文版保留英文检查。仅在用户明确要求时使用 `--allow-rtl-names`。
+- 仅画展示图且只有静态分析结果或可以直接核实源码时，允许将 `--ir ...` 换成 `--top TOP --config "默认参数，无额外宏"`。按实情写有效配置和限制。快照中的 Python 文件只允许硬件描述源码，不执行生成器。默认按语言分别初始化两个独立的 TEAM 目录，复用同一 RTL 配置和解析结果，在目标中写明语言。中文展示图加 `--allow-non-english`，英文版保留英文检查。仅在用户明确要求时使用 `--allow-rtl-names`。
 - `--goal` 记录必要的读者、范围、图幅、语言和交付要求，避免写入无关上下文。快照、配置、范围或目标改变后重新初始化。旧任务不能替新版本背书。
 
 <a id="dispatch"></a>
@@ -59,7 +59,7 @@ python3 "$S/collaborate.py" init --rtl "$RTL" --team "$TEAM" --agent "$ANALYST_I
 
 1. 查看每个 `branches.<mode>.tasks`，为每项待办找到 `round1/<mode>/<role>/`。通过宿主实际委派，不重复启动尚在执行的同一项任务。可并行处理不同的待办。
 2. 按选定等级提供本角色的派工包、技能路径和私有临时目录。各级均仅允许使用本角色输入及技能资料，禁止查阅协调目录、其他派工包、历史成图、父对话和评测答案。只有 `strict` 要求宿主强制执行这些边界。
-3. 在派工指令中提供准确路径。例如“请按 rtl2diagram 协作指南，在指定角色目录读取 task.json，仅使用本包输入和技能资料。只将指定产物写入 out/，临时文件放在私有临时目录。不读其他角色或父对话，不再派工。”
+3. 在派工指令中提供准确路径。例如“请按 hdl2diagram 协作指南，在指定角色目录读取 task.json，仅使用本包输入和技能资料。只将指定产物写入 out/，临时文件放在私有临时目录。不读其他角色或父对话，不再派工。”
 4. 协调者保留原始 `task.json`，将各角色的 `out/` 带回对应派工包，逐份执行 `submit`。使用宿主返回的真实 Agent ID，不接受工作者自行声明的身份。每批回收后调用 `next`，为新一轮选择未使用过的目录。
 
 ```sh
