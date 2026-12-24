@@ -41,6 +41,7 @@ FAILURES = (
     subprocess.TimeoutExpired,
     RecursionError,
 )
+ISOLATION = ("strict", "worktree", "logical")
 MODES = ("design", "presentation")
 STAGES = ("analysis", "view", "drawing")
 REVIEWS = {"semantic": ("normal", "corner"), "visual": ("overview", "detail")}
@@ -89,6 +90,11 @@ def init(args, source_key, sources):
         nonce=secrets.token_hex(8),
         mode=args.mode,
         goal=args.goal,
+        preferred_isolation=next(
+            level
+            for level in ISOLATION
+            if level in (args.available_isolation or ["logical"])
+        ),
         top=top,
         scope=args.scope or top,
         config=config,
@@ -345,6 +351,7 @@ def inspect(args):
     ):
         raise ValueError("协调目录只能包含普通文件和目录")
     req, raw = load_job(team, source_key)
+    preferred = req.get("preferred_isolation", "logical")
     modes = MODES if req["mode"] == "both" else [req["mode"]]
     records = team_packets.receipts(team, req["job"])
     team_packets.authors(records, "request.json", req["job"])
@@ -356,11 +363,21 @@ def inspect(args):
                 status="revise", stage="analysis", findings=failed["findings"]
             )
             return dict(
-                job=req["job"], status="revise", branches={m: detail for m in modes}
+                job=req["job"],
+                preferred_isolation=preferred,
+                status="revise",
+                branches={m: detail for m in modes},
             )
     if args.command == "submit":
         return team_packets.submit(
-            args.packet, team, req["job"], branches, args.agent, records, REVIEWS
+            args.packet,
+            team,
+            req["job"],
+            branches,
+            args.agent,
+            records,
+            REVIEWS,
+            args.isolation,
         )
     status = next(
         s
@@ -369,7 +386,29 @@ def inspect(args):
     )
     if args.packets and any(b.get("tasks") for b in branches.values()):
         team_packets.export(args.packets, team, rtl, req["job"], branches)
-    return dict(job=req["job"], status=status, branches=branches)
+    # 仅根据本轮视图、候选图及对应审查版本汇总，旧版回执保留在历史中。
+    outputs = {"design/view.json", "presentation/architecture.json"}
+    for mode, state in branches.items():
+        if "candidate" in state:
+            outputs.add(state["candidate"])
+            outputs.update(
+                f"{mode}/reviews/{state['revision']}/{role}.json"
+                for role in state["reviewers"]
+            )
+    actual = {
+        r["output"]: r.get("isolation", "unknown")
+        for r in records
+        if r["output"] in outputs
+        and (team / r["output"]).exists()
+        and team_packets.fingerprint(team / r["output"]) == r["digest"]
+    }
+    return dict(
+        job=req["job"],
+        status=status,
+        preferred_isolation=preferred,
+        actual_isolation=actual,
+        branches=branches,
+    )
 
 
 def main():
@@ -395,6 +434,18 @@ def main():
         cmd.add_argument(
             "--rtl", required=True, type=Path, help="只含 RTL 和编译输入的快照目录"
         )
+    start.add_argument(
+        "--available-isolation",
+        action="append",
+        choices=ISOLATION,
+        help="宿主已确认可用的隔离等级，可重复指定，按 strict、worktree、logical 优先选择，默认 logical",
+    )
+    intake.add_argument(
+        "--isolation",
+        choices=ISOLATION,
+        default="logical",
+        help="本次派工实际使用的隔离等级，默认 logical，与 next --strict 无关",
+    )
     start.add_argument("--mode", choices=(*MODES, "both"), required=True)
     start.add_argument("--goal", required=True, help="范围、读者、目标尺寸及其他要求")
     source = start.add_mutually_exclusive_group(required=True)
