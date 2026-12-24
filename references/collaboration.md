@@ -117,11 +117,15 @@ python3 "$S/render_design.py" --lang "$LANG_ID" --view in/design/view.json -o ou
 python3 "$S/design_book.py" --lang "$LANG_ID" --view in/design/view.json -o out/book
 ```
 
+### 展示图的详略由谁决定
+
+解析者指出影响展开的层级、重复实例、共享和例外连接。架构师根据用户主题和阅读尺寸选择[主层级与局部重点](architecture/abstraction.md#scope)，用[架构视图](architecture/architecture_ir.md)交接。绘图者按[实际尺寸](drawing/visual_style.md#density)试排。若必须改变视图才能画清，直接报告协调者，不要删减必画项后交件。
+
 <a id="review"></a>
 ## 4. 两位审查者各自给出证据
 
-- **语义**先从图上推演一次正常操作和一次边界情况，再回到源码查证。设计图核实实例类型、端口实参和跨页连接，展示图核实资源数量、共享关系和路径方向。写清源码位置和图上对应处，不能照抄架构师的预期。
-- **视觉**按[目检步骤](drawing/visual_style.md#proofing)实际渲染，检查目标尺寸全图及高清局部。设计图逐页查端口、网名、图例与页间标号，展示图查主次、走线、留白和缩印可读性。不能渲染或没看完时明示范围。
+- **语义**先从图上推演一次正常操作和一次边界情况，再回到源码查证。设计图核实实例类型、端口实参和跨页连接，展示图核实资源数量、共享关系和路径方向，并指出过度概括是否掩盖了决定结果的机制。写清源码位置和图上对应处，不能照抄架构师的预期。
+- **视觉**按[目检步骤](drawing/visual_style.md#proofing)实际渲染，检查目标尺寸全图及高清局部。设计图逐页查端口、网名、图例与页间标号，展示图查主次、走线、留白和缩印可读性，指出在哪个位置因细节过多而看不清主路径。不能渲染或没看完时明示范围。
 - 两人不交换意见。将 `task.json` 的 `role` 与 `revision` 原样写入报告。语义报告填写 `normal`、`corner` 和可追溯的源码位置 `rtl`。无法定位证据时只能报 `partial` 并说明原因。视觉报告改用 `overview`、`detail`，不填 `rtl`。以下是返工报告的格式示例。
 
 ```json
@@ -142,6 +146,8 @@ python3 "$S/design_book.py" --lang "$LANG_ID" --view in/design/view.json -o out/
 
 <a id="finish"></a>
 ## 5. 返工与交付
+
+展示图若缺少关键机制或必须合并架构单元，协调者退回 `view`；仅需调整布局、走线或标注，退回 `drawing`。若视觉审查要求简化而语义审查确认该机制必要，保留机制，先压缩外围或局部放大。
 
 以各分支状态为准。除共用解析有误外，一个分支返工时，另一个可继续。任务级 `blocked` 先核实输入、身份或派工单，`work` 表示仍有待办。`revise` 按最早出错的阶段处理。
 
