@@ -1,5 +1,6 @@
 """使用 pyslang 展开实际实例。只将直接绑定和简单别名认定为已核实。"""
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -68,11 +69,29 @@ def build(files, args, rtl):
         opts.topModules = {args.top}
         bag.compilationOptions = opts
     comp = ast.Compilation(bag)
-    for f in files:
-        comp.addSyntaxTree(syntax.SyntaxTree.fromFile(str(f), sm, bag))
+    aliases = {}
+    for index, f in enumerate(files):
+        if os.name != "nt" or str(f).isascii():
+            tree = syntax.SyntaxTree.fromFile(str(f), sm, bag)
+        else:
+            # 部分 Windows 版 slang 使用本机代码页打开文件。由 Python 读取，
+            # 给编译器分配唯一的 ASCII 文件名，诊断和图纸仍引用用户源文件。
+            name = f"hdl_source_{index}{f.suffix}"
+            aliases[name] = str(f)
+            parent = (
+                f.parent
+                if str(f.parent).isascii()
+                else Path(f.anchor) / "__hdl2diagram__" / str(index)
+            )
+            tree = syntax.SyntaxTree.fromText(
+                f.read_text(encoding="utf-8-sig"), sm, name, str(parent / name), bag
+            )
+        comp.addSyntaxTree(tree)
     tops = list(comp.getRoot().topInstances)
     diags = comp.getAllDiagnostics()
     report = sl.DiagnosticEngine.reportAll(sm, diags)
+    for alias, original in aliases.items():
+        report = report.replace(alias, original)
     if any(d.isError() for d in diags):
         raise ValueError(report)
     if len(tops) != 1:
@@ -81,7 +100,8 @@ def build(files, args, rtl):
     modules = {}
 
     def loc(sym):
-        return f"{sm.getFileName(sym.location)}:{sm.getLineNumber(sym.location)}"
+        filename = str(sm.getFileName(sym.location))
+        return f"{aliases.get(filename, filename)}:{sm.getLineNumber(sym.location)}"
 
     def visit(inst, depth):
         key = inst.hierarchicalPath
