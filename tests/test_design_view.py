@@ -13,7 +13,7 @@ from design_view import (
     selection,
     split_drivers,
 )
-from hdl2diagram.design_layout import port_text
+from hdl2diagram.visualization.layout import port_text
 
 
 def lookup(view):

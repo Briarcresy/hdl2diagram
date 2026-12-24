@@ -1,0 +1,128 @@
+"""检查阶段依赖、阅读清单及局部硬件查询。"""
+
+import ast
+from graphlib import TopologicalSorter
+from importlib.util import resolve_name
+from pathlib import Path
+import sys
+import unittest
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+from hdl2diagram.collaboration import guides, packets  # noqa: E402
+from hdl2diagram.ir.query import query  # noqa: E402
+
+
+class Boundaries(unittest.TestCase):
+    def test_imports(self):
+        base = {"common", "ir"}
+        stages = {"analysis", "organization", "visualization"}
+        allowed = {
+            "common": set(),
+            "ir": {"common"},
+            "validation": base | stages,
+            "collaboration": base | stages | {"validation"},
+            **{s: base for s in stages},
+        }
+        entries = {p.stem for p in SCRIPTS.glob("*.py")}
+        graph = TopologicalSorter()
+        for file in (SCRIPTS / "hdl2diagram").rglob("*.py"):
+            src = ".".join(
+                file.relative_to(SCRIPTS).with_suffix("").parts
+            ).removesuffix(".__init__")
+            package = src if file.stem == "__init__" else src.rpartition(".")[0]
+            for node in ast.walk(ast.parse(file.read_text(encoding="utf-8"))):
+                if isinstance(node, ast.ImportFrom):
+                    name = resolve_name("." * node.level + (node.module or ""), package)
+                    imports = [name + "." + alias.name for alias in node.names]
+                elif isinstance(node, ast.Import):
+                    imports = [alias.name for alias in node.names]
+                else:
+                    continue
+                for name in imports:
+                    self.assertNotIn(name.split(".")[0], entries | {"scripts"}, src)
+                    if not name.startswith("hdl2diagram."):
+                        continue
+                    origin, dest = src.split(".")[1], name.split(".")[1]
+                    self.assertIn(dest, allowed[origin] | {origin}, f"{src} -> {name}")
+                    path = SCRIPTS.joinpath(*name.split("."))
+                    graph.add(
+                        src,
+                        name
+                        if path.with_suffix(".py").exists() or path.is_dir()
+                        else name.rpartition(".")[0],
+                    )
+        graph.prepare()
+
+    def test_reading_list(self):
+        for ref in guides.TOPICS.values():
+            self.assertTrue(guides.section(ref).startswith("#"), ref)
+        for role in guides.ROLES:
+            for mode in ("design", "presentation"):
+                plan = guides.reading(role, mode)
+                self.assertTrue(plan["read_first"])
+                if role in ("analysis", "coordinator"):
+                    continue
+                task = packets.local_task(
+                    "job", mode, dict(role=role, inputs=[], output="test.json")
+                )
+                for field, value in plan.items():
+                    self.assertEqual(task[field], value)
+        self.assertNotIn(
+            "hardware", guides.reading("visual", "design")["read_on_demand"]
+        )
+        self.assertNotIn(
+            "routing", guides.reading("visual", "design")["read_on_demand"]
+        )
+        self.assertIn(
+            "routing", guides.reading("visual", "presentation")["read_on_demand"]
+        )
+
+    def test_section_boundaries(self):
+        text = guides.section(guides.TOPICS["commands"])
+        self.assertIn("render_design.py", text)
+        self.assertNotIn("详略由谁决定", text)
+        self.assertNotIn("collaborate.py", guides.section(guides.TOPICS["analysis"]))
+
+
+class Queries(unittest.TestCase):
+    def setUp(self):
+        children = [
+            dict(instance_name=f"g[{i}].u", module_type="PE_8", orig_module_type="PE")
+            for i in range(2)
+        ]
+        self.raw = dict(
+            schema_version="2.1",
+            top_module="T",
+            modules={
+                "T": dict(kind="MODULE", ports=[], instances=children),
+                "PE_8": dict(kind="MODULE", ports=[], instances=[]),
+            },
+            scopes={
+                "T": dict(edges=[dict(net="q"), dict(net="q2")]),
+                "PE_8": dict(edges=[]),
+            },
+        )
+
+    def test_instances(self):
+        first = query(self.raw, target="PE", limit=1)
+        self.assertEqual(first["items"][0]["path"], "T.g[0].u")
+        second = query(self.raw, target="PE_8", offset=first["next_offset"])
+        self.assertEqual(second["items"][0]["path"], "T.g[1].u")
+        self.assertIsNone(second["next_offset"])
+        self.assertEqual(query(self.raw, scope="T.g[1].u")["children"], 0)
+
+    def test_local_only(self):
+        self.assertEqual(query(self.raw, trace="q")["items"], [dict(net="q")])
+        self.assertEqual(query(self.raw, scope="T.g[1].u", trace="q")["items"], [])
+        self.assertEqual(len(query(self.raw, connections="T")["items"]), 2)
+        for kw in [dict(scope="T.bad"), dict(limit=201), dict(offset=-1)]:
+            with self.assertRaises(ValueError):
+                query(self.raw, **kw)
+
+    def test_static(self):
+        self.raw["schema_version"] = "2.0"
+        self.assertIn("静态", query(self.raw)["notice"])
+        for kw in [dict(trace="q"), dict(target="PE"), dict(connections="T")]:
+            with self.assertRaises(ValueError):
+                query(self.raw, **kw)

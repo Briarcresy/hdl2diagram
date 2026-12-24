@@ -4,7 +4,7 @@
 
 | 任务 | 依赖与限制 |
 |---|---|
-| 静态分析 | 只需 Python 标准库，见[各前端的分析范围](hardware_ir.md#backends) |
+| 静态分析 | 只需 Python 标准库，见[各前端的分析范围](analysis/hdl_frontends.md#backends) |
 | 展开 Verilog/SV | 优先用支持 `--json-only` 的 Verilator，也可安装 pyslang 11 |
 | 精确边界校验 | 需要 Inkscape。缺少时只粗估简单文字和矩形，严格检查不会通过 |
 | 导出 PNG | 优先用 Inkscape，其次用 rsvg-convert。两者均未安装时可用 Playwright 和 Chromium，Windows 也会探测 Edge 和 Chrome |
@@ -83,4 +83,4 @@ python3 "$SKILL_DIR/scripts/deliver.py" Top.presentation
 python3 "$SKILL_DIR/scripts/deliver.py" Top.design --ir "$RUN/hardware.json" --view "$RUN/view.json"
 ```
 
-两版均通过基础检查后才导出 PNG。已有 PNG 时停止，避免覆盖。默认允许带警告或部分核对的结果导出，须说明未完成的检查。加 `--strict` 可阻止这类导出。脚本只能发现明显重复的文本和部分语言问题，仍需[目检](drawing/visual_style.md#proofing)。图册按[设计模式](design_mode.md)逐页核对。
+两版均通过基础检查后才导出 PNG。已有 PNG 时停止，避免覆盖。默认允许带警告或部分核对的结果导出，须说明未完成的检查。加 `--strict` 可阻止这类导出。脚本只能发现明显重复的文本和部分语言问题，仍需[目检](visualization/visual_style.md#proofing)。图册按[设计模式](design_mode.md)逐页核对。

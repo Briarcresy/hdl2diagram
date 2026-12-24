@@ -1,28 +1,17 @@
-"""列出本机可用的 HDL 前端和绘图工具，不安装依赖。"""
+#!/usr/bin/env python3
+"""命令行入口，保留原有 Python 调用方式。"""
 
-import argparse
-from importlib.metadata import version, PackageNotFoundError
-import json
-import platform
-from hdl2diagram.platform_tools import executable
+if __package__:
+    from .hdl2diagram.common import doctor as _impl
+else:
+    from hdl2diagram.common import doctor as _impl
+
+main = _impl.main
 
 
-def main():
-    argparse.ArgumentParser(description=__doc__).parse_args()
-    report = dict(
-        system=platform.system(), python=platform.python_version(), static=True
-    )
-    for tool in ("verilator", "inkscape", "rsvg-convert", "browser"):
-        report[tool] = executable(tool)
-    for pkg in ("pyslang", "Pillow", "playwright"):
-        try:
-            report[pkg] = version(pkg)
-        except PackageNotFoundError:
-            report[pkg] = None
-    if report["playwright"] and not report["browser"]:
-        report["browser"] = "请试导出以确认 Playwright 的 Chromium 可用"
-    print(json.dumps(report, ensure_ascii=False, indent=2))
+def __getattr__(name):
+    return getattr(_impl, name)
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

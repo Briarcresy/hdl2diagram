@@ -12,8 +12,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 S = ROOT / "scripts"
 sys.path.insert(0, str(S))
-import svg_check
-from design_view import build_view
+import svg_check  # noqa: E402
+from design_view import build_view  # noqa: E402
 
 SAMPLES = {
     "adder.vhd": ("vhdl", "entity Top is port (a: in std_logic); end entity;"),
@@ -62,6 +62,17 @@ class HDL(unittest.TestCase):
     def raw(self, *args):
         self.cmd("parse_hdl", *args, "-o", "ir.json")
         return json.loads((self.folder / "ir.json").read_text(encoding="utf8"))
+
+    def test_context_commands(self):
+        name = "module.sv"
+        self.raw("--backend", "static", self.write(name, SAMPLES[name][1]))
+        summary = self.cmd("query_ir", "ir.json", "--summary")
+        self.assertEqual(json.loads(summary.stdout)["top"], "Top")
+        self.cmd("query_ir", "ir.json", "--trace", "a", success=False)
+        guide = self.cmd("read_guide", "--role", "architecture", "--topic", "abstraction")
+        self.assertIn("abstraction.md#scope", guide.stdout)
+        self.assertNotIn("architecture_ir.md", guide.stdout)
+        self.assertEqual(guide.stdout.count("【references/"), 1)
 
     def test_static_languages(self):
         for name, (lang, src) in SAMPLES.items():
@@ -138,7 +149,7 @@ endmodule""",
 
     @unittest.skipUnless(os.getenv("HDL2DIAGRAM_TEST_BROWSER"), "按需验证真实浏览器")
     def test_browser(self):
-        from hdl2diagram.browser import render_browser
+        from hdl2diagram.visualization.browser import render_browser
         import struct
 
         out = self.folder / "结果.png"
