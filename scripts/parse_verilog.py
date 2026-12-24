@@ -12,7 +12,11 @@ import json
 import os
 import re
 import shlex
-import shutil
+
+if __package__:
+    from .hdl2diagram import platform_tools as tools
+else:
+    from hdl2diagram import platform_tools as tools
 import subprocess
 import sys
 import tempfile
@@ -21,13 +25,13 @@ from pathlib import Path
 from typing import Any
 
 if __package__:
-    from .rtl2diagram.rtl_snapshot import snapshot_binding, require_inside, snapshot
-    from .rtl2diagram.rtl_timing import annotate_timing, name_role
-    from .rtl2diagram.rtl_expr import expression, local_logic, walk
+    from .hdl2diagram.rtl_snapshot import snapshot_binding, require_inside, snapshot
+    from .hdl2diagram.rtl_timing import annotate_timing, name_role
+    from .hdl2diagram.rtl_expr import expression, local_logic, walk
 else:
-    from rtl2diagram.rtl_snapshot import snapshot_binding, require_inside, snapshot
-    from rtl2diagram.rtl_timing import annotate_timing, name_role
-    from rtl2diagram.rtl_expr import expression, local_logic, walk
+    from hdl2diagram.rtl_snapshot import snapshot_binding, require_inside, snapshot
+    from hdl2diagram.rtl_timing import annotate_timing, name_role
+    from hdl2diagram.rtl_expr import expression, local_logic, walk
 
 HDL_EXTENSIONS = {".v", ".sv"}
 
@@ -114,7 +118,11 @@ def expand_lists(tokens, lists, stack=(), snapshot_root=None):
         lists.add(path)
         for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             try:
-                words = iter(shlex.split(line, comments=True))
+                lexer = shlex.shlex(line, posix=True)
+                lexer.whitespace_split = True
+                if os.name == "nt":
+                    lexer.escape = ""
+                words = iter(lexer)
 
                 def relative(v):
                     return str(path.parent / os.path.expandvars(v))
@@ -158,7 +166,7 @@ def get_verilator_version(verilator_bin: str) -> str:
         [verilator_bin, "--version"],
         capture_output=True,
         text=True,
-        timeout=int(os.getenv("RTL2DIAGRAM_TIMEOUT", "180")),
+        timeout=tools.timeout(),
         check=False,
     )
     if proc.returncode != 0:
@@ -174,7 +182,7 @@ def run_verilator_json(
     defines=(),
 ) -> dict[str, Any]:
     """调用 verilator --json-only 并返回解析后的 JSON AST。"""
-    with tempfile.TemporaryDirectory(prefix="rtl2diagram_") as tmpdir:
+    with tempfile.TemporaryDirectory(prefix="hdl2diagram_") as tmpdir:
         out_json = Path(tmpdir) / "ast.json"
         cmd = [
             verilator_bin,
@@ -196,7 +204,7 @@ def run_verilator_json(
             cmd,
             capture_output=True,
             text=True,
-            timeout=int(os.getenv("RTL2DIAGRAM_TIMEOUT", "180")),
+            timeout=tools.timeout(),
             check=False,
         )
         if proc.returncode != 0 or not out_json.exists():
@@ -657,9 +665,11 @@ def build_ir_raw(
     snapshot_root=None,
 ) -> dict[str, Any]:
     """执行完整解析流程并返回 ir_raw 字典。"""
-    if shutil.which(verilator_bin) is None:
+    resolved = tools.executable(verilator_bin)
+    if resolved is None:
         raise RuntimeError(f"未找到 Verilator 可执行文件：{verilator_bin}")
 
+    verilator_bin = resolved
     if snapshot_root is not None:
         snapshot_root = Path(snapshot_root).resolve()
         require_inside(snapshot_root, [*inputs, *incdirs])
@@ -1087,6 +1097,11 @@ def brief(raw):
         hints.append("可能省略的时钟/复位信号：" + ", ".join(sorted(clocks)[:12]))
     return {
         "top_module": raw["top_module"],
+        **{
+            k: raw[k]
+            for k in ("analysis_level", "capabilities", "semantic_sources")
+            if k in raw
+        },
         "module_count": len(modules),
         "scope_count": len(connections),
         "parse_warnings": raw["parse_warnings"],
@@ -1113,6 +1128,10 @@ def markdown(data):
         "## 模块",
         "",
     ]
+    if "semantic_sources" in data:
+        lines.append(
+            "源码语义线索（未展开）：" + "、".join(data["semantic_sources"]["modules"])
+        )
     for name, mod in data["modules"].items():
         parts = [f"`{name}`"]
         if mod["kind"] == "IFACE":
@@ -1186,7 +1205,7 @@ def markdown(data):
     return "\n".join(lines) + "\n"
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, analyze=None) -> int:
     class Parser(argparse.ArgumentParser):
         def format_help(self):
             return super().format_help().replace("usage:", "用法：", 1)
@@ -1199,6 +1218,13 @@ def main(argv: list[str] | None = None) -> int:
         usage="%(prog)s [选项] 源码路径 ...",
         description="基于 verilator --json-only 解析 Verilog/SystemVerilog 并生成 ir_raw.json",
     )
+    if analyze:
+        parser.description = "解析 Verilog/SV、VHDL、Scala HDL、Python HDL 和 BSV"
+        parser.add_argument(
+            "--backend",
+            choices=["auto", "verilator", "pyslang", "static"],
+            default="auto",
+        )
     parser._positionals.title = "输入"
     parser._optionals.title = "选项"
     parser.add_argument("-h", "--help", action="help", help="显示帮助并退出")
@@ -1226,9 +1252,7 @@ def main(argv: list[str] | None = None) -> int:
         metavar="文件",
         help="读取 .f 文件列表（支持 +incdir+ / +define+ / -I / -D），可重复",
     )
-    parser.add_argument(
-        "inputs", metavar="路径", nargs="*", help="一个或多个 .v/.sv 文件或目录"
-    )
+    parser.add_argument("inputs", metavar="路径", nargs="*", help="HDL 文件或目录")
     parser.add_argument(
         "-o",
         "--output",
@@ -1306,13 +1330,17 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("请提供完整 IR，不支持已精简的摘要")
             data = brief(ir_raw)
         else:
-            ir_raw = build_ir_raw(
-                args.inputs,
-                top_override=args.top,
-                verilator_bin=args.verilator,
-                incdirs=args.incdir,
-                defines=args.define,
-                snapshot_root=args.snapshot_root,
+            ir_raw = (
+                analyze(args)
+                if analyze
+                else build_ir_raw(
+                    args.inputs,
+                    top_override=args.top,
+                    verilator_bin=args.verilator,
+                    incdirs=args.incdir,
+                    defines=args.define,
+                    snapshot_root=args.snapshot_root,
+                )
             )
             if args.brief:
                 data = brief(ir_raw)
@@ -1341,11 +1369,22 @@ def main(argv: list[str] | None = None) -> int:
             protected = (
                 {args.from_ir}
                 if args.from_ir
-                else lists.union(collect_files(args.inputs))
+                else lists.union(
+                    args.sources if analyze else collect_files(args.inputs)
+                )
             )
-            if out_path.suffix.lower() in {".v", ".sv", ".vh", ".svh", ".f"} or any(
-                out_path.samefile(f) for f in protected
-            ):
+            if out_path.suffix.lower() in {
+                ".v",
+                ".sv",
+                ".vh",
+                ".svh",
+                ".f",
+                ".vhd",
+                ".vhdl",
+                ".scala",
+                ".py",
+                ".bsv",
+            } or any(out_path.samefile(f) for f in protected):
                 raise OSError(f"拒绝覆盖源码或文件列表：{out_path}")
         with tempfile.TemporaryDirectory(dir=out_path.parent) as tmp:
             staged = Path(tmp) / "result"

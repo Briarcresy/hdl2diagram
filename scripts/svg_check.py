@@ -4,10 +4,13 @@ import argparse
 import itertools
 import json
 import math
-import os
 from pathlib import Path
 import re
-import shutil
+
+if __package__:
+    from .hdl2diagram import platform_tools as tools
+else:
+    from hdl2diagram import platform_tools as tools
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
@@ -154,8 +157,20 @@ def num(value, default=None):
 
 
 BG_PROPERTIES = {
-    "fill", "fill-opacity", "opacity", "display", "visibility", "transform",
-    "clip-path", "mask", "x", "y", "width", "height", "rx", "ry",
+    "fill",
+    "fill-opacity",
+    "opacity",
+    "display",
+    "visibility",
+    "transform",
+    "clip-path",
+    "mask",
+    "x",
+    "y",
+    "width",
+    "height",
+    "rx",
+    "ry",
 }
 
 
@@ -195,7 +210,8 @@ def matches_background(tokens, path):
         start = 0 if not i else min(positions) + 1
         direct = i and tokens[i - 1] == ">"
         positions = {
-            j for j in range(start, len(path))
+            j
+            for j in range(start, len(path))
             if (not direct or j - 1 in positions)
             and all(key in path[j] for key in tokens[i])
         }
@@ -249,32 +265,41 @@ def background(root):
         path = (*path, keys)
         props = {**inherited, **el.attrib}
         important = {}
-        styles = [values for _, tokens, values in rules if matches_background(tokens, path)]
+        styles = [
+            values for _, tokens, values in rules if matches_background(tokens, path)
+        ]
         styles.append(declarations(el.get("style", "")))
         for values in styles:
             for name, value, priority in values:
                 target = important if priority else props
                 target[name] = value
         props.update(important)
-        if props.get("display") == "none" or tag not in ("svg", "g") and props.get("visibility") in (
-            "hidden",
-            "collapse",
+        if (
+            props.get("display") == "none"
+            or tag not in ("svg", "g")
+            and props.get("visibility")
+            in (
+                "hidden",
+                "collapse",
+            )
         ):
             return None
-        if (
-            any(
-                props.get(k, "none") != "none"
-                for k in ("transform", "clip-path", "mask")
-            )
-            or not opaque(props.get("opacity", "1"))
-        ):
+        if any(
+            props.get(k, "none") != "none" for k in ("transform", "clip-path", "mask")
+        ) or not opaque(props.get("opacity", "1")):
             raise ValueError(
                 "无法确认纯白背景，请将不透明白底矩形置于根节点下，避免变换或裁剪"
             )
         if tag in ("g", "svg"):
             for child in el:
                 result = visit(
-                    child, {k: props[k] for k in ("fill", "fill-opacity", "visibility") if k in props}, path
+                    child,
+                    {
+                        k: props[k]
+                        for k in ("fill", "fill-opacity", "visibility")
+                        if k in props
+                    },
+                    path,
                 )
                 if result is not None:
                     return result
@@ -451,10 +476,13 @@ def canvas_paths(root, box):
             else:
                 return
         if tag in ("line", "path", "polyline", "polygon"):
-            yield el, [
-                [(x * sx + tx, y * sy + ty) for x, y in path]
-                for path in route_points(el)
-            ]
+            yield (
+                el,
+                [
+                    [(x * sx + tx, y * sy + ty) for x, y in path]
+                    for path in route_points(el)
+                ],
+            )
         for child in el:
             yield from visit(child, sx, sy, tx, ty)
 
@@ -521,7 +549,9 @@ def check_selectors(root, box, labels, descriptions, errors, warnings):
             leads.extend((pts[0], pts[-1]))
             for side, point in (("start", pts[0]), ("end", pts[-1])):
                 key = "marker-" + side
-                if "url(" in el.get(key, "") or re.search(key + r"\s*:\s*url\(", el.get("style", "")):
+                if "url(" in el.get(key, "") or re.search(
+                    key + r"\s*:\s*url\(", el.get("style", "")
+                ):
                     arrows.append(point)
     for el, pts, (kind, x, top, bottom) in bodies:
         owner = owners.get(el)
@@ -536,25 +566,39 @@ def check_selectors(root, box, labels, descriptions, errors, warnings):
             found.add(owner)
             declared = owner.get("data-symbol").lower()
             if declared != kind:
-                errors.append(f"{ident} 声明为 {declared.upper()}，长边方向却对应 {kind.upper()}")
+                errors.append(
+                    f"{ident} 声明为 {declared.upper()}，长边方向却对应 {kind.upper()}"
+                )
             attr = "data-inputs" if declared == "mux" else "data-outputs"
             count = owner.get(attr, "")
-            ports = {round(j, 5) for i, j in leads if abs(i - x) < 0.01 and top <= j <= bottom}
+            ports = {
+                round(j, 5)
+                for i, j in leads
+                if abs(i - x) < 0.01 and top <= j <= bottom
+            }
             if not re.fullmatch(r"[1-9][0-9]*", count) or count == "1":
                 errors.append(f"{ident} 的 {attr} 必须是至少为 2 的整数")
             elif count != str(len(ports)):
-                errors.append(f"{ident} 声明 {count} 路，长边实际检测到 {len(ports)} 个端点")
+                errors.append(
+                    f"{ident} 声明 {count} 路，长边实际检测到 {len(ports)} 个端点"
+                )
         for key, rect in labels.items():
             if overlaps_selector(pts, rect):
-                report.append(f"{ident} {kind.upper()} 内部须留白，发现文字 {descriptions[key]}")
+                report.append(
+                    f"{ident} {kind.upper()} 内部须留白，发现文字 {descriptions[key]}"
+                )
         for i, j in arrows:
             # 凸多边形内部点在所有有向边的同一侧，边界上的端口箭头合法。
-            cross = [(b - a) * (j - c) - (d - c) * (i - a)
-                     for (a, c), (b, d) in zip(pts, pts[1:] + pts[:1])]
+            cross = [
+                (b - a) * (j - c) - (d - c) * (i - a)
+                for (a, c), (b, d) in zip(pts, pts[1:] + pts[:1])
+            ]
             if min(cross) > 1e-6 or max(cross) < -1e-6:
                 report.append(f"{ident} {kind.upper()} 内部有箭头，请移至轮廓外")
     for owner in set(owners.values()) - found:
-        warnings.append(f"{owner.get('id') or owner.get('data-symbol')} 无法识别选择器轮廓或变换，请核查")
+        warnings.append(
+            f"{owner.get('id') or owner.get('data-symbol')} 无法识别选择器轮廓或变换，请核查"
+        )
 
 
 def luminance(color):
@@ -734,9 +778,43 @@ def check_routes(root, box, bounds, labels, descriptions, warnings):
                     break
 
 
+def approximate(root, box, warnings):
+    import unicodedata
+
+    x0, y0, w, h = box
+
+    def visit(el, size=16, anchor="start"):
+        if el.get("transform") or local(el.tag) in ("defs", "symbol", "marker"):
+            return
+        size = num(el.get("font-size"), size)
+        anchor = el.get("text-anchor", anchor)
+        x, y = num(el.get("x"), 0), num(el.get("y"), 0)
+        if local(el.tag) == "text" and not len(el):
+            width = size * sum(
+                1 if unicodedata.east_asian_width(c) in "WF" else 0.55
+                for c in el.text or ""
+            )
+            x -= width * {"middle": 0.5, "end": 1}.get(anchor, 0)
+            y -= 0.85 * size
+            height = size
+        elif local(el.tag) == "rect":
+            width, height = num(el.get("width"), 0), num(el.get("height"), 0)
+        else:
+            for child in el:
+                visit(child, size, anchor)
+            return
+        if min(x - x0, y - y0, x0 + w - x - width, y0 + h - y - height) < -2:
+            warnings.append(
+                f"粗估可能超出 viewBox：{el.get('id') or el.text or local(el.tag)}"
+            )
+
+    visit(root)
+
+
 def geometry(root, box, errors, warnings, info):
-    if not shutil.which("inkscape"):
-        info.append("未安装 Inkscape，跳过边界检查")
+    if not tools.executable("inkscape"):
+        info.append("未安装 Inkscape，仅粗估简单文本和矩形，未完成精确边界检查")
+        approximate(root, box, warnings)
         return
     _, _, w, h = box
     # 让查询坐标以画布左上角为原点，每个用户单位对应一个像素。
@@ -769,8 +847,8 @@ def geometry(root, box, errors, warnings, info):
         path = Path(tmp) / "check.svg"
         ET.ElementTree(root).write(path, encoding="utf-8")
         result = subprocess.run(
-            ["inkscape", "--query-all", path],
-            timeout=int(os.getenv("RTL2DIAGRAM_TIMEOUT", "180")),
+            [tools.executable("inkscape"), "--query-all", path],
+            timeout=tools.timeout(),
             capture_output=True,
             text=True,
         )
@@ -826,13 +904,41 @@ def geometry(root, box, errors, warnings, info):
             )
 
 
-def inspect(args, errors, warnings, info):
-    raw = args.svg.read_bytes()
+def safe_root(raw, errors=None):
+    export = errors is None
+    if export:
+        errors = []
     if re.search(rb"<!DOCTYPE|<\?xml-stylesheet", raw.replace(b"\0", b""), re.I):
         raise ValueError("不允许外部样式表或 DOCTYPE")
     root = ET.fromstring(raw)
     if local(root.tag) != "svg":
         raise ValueError("根节点必须为 svg")
+    for el in root.iter():
+        tag = local(el.tag)
+        if tag in (
+            "script",
+            "foreignobject",
+            "animate",
+            "set",
+            "animatetransform",
+            "animatemotion",
+        ) or (tag == "style" and unsafe("".join(el.itertext()))):
+            errors.append(f"不安全的 <{tag}>")
+        for attr, value in el.attrib.items():
+            name = local(attr)
+            if (
+                (name in ("href", "src", "base") and not value.strip().startswith("#"))
+                or name.startswith("on")
+                or unsafe(value)
+            ):
+                errors.append(f"不安全的属性: {name}={value[:80]}")
+    if export and errors:
+        raise ValueError(errors[0])
+    return root
+
+
+def inspect(args, errors, warnings, info):
+    root = safe_root(args.svg.read_bytes(), errors)
     box = viewbox(root)
     check_hard_rules(root, box, errors, warnings)
     ids = set()
@@ -843,16 +949,6 @@ def inspect(args, errors, warnings, info):
             if key in ids:
                 errors.append(f"重复 id: {key}")
             ids.add(key)
-        if tag == "script" or (tag == "style" and unsafe("".join(el.itertext()))):
-            errors.append(f"不安全的 <{tag}>")
-        for attr, value in el.attrib.items():
-            name = local(attr)
-            if (
-                (name in ("href", "src", "base") and not value.strip().startswith("#"))
-                or name.startswith("on")
-                or unsafe(value)
-            ):
-                errors.append(f"不安全的属性: {name}={value[:80]}")
         if tag in ("text", "tspan"):
             label = "".join(el.itertext())
             if args.english_only and CJK.search(label):

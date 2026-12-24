@@ -1,14 +1,17 @@
 """导出整页 PNG 和局部预览。裁剪以整页 PNG 左上角为原点，单位为像素。"""
 
 import argparse
-import os
 import tempfile
 from contextlib import ExitStack
 from pathlib import Path
 import struct
 import subprocess
 import sys
-import shutil
+
+if __package__:
+    from .hdl2diagram import platform_tools as tools
+else:
+    from hdl2diagram import platform_tools as tools
 
 try:
     from PIL import Image
@@ -17,11 +20,11 @@ except ImportError:
 
 
 def render(svg, out, dpi, area=None, width=None):
-    timeout = int(os.getenv("RTL2DIAGRAM_TIMEOUT", "180"))
+    timeout = tools.timeout()
     out.parent.mkdir(parents=True, exist_ok=True)
-    if shutil.which("inkscape"):
+    if tools.executable("inkscape"):
         cmd = [
-            "inkscape",
+            tools.executable("inkscape"),
             svg,
             "--export-type=png",
             f"--export-filename={out}",
@@ -32,14 +35,32 @@ def render(svg, out, dpi, area=None, width=None):
         else:
             cmd.append("--export-area-page")
         result = subprocess.run(cmd, timeout=timeout, capture_output=True, text=True)
-        if result.returncode and (area or not shutil.which("rsvg-convert")):
+        if result.returncode and (area or not tools.executable("rsvg-convert")):
             raise ValueError(result.stderr.strip() or "Inkscape 导出失败")
         if result.returncode:
             print("Inkscape 导出失败，尝试 rsvg-convert", file=sys.stderr)
     else:
         result = None
-    if result is None or result.returncode:
-        if area or not shutil.which("rsvg-convert"):
+    if result is None and not area and not tools.executable("rsvg-convert"):
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "hdl2diagram.browser",
+                str(svg.resolve()),
+                str(out.resolve()),
+                str(dpi),
+                str(width or 0),
+            ],
+            cwd=Path(__file__).resolve().parent,
+            timeout=timeout,
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode:
+            raise ValueError(result.stderr.strip() or "浏览器导出失败")
+    elif result is None or result.returncode:
+        if area or not tools.executable("rsvg-convert"):
             raise ValueError(
                 "整图需要 Inkscape 或 rsvg-convert，裁剪需要 Pillow 或 Inkscape"
             )
@@ -92,7 +113,7 @@ def export(args):
 def prepare(args, stage):
     if args.width is not None and args.width <= 0:
         raise ValueError("预览宽度必须为正")
-    if (args.crop or args.quadrants) and not (Image or shutil.which("inkscape")):
+    if (args.crop or args.quadrants) and not (Image or tools.executable("inkscape")):
         raise ValueError("局部裁剪需要 Pillow 或 Inkscape")
     if args.dpi <= 0 or args.svg.resolve() == args.output.resolve():
         raise ValueError("DPI 必须为正，输出路径须与输入不同")

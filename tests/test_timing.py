@@ -4,7 +4,7 @@ import shutil
 import unittest
 from test_structure import parse
 from parse_verilog import brief
-from rtl2diagram.rtl_timing import name_role, annotate_timing
+from hdl2diagram.rtl_timing import name_role, annotate_timing
 
 
 class TimingTests(unittest.TestCase):

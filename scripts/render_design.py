@@ -7,8 +7,8 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 
 if __package__:
-    from .rtl2diagram.design_layout import layout, lines, port_text, side, signal_kind
-    from .rtl2diagram.design_legend import (
+    from .hdl2diagram.design_layout import layout, lines, port_text, side, signal_kind
+    from .hdl2diagram.design_legend import (
         GROUPS,
         chinese_labels,
         MARKS,
@@ -21,8 +21,8 @@ if __package__:
     )
     from .design_view import create_file, read_json
 else:
-    from rtl2diagram.design_layout import layout, lines, port_text, side, signal_kind
-    from rtl2diagram.design_legend import (
+    from hdl2diagram.design_layout import layout, lines, port_text, side, signal_kind
+    from hdl2diagram.design_legend import (
         GROUPS,
         chinese_labels,
         MARKS,

@@ -5,7 +5,9 @@ import json
 from pathlib import Path
 
 
-RTL_INPUTS = frozenset(".v .sv .vh .svh .inc .f .flist .vlt .mem .hex .mif".split())
+RTL_INPUTS = frozenset(
+    ".v .sv .scala .vhd .vhdl .bsv .py .vh .svh .inc .f .flist .vlt .mem .hex .mif".split()
+)
 
 
 def digest(data):
@@ -27,6 +29,13 @@ def snapshot_binding(raw, source_key, base):
         raw["parse_warnings"],
         raw["parser"],
     )
+    if "analysis_level" in raw:
+        build = key_for(
+            build,
+            raw["analysis_level"],
+            raw["capabilities"],
+            raw.get("semantic_sources"),
+        )
     return {"id": source_key, "base": base, "build": build}
 
 
@@ -50,10 +59,19 @@ def snapshot(root):
             raise ValueError(
                 f"快照应只含 RTL 及必要的编译输入，发现其他文件：{path.name}"
             )
+        if path.suffix.lower() == ".py":
+            from .hdl_static import is_hdl_python_file
+
+            if not is_hdl_python_file(path):
+                raise ValueError(f"快照中存在未识别为 HDL 的 Python 文件：{path.name}")
         name = path.relative_to(root).as_posix()
         data = path.read_bytes()
         files[name] = digest(data)
         lines[name] = len(data.splitlines())
-    if not any(Path(p).suffix.lower() in {".v", ".sv"} for p in files):
-        raise ValueError("请指定包含 .v 或 .sv 的独立 RTL 快照目录")
+    if not any(
+        Path(p).suffix.lower()
+        in {".v", ".sv", ".scala", ".vhd", ".vhdl", ".bsv", ".py"}
+        for p in files
+    ):
+        raise ValueError("请指定包含 HDL 源码的独立 RTL 快照目录")
     return key_for(files), lines

@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 
 from test_structure import parse
 from design_view import build_view
-from rtl2diagram.design_layout import layout
+from hdl2diagram.design_layout import layout
 from render_design import render
 from svg_check import inspect, local, route_points
 

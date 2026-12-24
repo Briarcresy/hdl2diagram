@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""rtl2diagram 脚本回归测试。在技能根目录运行：python3 tests/run_tests.py"""
+"""hdl2diagram 脚本回归测试。在技能根目录运行：python3 tests/run_tests.py"""
 
 import json
 import os
