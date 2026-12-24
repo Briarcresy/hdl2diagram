@@ -38,7 +38,7 @@ description: 根据 Verilog 或 SystemVerilog RTL 绘制中英文架构图，每
 
 ### 设计图：生成完整 IR
 
-用支持 `--json-only` 的 Verilator 生成[完整中间表示（Hardware IR）](references/arch_ir_schema.md#full)。工作文件放在临时目录，无需用户准备 JSON。
+用支持 `--json-only` 的 Verilator 生成[完整中间表示（Hardware IR）](references/hardware_ir.md#full)。工作文件放在临时目录，无需用户准备 JSON。
 
 ```sh
 RUN=$(mktemp -d)
@@ -47,7 +47,7 @@ python3 "$SKILL_DIR/scripts/parse_verilog.py" --top TOP -f files.f -o "$RUN/hard
 
 ### 展示图：按需提取摘要
 
-小模块可直接精读 RTL。多文件工程可借助[结构摘要](references/arch_ir_schema.md#fields)定位关键源码。以下两条命令任选其一。
+小模块可直接精读 RTL。多文件工程可借助[结构摘要](references/hardware_ir.md#fields)定位关键源码。以下两条命令任选其一。
 
 ```sh
 # 只画展示图，直接从 RTL 取摘要
@@ -56,7 +56,7 @@ python3 "$SKILL_DIR/scripts/parse_verilog.py" --brief --format md --top TOP -f f
 python3 "$SKILL_DIR/scripts/parse_verilog.py" --from-ir "$RUN/hardware.json" --brief --format md
 ```
 
-遇到诊断按[解析指南](references/arch_ir_schema.md#troubleshooting)补全配置。外部工具默认限时 180 秒，复杂工程可调整环境变量 `RTL2DIAGRAM_TIMEOUT`（秒）。
+遇到诊断按[解析指南](references/hardware_ir.md#troubleshooting)补全配置。外部工具默认限时 180 秒，复杂工程可调整环境变量 `RTL2DIAGRAM_TIMEOUT`（秒）。
 
 ## 2. 组织视图
 

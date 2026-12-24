@@ -8,9 +8,9 @@ from pathlib import Path
 import re
 
 if __package__:
-    from .rtl_expr import integer
+    from .rtl2diagram.rtl_expr import integer
 else:
-    from rtl_expr import integer
+    from rtl2diagram.rtl_expr import integer
 
 
 def read_json(path):

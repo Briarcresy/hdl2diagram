@@ -13,8 +13,8 @@ import xml.etree.ElementTree as ET
 
 if __package__:
     from . import svg_check
-    from .design_layout import port_text, signal_kind
-    from .design_legend import (
+    from .rtl2diagram.design_layout import port_text, signal_kind
+    from .rtl2diagram.design_legend import (
         GROUPS,
         chinese_labels,
         MARKS,
@@ -28,8 +28,8 @@ if __package__:
     from .design_view import build_view, read_json, resolve
 else:
     import svg_check
-    from design_layout import port_text, signal_kind
-    from design_legend import (
+    from rtl2diagram.design_layout import port_text, signal_kind
+    from rtl2diagram.design_legend import (
         GROUPS,
         chinese_labels,
         MARKS,

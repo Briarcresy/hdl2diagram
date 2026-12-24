@@ -11,8 +11,8 @@ import tempfile
 import unittest
 
 from test_structure import ROOT
-import architecture_ir
-from rtl_snapshot import snapshot
+from rtl2diagram import architecture_ir
+from rtl2diagram.rtl_snapshot import snapshot
 
 SCRIPTS = ROOT / "scripts"
 STAGES = ROOT / "tests/fixtures/structure/stages.sv"
@@ -36,7 +36,7 @@ def put(path, data):
 
 class ArchitectureTest(unittest.TestCase):
     def setUp(self):
-        self.view = example("architecture_ir")
+        self.view = example("architecture/architecture_ir")
         self.request = {"scope": "stages", "job": self.view["job"]}
         self.sources = {STAGES.name: len(STAGES.read_bytes().splitlines())}
 
@@ -168,7 +168,7 @@ class CollaborationTest(unittest.TestCase):
         )
         self.assertEqual(result["preferred_isolation"], "strict")
         packet = self.root / "one" / P / "architecture"
-        view = dict(example("architecture_ir"), job=result["job"])
+        view = dict(example("architecture/architecture_ir"), job=result["job"])
         put(packet / "out/architecture.json", view)
         self.call(
             "submit", "--packet", packet, "--agent", "worker", "--isolation", "worktree"
@@ -194,7 +194,7 @@ class CollaborationTest(unittest.TestCase):
         )
 
     def architecture(self, packet, **fields):
-        view = example("architecture_ir")
+        view = example("architecture/architecture_ir")
         view.update(job=read(packet / "in/request.json")["job"], **fields)
         put(packet / "out/architecture.json", view)
         return self.submit(packet)

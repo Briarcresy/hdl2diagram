@@ -37,8 +37,8 @@
 准备一对图时，输出目录必须尚不存在。仅将 `review/` 和相同的 RTL 交给评审者，评分后再打开 `key.json` 查看来源、文件摘要与检查结果。
 
 ```sh
-python3 tests/quality.py pair old/arch.svg new/arch.svg trial
-python3 tests/quality.py score trial/review/scores.csv
+python3 evals/quality.py pair old/arch.svg new/arch.svg trial
+python3 evals/quality.py score trial/review/scores.csv
 ```
 
 同一批图统一按 1000 像素宽审视。先说出主路径，再追踪一个边界条件。必要时回看原图局部。推荐每个案例独立生成三对，报告各维度差异、胜平负及失败次数。单对只用于发现问题，不能推断平均改进幅度。
@@ -76,7 +76,7 @@ python3 tests/quality.py score trial/review/scores.csv
 ## 历史成图基线
 
 ```sh
-python3 tests/quality.py audit path/to/figures/*.svg > audit.json
+python3 evals/quality.py audit path/to/figures/*.svg > audit.json
 ```
 
 静态错误或边界检查跳过时返回非零，警告单独保留。检查器版本、字体和 Inkscape 也要固定。警告数不能代替人工评分。
@@ -84,5 +84,5 @@ python3 tests/quality.py audit path/to/figures/*.svg > audit.json
 本地历史集 `comparison/visual/full/1` 中，三个档位各含有无技能两组，每组七张图。用本轮检查器复查 42 张，全部完成边界检查，16 张出现警告。历史组别和当前版本不同，仅用于观察检查器覆盖范围。复查命令适用于当前项目目录结构。
 
 ```sh
-python3 tests/quality.py audit ../comparison/visual/full/1/{low,high,ultra}_{base,skill}/*.svg
+python3 evals/quality.py audit ../comparison/visual/full/1/{low,high,ultra}_{base,skill}/*.svg
 ```

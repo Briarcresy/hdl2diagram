@@ -518,7 +518,7 @@ with tempfile.TemporaryDirectory() as directory:
         header + "A,4,4,4,4,4,4,否,已核对\nB,0,4,4,4,4,4,是,配置错误\n",
         encoding="utf-8",
     )
-    result = run("tests/quality.py", "score", scores)
+    result = run("evals/quality.py", "score", scores)
     grades = json.loads(result.stdout)
     check(
         "权重及重大错误独立记录",
@@ -529,11 +529,11 @@ with tempfile.TemporaryDirectory() as directory:
     scores.write_text(
         header + "A,5,4,4,4,4,4,否,越界\nB,1,1,1,1,1,1,否,测试\n", encoding="utf-8"
     )
-    check("拒绝越界评分", run("tests/quality.py", "score", scores).returncode != 0)
+    check("拒绝越界评分", run("evals/quality.py", "score", scores).returncode != 0)
     if shutil.which("inkscape"):
         pair = folder / "blind"
         result = run(
-            "tests/quality.py", "pair", FIX / "good.svg", FIX / "good.svg", pair
+            "evals/quality.py", "pair", FIX / "good.svg", FIX / "good.svg", pair
         )
         check(
             "评审文件与版本映射分开",
@@ -546,12 +546,12 @@ with tempfile.TemporaryDirectory() as directory:
         check(
             "禁止覆盖已有评审目录",
             run(
-                "tests/quality.py", "pair", FIX / "good.svg", FIX / "good.svg", pair
+                "evals/quality.py", "pair", FIX / "good.svg", FIX / "good.svg", pair
             ).returncode
             != 0,
         )
         result = run(
-            "tests/quality.py", "audit", FIX / "bad_hard_rules.svg", FIX / "good.svg"
+            "evals/quality.py", "audit", FIX / "bad_hard_rules.svg", FIX / "good.svg"
         )
         audit = json.loads(result.stdout)
         check(

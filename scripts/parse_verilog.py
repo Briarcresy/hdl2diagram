@@ -21,13 +21,13 @@ from pathlib import Path
 from typing import Any
 
 if __package__:
-    from .rtl_snapshot import snapshot_binding, require_inside, snapshot
-    from .rtl_timing import annotate_timing, name_role
-    from .rtl_expr import expression, local_logic, walk
+    from .rtl2diagram.rtl_snapshot import snapshot_binding, require_inside, snapshot
+    from .rtl2diagram.rtl_timing import annotate_timing, name_role
+    from .rtl2diagram.rtl_expr import expression, local_logic, walk
 else:
-    from rtl_snapshot import snapshot_binding, require_inside, snapshot
-    from rtl_timing import annotate_timing, name_role
-    from rtl_expr import expression, local_logic, walk
+    from rtl2diagram.rtl_snapshot import snapshot_binding, require_inside, snapshot
+    from rtl2diagram.rtl_timing import annotate_timing, name_role
+    from rtl2diagram.rtl_expr import expression, local_logic, walk
 
 HDL_EXTENSIONS = {".v", ".sv"}
 

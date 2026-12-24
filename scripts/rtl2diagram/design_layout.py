@@ -6,10 +6,7 @@ import math
 from statistics import mean
 import textwrap
 
-if __package__:
-    from .rtl_timing import name_role
-else:
-    from rtl_timing import name_role
+from .rtl_timing import name_role
 
 
 def signal_kind(pin):
