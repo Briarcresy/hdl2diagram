@@ -6,7 +6,7 @@
 `coordinator` 通过宿主委派四名独立 subagent，负责验收与交付。CLI 管理 task packet、版本和校验。实线表示任务依赖，各角色经 `coordinator` 交接；虚线表示 rework。
 
 ```mermaid
-%%{init: {'theme':'base','themeVariables':{'edgeLabelBackground':'#FFFFFF','lineColor':'#64748B'},'flowchart':{'nodeSpacing':56,'rankSpacing':48,'diagramPadding':12}}}%%
+%%{init: {'theme':'base','themeVariables':{'edgeLabelBackground':'#FFFFFF','lineColor':'#64748B'},'themeCSS':'.edgeLabel:has(.rework), .edgeLabel:has(.rework) * { background: transparent !important; }','flowchart':{'nodeSpacing':56,'rankSpacing':48,'diagramPadding':12}}}%%
 flowchart TD
     C(["coordinator<br/>明确需求与范围"]) --> T{{"CLI<br/>初始化协作任务"}}
     T -->|"HDL 与绘图要求"| A("architecture<br/>核实配置，提炼架构")
@@ -25,8 +25,8 @@ flowchart TD
     V -->|"Visual Report"| D
 
     D -->|"ready"| F(["按需导出 PNG<br/>核对版本并交付"])
-    D -.->|"revise: 排版/走线问题"| I
-    D -.->|"revise: 架构问题"| A
+    D -.->|"<span class='rework'>revise: 排版/走线问题</span>"| I
+    D -.->|"<span class='rework'>revise: 架构问题</span>"| A
 
     classDef agent fill:#FFEDD5,stroke:#EA8C35,stroke-width:1px,color:#7C2D12
     classDef main fill:#DBEAFE,stroke:#3B82F6,stroke-width:1px,color:#1E3A8A
@@ -63,7 +63,7 @@ flowchart TD
 ```sh
 S="$SKILL_DIR/scripts/cli.py"
 TEAM="$RUN/team"
-python3 "$S" collaboration init --rtl "$RTL" --team "$TEAM" \
+python3 "$S" team init --rtl "$RTL" --team "$TEAM" \
   --coordinator "$COORDINATOR_ID" --available-isolation "$LEVEL" \
   --goal "双栏论文通栏，突出读请求仲裁和响应返回" --packets "$RUN/round1"
 ```
@@ -80,9 +80,9 @@ python3 "$S" collaboration init --rtl "$RTL" --team "$TEAM" \
 逐份回收 `out/`，使用宿主确认的 ID 和实际隔离等级提交。`received` 仅表示已收件。每批提交后运行 `next`，为下一轮选择未使用的目录。
 
 ```sh
-python3 "$S" collaboration submit --team "$TEAM" --rtl "$RTL" \
+python3 "$S" team submit --team "$TEAM" --rtl "$RTL" \
   --agent "$WORKER_ID" --isolation "$ACTUAL" --packet "$RUN/round1/architecture"
-python3 "$S" collaboration next --team "$TEAM" --rtl "$RTL" --packets "$RUN/round2"
+python3 "$S" team next --team "$TEAM" --rtl "$RTL" --packets "$RUN/round2"
 ```
 
 <a id="work"></a>

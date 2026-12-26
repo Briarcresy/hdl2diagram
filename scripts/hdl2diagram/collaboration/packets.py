@@ -6,7 +6,7 @@ import shutil
 import tempfile
 
 from .guides import ROLES, reading
-from ..analysis.snapshot import digest, key_for
+from ..hdl.snapshot import digest, key_for
 
 from ..common.io import create_file, read_json
 

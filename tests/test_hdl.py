@@ -61,20 +61,20 @@ class HDL(unittest.TestCase):
         return path
 
     def raw(self, *args):
-        self.cmd("analysis parse", *args, "-o", "ir.json")
+        self.cmd("hdl parse", *args, "-o", "ir.json")
         return json.loads((self.folder / "ir.json").read_text(encoding="utf8"))
 
     def test_context_commands(self):
         name = "module.sv"
         self.raw("--backend", "static", self.write(name, SAMPLES[name][1]))
-        summary = self.cmd("analysis query", "ir.json", "--summary")
+        summary = self.cmd("hdl query", "ir.json", "--summary")
         self.assertEqual(json.loads(summary.stdout)["top"], "Top")
-        self.cmd("analysis query", "ir.json", "--trace", "a", success=False)
+        self.cmd("hdl query", "ir.json", "--trace", "a", success=False)
         guide = self.cmd(
-            "common guide", "--role", "architecture", "--topic", "abstraction"
+            "guide", "--role", "architecture", "--topic", "abstraction"
         )
         self.assertIn("abstraction.md#scope", guide.stdout)
-        self.assertNotIn("architecture_ir.md", guide.stdout)
+        self.assertNotIn("ir.md", guide.stdout)
         self.assertEqual(guide.stdout.count("【references/"), 1)
 
     def test_static_languages(self):
@@ -89,7 +89,7 @@ class HDL(unittest.TestCase):
                 self.assertIn(
                     "静态",
                     self.cmd(
-                        "analysis parse",
+                        "hdl parse",
                         "--from-ir",
                         "ir.json",
                         "--brief",
@@ -98,14 +98,14 @@ class HDL(unittest.TestCase):
                     ).stdout,
                 )
                 self.cmd(
-                    "analysis parse", "--backend", "static", f, "-o", f, success=False
+                    "hdl parse", "--backend", "static", f, "-o", f, success=False
                 )
                 self.assertEqual(f.read_text(encoding="utf8"), src)
 
     def test_snapshot(self):
         f = self.write("top.scala", SAMPLES["counter.scala"][1])
         self.cmd(
-            "analysis parse", f, "--snapshot-root", self.folder, "-o", "../raw.json"
+            "hdl parse", f, "--snapshot-root", self.folder, "-o", "../raw.json"
         )
         self.assertIn(
             "snapshot",
@@ -114,8 +114,8 @@ class HDL(unittest.TestCase):
 
     def test_config(self):
         f = self.write("t.sv", SAMPLES["module.sv"][1])
-        self.cmd("analysis parse", "--backend", "static", "-DX", f, success=False)
-        self.cmd("analysis parse", "--verilator", "missing-tool", f, success=False)
+        self.cmd("hdl parse", "--backend", "static", "-DX", f, success=False)
+        self.cmd("hdl parse", "--verilator", "missing-tool", f, success=False)
 
     @unittest.skipUnless(find_spec("pyslang"), "缺少 pyslang")
     def test_slang(self):
@@ -138,7 +138,7 @@ endmodule""",
         self.assertTrue(raw["capabilities"]["elaborated"])
         self.assertEqual(resolve(raw, "Top.lane[0].u"), "Top.lane[0].u")
         self.write("broken.sv", "module Bad; Missing u(); endmodule")
-        self.cmd("analysis parse", "--backend", "pyslang", "broken.sv", success=False)
+        self.cmd("hdl parse", "--backend", "pyslang", "broken.sv", success=False)
 
     @unittest.skipUnless(find_spec("pyslang"), "缺少 pyslang")
     def test_filelist(self):
@@ -161,7 +161,7 @@ endmodule""",
 
     @unittest.skipUnless(os.getenv("HDL2DIAGRAM_TEST_BROWSER"), "按需验证真实浏览器")
     def test_browser(self):
-        from hdl2diagram.visualization.browser import render_browser
+        from hdl2diagram.svg.browser import render_browser
         import struct
 
         out = self.folder / "结果.png"
@@ -192,7 +192,7 @@ endmodule""",
         svg = (ROOT / "tests/fixtures/good.svg").read_text(encoding="utf8")
         for lang in ("zh", "en"):
             self.write("T." + lang + ".svg", svg)
-        self.cmd("collaboration deliver", "T", success=False)
+        self.cmd("team deliver", "T", success=False)
         self.assertFalse(list(self.folder.glob("*.png")))
 
     @unittest.skipUnless(
@@ -209,6 +209,6 @@ endmodule""",
             "Top.zh.svg", svg.replace("Fetch", "取指").replace("Execute", "执行")
         )
         self.write("Top.en.svg", svg)
-        self.cmd("collaboration deliver", "Top")
+        self.cmd("team deliver", "Top")
         for lang in ("zh", "en"):
             self.assertTrue((self.folder / f"Top.{lang}.png").is_file())

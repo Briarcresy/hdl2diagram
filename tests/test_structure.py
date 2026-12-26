@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from hdl2diagram.analysis.verilator import build_ir_raw  # noqa: E402
+from hdl2diagram.hdl.verilator import build_ir_raw  # noqa: E402
 
 
 def parse(name, defines=()):

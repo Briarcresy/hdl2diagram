@@ -137,7 +137,7 @@
 - 优先遵守用户指定的版式与风格；未指定时按[配色](#color)、[图元](#hierarchy)与[排版](#type)规范执行，用[简洁架构术语](../architecture/abstraction.md#cases)标明功能，用图形表达结构。关键连线建议在绘制时同步加上 [bbox check 属性](#geometry)。
 - 图面保留功能名、规格与关键通路，省略 testbench 激励、波形、伪代码和说明段落。除非用户明确要求，不显示 RTL 实例名、内部信号名、宏名或路径。
 - 声明 SVG 命名空间，宽高与 `viewBox` 同比例。首个可见元素为铺满画布的纯白 `<rect>`。文字可编辑，多行用 `<tspan>`，ID 全局唯一。禁用 DOCTYPE、filter、foreignObject、HTML、脚本及外部依赖。
-- 每版运行 `validation svg` 并[渲染复核](#review)。检查主路径、反馈和端口，修正遮挡与裁切。按目标尺寸检查字号和留白，放不下时先删冗余文字，不靠缩字硬塞。
+- 每版运行 `check svg` 并[渲染复核](#review)。检查主路径、反馈和端口，修正遮挡与裁切。按目标尺寸检查字号和留白，放不下时先删冗余文字，不靠缩字硬塞。
 - 比较器按[实际输出与选择端](symbols.md#comparator)选用对应图元。
 - **示例（SRAM Bank 表达）**：若 RTL 确认 SRAM 分多 Bank 且影响并行访问或仲裁，可并排画各 Bank 并标清访问路径与共享端口（Bank 较多时用代表单元 + 倍数）；仅需交代总容量时合为一个 SRAM 框并标 Bank 数。**禁止**仅凭读写端口数臆断 Bank 数。
 
@@ -159,8 +159,8 @@ for lang in zh en; do
   base="TOP.$lang"
   flag=""
   if [ "$lang" = en ]; then flag=--english-only; fi
-  python3 "$SKILL_DIR/scripts/cli.py" validation svg --svg "$base.svg" $flag --warn-instance-names --bbox-check --strict || exit 1
-  python3 "$SKILL_DIR/scripts/cli.py" visualization export --svg "$base.svg" -o "$base.png" --dpi 200 --quadrants "$RUN/crops-$lang" || exit 1
+  python3 "$SKILL_DIR/scripts/cli.py" check svg --svg "$base.svg" $flag --warn-instance-names --bbox-check --strict || exit 1
+  python3 "$SKILL_DIR/scripts/cli.py" svg export --svg "$base.svg" -o "$base.png" --dpi 200 --quadrants "$RUN/crops-$lang" || exit 1
 done
 ```
 

@@ -3,20 +3,20 @@
 <a id="usage"></a>
 ## 提取符号与连接锚点
 
-- **必须**：动笔前先运行 `cli.py visualization symbols --list`。凡符号库已有匹配硬件语义和端口的图元，**必须直接提取并保留 `data-source="library"` 属性**，不得自行手绘同类图形替代。
+- **必须**：动笔前先运行 `cli.py svg symbols --list`。凡符号库已有匹配硬件语义和端口的图元，**必须直接提取并保留 `data-source="library"` 属性**，不得自行手绘同类图形替代。
 - **允许调整**：可按布局缩放尺寸、调整配色与端口方向。
 - **例外**：仅当符号库未收录或结构不适用时才组合或自绘，按实际功能决定形状，避免用相似图形暗示错误语义；自绘 MUX / DEMUX 必须遵守[选择器标注规则](#selector-check)。
 
 ```sh
-python3 "$SKILL_DIR/scripts/cli.py" visualization symbols --list
-python3 "$SKILL_DIR/scripts/cli.py" visualization symbols mux --inputs 3 --id result_select --info
-python3 "$SKILL_DIR/scripts/cli.py" visualization symbols "sync fifo" --x 120 --y 80 --scale 1.2 --id fifo_a --info
+python3 "$SKILL_DIR/scripts/cli.py" svg symbols --list
+python3 "$SKILL_DIR/scripts/cli.py" svg symbols mux --inputs 3 --id result_select --info
+python3 "$SKILL_DIR/scripts/cli.py" svg symbols "sync fifo" --x 120 --y 80 --scale 1.2 --id fifo_a --info
 ```
 
 用 Python 生成 SVG 时，将 `SKILL_DIR/scripts` 加入 `PYTHONPATH`，直接调用同一接口（每个实例分配唯一 `ident`）：
 
 ```python
-from hdl2diagram.visualization.symbols import symbol
+from hdl2diagram.svg.symbols import symbol
 
 mux = symbol("mux", x=120, y=80, scale=1.2, ident="select", inputs=3)
 fragment = mux.svg
@@ -69,16 +69,16 @@ MUX 与 DEMUX 梯形互为镜像：长边接多路，短边接单路，选择端
 **选择器标注与自动校验**：
 - 脚本自动在梯形轮廓写入 `data-symbol="mux" data-inputs="3"` 或 `data-symbol="demux" data-outputs="2"`（数字按实际路数）；自绘时把属性放在轮廓或仅含单个选择器的 `<g>` 上。
 - 多路端每条引线均须在长边起止；比例、端口名与功能说明放轮廓外。
-- `cli.py validation svg --bbox-check --strict` 按画布坐标校验左右边竖直、上下对称的梯形（`polygon` 或 `Z` 闭合线性 `path`，引线用直线/折线/线性 `path`），检查文字 bounding box、显式箭头锚点、独立三角形中心及长边不同端点数；未标注的疑似选择器会触发 warning，其他用途的相似梯形用真实 `data-symbol` 区分。
+- `cli.py check svg --bbox-check --strict` 按画布坐标校验左右边竖直、上下对称的梯形（`polygon` 或 `Z` 闭合线性 `path`，引线用直线/折线/线性 `path`），检查文字 bounding box、显式箭头锚点、独立三角形中心及长边不同端点数；未标注的疑似选择器会触发 warning，其他用途的相似梯形用真实 `data-symbol` 区分。
 - 支持 `translate`、`scale` 与无 rotation/skew 的 transform matrix；旋转、曲线、`<use>` 与 CSS 定义的箭头须目检。自动校验不验证选择极性或 RTL 绑定。
 
 ### MUX · 多路选择器
 
-多路输入接左侧；用 `cli.py visualization symbols mux --inputs N --info` 获取精确锚点。按真实选择极性连接，不在梯形内标输入编号；端口过密时加高梯形。
+多路输入接左侧；用 `cli.py svg symbols mux --inputs N --info` 获取精确锚点。按真实选择极性连接，不在梯形内标输入编号；端口过密时加高梯形。
 
 ### DEMUX · 分路器
 
-多路输出接右侧；用 `cli.py visualization symbols demux --outputs N --info` 获取精确锚点。
+多路输出接右侧；用 `cli.py svg symbols demux --outputs N --info` 获取精确锚点。
 
 ### Arbiter · 仲裁器
 

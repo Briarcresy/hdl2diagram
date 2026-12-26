@@ -25,8 +25,8 @@ class ReuseTests(unittest.TestCase):
                     [
                         sys.executable,
                         ROOT / "scripts/cli.py",
-                        "analysis",
-                        "verilog",
+                        "hdl",
+                        "parse",
                         "--from-ir",
                         f,
                         "--brief",

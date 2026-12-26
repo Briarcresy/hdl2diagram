@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""按阶段调用 hdl2diagram 工具，只加载本次命令的实现。"""
+"""调用 hdl2diagram 工具，只加载本次命令的实现。"""
 
 import argparse
 from importlib import import_module
@@ -7,28 +7,27 @@ from pathlib import Path
 import sys
 
 COMMANDS = {
-    "analysis": {
-        "parse": ("analysis.cli", "按配置解析多种 HDL"),
-        "verilog": ("analysis.cli", "使用 Verilator 解析 Verilog/SV"),
+    "hdl": {
+        "parse": ("hdl.cli", "按配置解析多种 HDL"),
         "query": ("ir.query", "按实例路径和线网查询 Hardware IR"),
     },
-    "visualization": {
-        "symbols": ("visualization.symbols", "提取 SVG 符号与锚点"),
-        "export": ("visualization.export", "导出 PNG"),
+    "svg": {
+        "symbols": ("svg.symbols", "提取 SVG 符号与锚点"),
+        "export": ("svg.export", "导出 PNG"),
     },
-    "validation": {
+    "check": {
         "svg": ("validation.svg_check", "检查 SVG 样式与几何布局"),
     },
-    "collaboration": {
+    "team": {
         "init": ("collaboration.workflow", "初始化任务"),
         "next": ("collaboration.workflow", "检查进度和返工要求"),
         "submit": ("collaboration.workflow", "回收角色产物"),
         "deliver": ("collaboration.delivery", "校验双语 SVG 并导出 PNG"),
     },
-    "common": {
-        "doctor": ("common.doctor", "检查本机依赖"),
-        "guide": ("collaboration.guides", "按角色或专题查阅指南"),
-    },
+}
+DIRECT = {
+    "doctor": ("common.doctor", "检查本机依赖"),
+    "guide": ("collaboration.guides", "按角色或专题查阅指南"),
 }
 
 
@@ -44,15 +43,18 @@ def main(argv=None):
         help="显示 Skill 版本号",
     )
     parser.add_argument(
-        "stage", choices=COMMANDS, help="选择阶段，追加 --help 查看子命令"
+        "command", choices=[*COMMANDS, *DIRECT], help="选择命令，追加 --help 查看用法"
     )
     if not args or args[0] in ("-h", "--help"):
         parser.print_help()
         return 0
-    stage = parser.parse_args(args[:1]).stage
-    commands = COMMANDS[stage]
+    group = parser.parse_args(args[:1]).command
+    if group in DIRECT:
+        module = import_module(f"{package}.{DIRECT[group][0]}")
+        return module.main(args[1:], prog=f"{program} {group}")
+    commands = COMMANDS[group]
     parser = argparse.ArgumentParser(
-        prog=f"{program} {stage}",
+        prog=f"{program} {group}",
         description="\n".join(f"{key:12} {info[1]}" for key, info in commands.items()),
         formatter_class=argparse.RawTextHelpFormatter,
     )
@@ -63,8 +65,6 @@ def main(argv=None):
     # 协作流程自己解析 init、next 和 submit，复用原有的子命令校验。
     consumed = 1 if name == "collaboration.workflow" else 2
     options = {"prog": " ".join([program, *args[:consumed]])}
-    if name == "analysis.cli":
-        options["legacy"] = command == "verilog"
     return module.main(args[consumed:], **options)
 
 

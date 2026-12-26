@@ -64,11 +64,11 @@
   - 引导线会穿越其他单元时：改用相同短角标（如 `(b)`）对应两处；跨面板同一接口可重复标注名称与方向，避免跨栏长线。
 - **复核**：遮住 subtitle 后缩小查看，确认能从总览定位被展开单元，且不会把引导线误读为电气连接；若共享缓存被错画进每个核心，回到上层修正归属。
 
-看完[全部参考图](../visualization/examples.md)后，如需比较具体版面可按问题回看对应范例；端口与回路安排见[布线指南](../visualization/routing.md#ports)。
+看完[全部参考图](../illustration/examples.md)后，如需比较具体版面可按问题回看对应范例；端口与回路安排见[布线指南](../illustration/routing.md#ports)。
 
 <a id="composition"></a>
 ## 确定构图
 
 1. **突出主路径**：把最多空间留给核心机制，先落位输入、关键决策点与输出，按[真实拓扑](../architecture/patterns.md#layout)定布局。
-2. **分配详略**：先画通主路径，外围只交代接口与归属；把局部空间留给解释主题必需的机制（如 forwarding 接入哪个 MUX、多请求如何共享端口）。先试排总览与 zoom-in 面板，难以安排多路径或多层级时回看[参考图](../visualization/examples.md)。
-3. **预留回路**：先按[接口语义](../visualization/routing.md#protocols)决定哪些信号合并成通道，再[安排端口](../visualization/routing.md#ports)，提前为响应、bypass、反压与 wire label 留通道。纯位重排（拼接、截取、扩展、固定移位）优先[在线上标注](../visualization/routing.md#bit-operations)。
+2. **分配详略**：先画通主路径，外围只交代接口与归属；把局部空间留给解释主题必需的机制（如 forwarding 接入哪个 MUX、多请求如何共享端口）。先试排总览与 zoom-in 面板，难以安排多路径或多层级时回看[参考图](../illustration/examples.md)。
+3. **预留回路**：先按[接口语义](../illustration/routing.md#protocols)决定哪些信号合并成通道，再[安排端口](../illustration/routing.md#ports)，提前为响应、bypass、反压与 wire label 留通道。纯位重排（拼接、截取、扩展、固定移位）优先[在线上标注](../illustration/routing.md#bit-operations)。

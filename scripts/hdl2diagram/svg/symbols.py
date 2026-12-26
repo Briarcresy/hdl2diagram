@@ -2,9 +2,9 @@
 """按名称从 assets/symbols/ 提取硬件符号的 SVG 片段。
 
 示例：
-  python3 scripts/cli.py visualization symbols --list
-  python3 scripts/cli.py visualization symbols mux --inputs 2 --x 120 --y 80 --scale 1.5 --color "#2f5d8a" --id mux_sel
-  python3 scripts/cli.py visualization symbols fifo --info      # 附带该符号的尺寸与端口坐标说明
+  python3 scripts/cli.py svg symbols --list
+  python3 scripts/cli.py svg symbols mux --inputs 2 --x 120 --y 80 --scale 1.5 --color "#2f5d8a" --id mux_sel
+  python3 scripts/cli.py svg symbols fifo --info      # 附带该符号的尺寸与端口坐标说明
 """
 
 from dataclasses import dataclass

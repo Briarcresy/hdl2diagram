@@ -12,7 +12,7 @@ S = Path(__file__).resolve().parents[1] / "scripts"
 
 
 sys.path.insert(0, str(S))
-from hdl2diagram.visualization.symbols import symbol as make_symbol, load  # noqa: E402
+from hdl2diagram.svg.symbols import symbol as make_symbol, load  # noqa: E402
 
 
 def symbol(name="mux", n=2):
@@ -21,7 +21,7 @@ def symbol(name="mux", n=2):
         [
             sys.executable,
             S / "cli.py",
-            "visualization",
+            "svg",
             "symbols",
             name,
             option,
@@ -85,7 +85,7 @@ class SelectorTests(unittest.TestCase):
                 [
                     sys.executable,
                     S / "cli.py",
-                    "validation",
+                    "check",
                     "svg",
                     "--svg",
                     path,

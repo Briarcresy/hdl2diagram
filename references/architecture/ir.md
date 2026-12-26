@@ -34,9 +34,9 @@ Multi-Agent 协作时，`architecture` 按[抽象原则](abstraction.md#scope)�
 <a id="fields"></a>
 ## 从源码到 Architecture IR
 
-先核对顶层模块、编译输入、宏、参数和生效的 `generate` 分支。小工程直接精读 `project/`；大工程可在私有临时目录按需[解析 HDL](../analysis/hdl_frontends.md#options) 或[查询 Hardware IR](../analysis/hardware_ir.md#query)（如果 `in/hardware.json` 已存在就直接复用）。Hardware Summary 只用来定位源码，关键行为必须回到源码核实。
+先核对顶层模块、编译输入、宏、参数和生效的 `generate` 分支。小工程直接精读 `project/`；大工程可在私有临时目录按需[解析 HDL](../hdl/frontends.md#options) 或[查询 Hardware IR](../hdl/hardware_ir.md#query)（如果 `in/hardware.json` 已存在就直接复用）。Hardware Summary 只用来定位源码，关键行为必须回到源码核实。
 
-需要生成完整 Hardware IR 时，在 `project/` 下运行 `python3 "$SKILL_DIR/scripts/cli.py" analysis parse --snapshot-root . --top TOP -f files.f -o "$TMP/hardware.json"`（替换实际顶层和 filelist，`TMP` 放在快照外的私有临时目录）。
+需要生成完整 Hardware IR 时，在 `project/` 下运行 `python3 "$SKILL_DIR/scripts/cli.py" hdl parse --snapshot-root . --top TOP -f files.f -o "$TMP/hardware.json"`（替换实际顶层和 filelist，`TMP` 放在快照外的私有临时目录）。
 
 按目标阅读尺寸提炼主路径、资源归属、共享条件、暂存与反馈。默认采用“总览 + zoom-in 局部放大”，只有当设计仅有一个有效层级或放大没有新增信息时才用单幅图；具体布局留给 `illustration`。最终提交一份符合[示例格式](#example)的 `out/architecture.json`（版本 `architecture/1`），供中英文两版共用。
 

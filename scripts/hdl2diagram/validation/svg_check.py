@@ -44,7 +44,7 @@ def inspect(args, errors, warnings, info):
         tag = local(el.tag)
         if el.get("data-source") == "library":
             if library_names is None:
-                from ..visualization.symbols import load
+                from ..svg.symbols import load
 
                 library_names = {name for _, name, *_ in load()}
             if el.get("data-library-symbol") not in library_names:

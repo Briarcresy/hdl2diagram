@@ -67,7 +67,7 @@ def deliver(args):
                 raise ValueError(f"已有输出：{out}")
             strict = ["--strict"] if args.strict else []
             run(
-                "validation",
+                "check",
                 "svg",
                 "--svg",
                 svg,
@@ -81,7 +81,7 @@ def deliver(args):
         check_languages(paths)
         for svg, stage, out in jobs:
             run(
-                "visualization",
+                "svg",
                 "export",
                 "--svg",
                 svg,

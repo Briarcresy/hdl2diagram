@@ -3,10 +3,10 @@
 <a id="backends"></a>
 ## 多 HDL 解析后端
 
-`cli.py analysis parse --backend auto` 按输入文件类型自动选择后端：
+`cli.py hdl parse --backend auto` 按输入文件类型自动选择后端：
 - Verilog/SV 优先用 Verilator，其次用 pyslang 11；两者均不可用时回退静态分析。
 - 编译报错时**必须**保留诊断并核实配置，**禁止**改用静态结果掩盖编译错误。
-- 可用 `--backend verilator`、`--backend pyslang` 或 `--backend static` 固定后端；沿用原有 Verilator 专用参数可用 `cli.py analysis verilog`。
+- 可用 `--backend verilator`、`--backend pyslang` 或 `--backend static` 固定后端。
 
 | 输入与分析级别 | 可核实内容 | 使用边界 |
 |---|---|---|
@@ -15,7 +15,7 @@
 | VHDL、Scala HDL、Python HDL、BSV，`semantic` | entity/实例、Bundle 与流接口、子模块、rule 与 method 等源码线索 | VHDL binding、循环展开次数、Python 信号方向、BSV 调度均须读源码核实 |
 
 - 后两类保留静态 v2.0 结构（`capabilities.elaborated=false`）。检查 `analysis_level`、`parser.backend`、`capabilities` 与 `parse_warnings`，**禁止**把静态结构、未解析绑定或未完成校验标为已核实。
-- 原始 HDL 与同一配置生成的 RTL 可同时传入，例如 `python3 scripts/cli.py analysis parse src/Top.scala generated/Top.sv --top Top -o hardware.json`：
+- 原始 HDL 与同一配置生成的 RTL 可同时传入，例如 `python3 scripts/cli.py hdl parse src/Top.scala generated/Top.sv --top Top -o hardware.json`：
   - `--top` 指定生成后的顶层模块；elaborated 结果决定实例与连线，`semantic_sources` 单独记录源码线索。
   - 结合生成配置、源码位置与编译器映射核对对应关系，不能仅凭同名认定等价。
   - 若目录混有 testbench、不同配置或无关语言，请显式列出文件。静态分析**禁止**执行用户的 Python、Scala 或构建脚本。
@@ -26,7 +26,7 @@
 在用户工程目录调用，`SKILL_DIR` 指向技能根目录。
 
 ```sh
-python3 "$SKILL_DIR/scripts/cli.py" analysis parse [--top TOP] [-I DIR]... [-D MACRO]... [-f FILELIST]... [--snapshot-root DIR] [--brief] [--format json|md] [-o OUT] [INPUT...]
+python3 "$SKILL_DIR/scripts/cli.py" hdl parse [--top TOP] [-I DIR]... [-D MACRO]... [-f FILELIST]... [--snapshot-root DIR] [--brief] [--format json|md] [-o OUT] [INPUT...]
 ```
 
 源码按传入顺序读取，`-f` 在原位置展开。filelist 内支持带引号路径及嵌套 `-f` / `-F`（相对路径以所在 filelist 为准）。支持 `-I inc`、`-D WIDTH=4` 及其紧凑写法，宏与 include 目录对本次调用全局生效。遇到不支持的选项按行号核对构建脚本。仅扫描目录时会按 `package::member` 推断依赖顺序，无法可靠判断条件编译分支。
@@ -50,10 +50,10 @@ python3 "$SKILL_DIR/scripts/cli.py" analysis parse [--top TOP] [-I DIR]... [-D M
 
 ```sh
 # 以 Markdown 查看 SoC 结构摘要
-python3 "$SKILL_DIR/scripts/cli.py" analysis parse --top tinyriscv_soc_top -I path/to/tinyriscv/rtl/core --brief --format md path/to/tinyriscv/rtl
+python3 "$SKILL_DIR/scripts/cli.py" hdl parse --top tinyriscv_soc_top -I path/to/tinyriscv/rtl/core --brief --format md path/to/tinyriscv/rtl
 
 # 带 include 目录解析 SystemVerilog 子系统并输出 JSON 摘要
-python3 "$SKILL_DIR/scripts/cli.py" analysis parse --top spi_host_core -I path/to/occamy --brief --format json path/to/occamy
+python3 "$SKILL_DIR/scripts/cli.py" hdl parse --top spi_host_core -I path/to/occamy --brief --format json path/to/occamy
 ```
 
 
@@ -68,7 +68,7 @@ python3 "$SKILL_DIR/scripts/cli.py" analysis parse --top spi_host_core -I path/t
 
 ```sh
 RUN=$(mktemp -d)
-python3 "$SKILL_DIR/scripts/cli.py" analysis parse --top TOP -f files.f -o "$RUN/hardware.json"
+python3 "$SKILL_DIR/scripts/cli.py" hdl parse --top TOP -f files.f -o "$RUN/hardware.json"
 ```
 
 ### 按需提取 Hardware Summary
@@ -77,9 +77,9 @@ python3 "$SKILL_DIR/scripts/cli.py" analysis parse --top TOP -f files.f -o "$RUN
 
 ```sh
 # 直接从 RTL 生成摘要
-python3 "$SKILL_DIR/scripts/cli.py" analysis parse --brief --format md --top TOP -f files.f
+python3 "$SKILL_DIR/scripts/cli.py" hdl parse --brief --format md --top TOP -f files.f
 # 复用已有完整 Hardware IR
-python3 "$SKILL_DIR/scripts/cli.py" analysis parse --from-ir "$RUN/hardware.json" --brief --format md
+python3 "$SKILL_DIR/scripts/cli.py" hdl parse --from-ir "$RUN/hardware.json" --brief --format md
 ```
 
 遇到诊断按[排查表](hardware_ir.md#troubleshooting)补全编译配置。

@@ -16,7 +16,7 @@ from hdl2diagram.ir.query import query  # noqa: E402
 class Boundaries(unittest.TestCase):
     def test_imports(self):
         base = {"common", "ir"}
-        stages = {"analysis", "architecture", "visualization"}
+        stages = {"hdl", "svg"}
         allowed = {
             "common": set(),
             "ir": {"common"},

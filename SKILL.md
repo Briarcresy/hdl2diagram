@@ -9,25 +9,25 @@ description: 从 Verilog、SystemVerilog、VHDL、Chisel、SpinalHDL、Amaranth�
 
 ## 分工与协作
 
-CLI 入口为 `python3 "$SKILL_DIR/scripts/cli.py"`（`SKILL_DIR` 是本 Skill 根目录）。每个角色开工前，先跑 `common guide --role <role>` 读完必读说明，需要细节时再用 `--topic <topic>` 查专题。
+CLI 入口为 `python3 "$SKILL_DIR/scripts/cli.py"`（`SKILL_DIR` 是本 Skill 根目录）。每个角色开工前，先跑 `guide --role <role>` 读完必读说明，需要细节时再用 `--topic <topic>` 查专题。
 
 默认采用 Multi-Agent 模式：由 `coordinator` 按[协作指南](references/collaboration.md)调度 4 名独立 subagent，优先使用宿主支持的最高隔离级别：
 
-- `architecture`：核对源码与生效配置，按需调用 HDL 解析工具，产出 [Architecture IR](references/architecture/architecture_ir.md)。
+- `architecture`：核对源码与生效配置，按需调用 HDL 解析工具，产出 [Architecture IR](references/architecture/ir.md)。
 - `illustration`：基于 Architecture IR 构图并绘制 SVG。默认采用“总览 + zoom-in 局部放大”；只有当设计仅有一个有效层级，或放大后没有新信息时，才用单幅图。
 - `semantic` & `visual`：默认并行对同一版本做 blind review——`semantic` 对照源码查硬件语义，`visual` 实际渲染后查构图与可读性。
 
 如果你本身是被委派的 subagent，只管做好自己的 task packet，不要再往下派任务。如果当前环境无法委派，保留已有成果并说明缺了哪些角色、卡在哪一步，`coordinator` 不要亲自代劳。
 
-仅当用户明确要求 `single-agent` 时，才由单个 Agent 依次读取 `common guide --solo --role architecture` 和 `common guide --solo --role illustration`，自己完成分析、绘图和复核（无需 task packet、书面 IR 或独立审查报告）。
+仅当用户明确要求 `single-agent` 时，才由单个 Agent 依次读取 `guide --solo --role architecture` 和 `guide --solo --role illustration`，自己完成分析、绘图和复核（无需 task packet、书面 IR 或独立审查报告）。
 
 ## 成图底线
 
 - **不碰生成器、不猜细节**：禁止自行执行 Chisel/SpinalHDL 等生成器。没在源码里证实的硬件细节不要画，必要的假设单独写在图外说明。
-- **看参考、用标准符号**：动笔前必须逐张打开查看[全部参考图](references/visualization/examples.md)；符号库里有匹配的硬件图元时，直接[提取复用](references/visualization/symbols.md#usage)，不要手绘替代。
+- **看参考、用标准符号**：动笔前必须逐张打开查看[全部参考图](references/illustration/examples.md)；符号库里有匹配的硬件图元时，直接[提取复用](references/illustration/symbols.md#usage)，不要手绘替代。
 
 <a id="svg-rules"></a>
-- **SVG 与渲染验证**：按 [SVG 规范](references/visualization/visual_style.md#drawing)产出白底、文字可编辑的独立文件。每版都要跑自动校验并实际渲染，先看目标尺寸下的全图，再看高清局部。缺工具时查[环境指南](references/environment.md)，并在交付时如实说明跳过了哪些检查。
+- **SVG 与渲染验证**：按 [SVG 规范](references/illustration/style.md#drawing)产出白底、文字可编辑的独立文件。每版都要跑自动校验并实际渲染，先看目标尺寸下的全图，再看高清局部。缺工具时查[环境指南](references/environment.md)，并在交付时如实说明跳过了哪些检查。
 
 <a id="delivery"></a>
 ## 交付

@@ -4,7 +4,7 @@
 
 | 核心构图问题 | 参考范例 | 观察重点与迁移要点 |
 |---|---|---|
-| 整机、重复单元与内部机制如何逐级 zoom-in？ | [HybridDNN](../../assets/figures/hybriddnn_architecture.png) | 三栏依次展示系统顶层、计算模块与核心阵列，省略号表重复单元；用无箭头虚线衔接各栏，规格直接标在阵列旁，角落可留白。配色见[视觉指南](visual_style.md) |
+| 整机、重复单元与内部机制如何逐级 zoom-in？ | [HybridDNN](../../assets/figures/hybriddnn_architecture.png) | 三栏依次展示系统顶层、计算模块与核心阵列，省略号表重复单元；用无箭头虚线衔接各栏，规格直接标在阵列旁，角落可留白。配色见[视觉指南](style.md) |
 | 阵列与 Tile 内部机制如何补充对照？ | [Neural-PIM](../../assets/figures/neural_pim_architecture.png) | 左上阵列用省略号表重复，左下展开单个 Tile，右侧进一步解剖内部结构；每次 zoom-in 只聚焦一个对象，两侧复用同一短名或色标 |
 | 并行单元如何共享存储与带宽？ | [SCARF](../../assets/figures/scarf_architecture.png) | 上方置共享缓冲，下方并排展开计算域，以单条代表 lane、少量代表单元加真实倍数表达并行规模；只给需追踪的数据流着色，不必照搬原图密度 |
 | 数据流经哪些阶段、在何处暂存？ | [3DGS](../../assets/figures/3dgs_realtime_architecture.png) | 主路径横排，共享访存沿顶部展开，局部 SRAM 紧邻消费单元；共享总线与级间直传清晰分离，避免误读为每级都串行访存 |

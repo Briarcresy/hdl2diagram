@@ -2,7 +2,7 @@
 
 绘制架构图可先用 [Hardware Summary](#fields) 定位关键源码，核对实例绑定时查阅 [Hardware IR v2.1](#full)，遇到编译报错先看[常见排查](#troubleshooting)。
 
-前端选择与编译参数见[多 HDL 解析后端](hdl_frontends.md#backends)。
+前端选择与编译参数见[多 HDL 解析后端](frontends.md#backends)。
 
 <a id="fields"></a>
 ## 从 Hardware Summary 定位源码
@@ -19,7 +19,7 @@
 
 ### 示例：实例数量与有效配置
 
-以默认配置的 `axis_switch` 为例：摘要列出 8 个 `axis_register` 实例，但回查顶层参数与子模块 `generate` 分支可知，4 路输入端 `REG_TYPE=0` 为直通 bypass，仅 4 路输出端 `REG_TYPE=2` 例化了 skid buffer。因此图中只在输出侧画这 4 个缓冲。输入数据端口共 32 bit，对应 **4 路各 8 bit**；再继续核对选择与 grant 条件，才能确定[仲裁与 backpressure 路径](../visualization/routing.md#topologies)。
+以默认配置的 `axis_switch` 为例：摘要列出 8 个 `axis_register` 实例，但回查顶层参数与子模块 `generate` 分支可知，4 路输入端 `REG_TYPE=0` 为直通 bypass，仅 4 路输出端 `REG_TYPE=2` 例化了 skid buffer。因此图中只在输出侧画这 4 个缓冲。输入数据端口共 32 bit，对应 **4 路各 8 bit**；再继续核对选择与 grant 条件，才能确定[仲裁与 backpressure 路径](../illustration/routing.md#topologies)。
 
 ### Interface 成员与方向
 
@@ -67,11 +67,11 @@
 针对完整 `hardware.json` 按实例路径缩小范围，命令只读文件并向 stdout 输出 JSON：
 
 ```sh
-python3 "$S/cli.py" analysis query hardware.json --summary
-python3 "$S/cli.py" analysis query hardware.json --scope 'top.lane[0]'
-python3 "$S/cli.py" analysis query hardware.json --instances PE --scope top.core
-python3 "$S/cli.py" analysis query hardware.json --connections top.core --limit 10
-python3 "$S/cli.py" analysis query hardware.json --trace result --scope top.core
+python3 "$S/cli.py" hdl query hardware.json --summary
+python3 "$S/cli.py" hdl query hardware.json --scope 'top.lane[0]'
+python3 "$S/cli.py" hdl query hardware.json --instances PE --scope top.core
+python3 "$S/cli.py" hdl query hardware.json --connections top.core --limit 10
+python3 "$S/cli.py" hdl query hardware.json --trace result --scope top.core
 ```
 
 - `S` 指向 `SKILL_DIR/scripts`。

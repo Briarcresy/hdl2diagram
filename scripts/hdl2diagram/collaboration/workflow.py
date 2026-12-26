@@ -13,11 +13,11 @@ from ..ir import architecture as architecture_ir
 from ..validation.coverage import check_coverage
 from . import packets as team_packets
 from ..validation import svg_check
-from ..architecture.validate import validate
+from ..validation.architecture import validate
 from .delivery import check_languages
 from ..common.io import read_json
 from ..ir.scope import resolve
-from ..analysis.snapshot import snapshot_binding, digest, key_for, snapshot
+from ..hdl.snapshot import snapshot_binding, digest, key_for, snapshot
 from ..ir.hardware import compute_canonical_digest
 
 

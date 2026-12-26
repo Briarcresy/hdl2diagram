@@ -20,7 +20,7 @@ def digest(path):
 def inspect(path):
     cmd = [
         sys.executable,
-        SCRIPTS / "cli.py", "validation", "svg",
+        SCRIPTS / "cli.py", "check", "svg",
         "--svg",
         path,
         "--bbox-check",
@@ -48,7 +48,7 @@ def prepare(paths, out):
         subprocess.run(
             [
                 sys.executable,
-                SCRIPTS / "cli.py", "visualization", "export",
+                SCRIPTS / "cli.py", "svg", "export",
                 "--svg",
                 report["file"],
                 "-o",

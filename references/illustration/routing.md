@@ -47,7 +47,7 @@
 
 interface 角色只在所属端点有意义：沿同一成员核对发送端与接收端，区分数组下标与通道；遇到单端 interface 时查本地组合逻辑、宏与跨层映射。CDC 处保留同步器或 Async FIFO，不把两个时钟域合成同一流水级。
 
-线宽与配色见[视觉指南](visual_style.md#routing)，端点属性与自动检查见 [bbox check 说明](visual_style.md#geometry)。
+线宽与配色见[视觉指南](style.md#routing)，端点属性与自动检查见 [bbox check 说明](style.md#geometry)。
 
 <a id="bit-operations"></a>
 ## 位操作与 wire label

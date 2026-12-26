@@ -38,7 +38,7 @@ class PathTests(unittest.TestCase):
                 text=True,
             ).strip()
 
-        version = json.loads(cli("common", "doctor"))["hdl2diagram"]
+        version = json.loads(cli("doctor"))["hdl2diagram"]
         self.assertRegex(
             version, r"^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}(?:-rc\.[1-9]\d*)?$"
         )
@@ -49,10 +49,16 @@ class PathTests(unittest.TestCase):
         self.assertEqual([p.name for p in scripts.glob("*.py")], ["cli.py"])
         for command in (
             "unknown",
-            "analysis missing",
+            "analysis parse",
+            "hdl verilog",
+            "common guide",
+            "collaboration next",
+            "visualization export",
+            "validation svg",
+            "hdl missing",
             "organization book --view x -o y",
-            "visualization book --ir x -o y",
-            "validation book --ir x -o y",
+            "svg book --ir x -o y",
+            "check book --ir x -o y",
         ):
             with self.subTest(command=command):
                 result = subprocess.run(
@@ -68,21 +74,20 @@ class PathTests(unittest.TestCase):
             skill = Path(tmp) / "hdl2diagram"
             skill.symlink_to(ROOT, target_is_directory=True)
             for name in [
-                "analysis parse",
-                "analysis verilog",
-                "analysis query",
-                "visualization symbols",
-                "visualization export",
-                "validation svg",
-                "collaboration deliver",
-                "common doctor",
-                "common guide",
-                "collaboration init",
-                "collaboration next",
-                "collaboration submit",
+                "hdl parse",
+                "hdl query",
+                "svg symbols",
+                "svg export",
+                "check svg",
+                "team deliver",
+                "doctor",
+                "guide",
+                "team init",
+                "team next",
+                "team submit",
             ]:
                 with self.subTest(name=name):
-                    args = ["alu"] if name == "visualization symbols" else ["--help"]
+                    args = ["alu"] if name == "svg symbols" else ["--help"]
                     result = subprocess.run(
                         [
                             sys.executable,
@@ -95,5 +100,5 @@ class PathTests(unittest.TestCase):
                         text=True,
                     )
                     self.assertEqual(result.returncode, 0, result.stderr)
-                    if name == "visualization symbols":
+                    if name == "svg symbols":
                         self.assertIn(">ALU<", result.stdout)

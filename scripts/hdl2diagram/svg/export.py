@@ -43,7 +43,7 @@ def render(svg, out, dpi, area=None, width=None):
             [
                 sys.executable,
                 "-m",
-                "hdl2diagram.visualization.browser",
+                "hdl2diagram.svg.browser",
                 str(svg.resolve()),
                 str(out.resolve()),
                 str(dpi),
