@@ -38,9 +38,17 @@ def validate_schema(view, request, sources):
     """检查交接字段并按 ID 建立单元和连线索引。"""
     if view.get("version") != "architecture/1":
         raise ValueError("需要 architecture/1 版 Architecture IR")
-    for key in ("job", "scope"):
-        if view.get(key) != request[key]:
-            raise ValueError(f"Architecture IR 的 {key} 与任务不符")
+    if view.get("job") != request["job"]:
+        raise ValueError("Architecture IR 的 job 与任务不符")
+    scope = required_text(view, "scope")
+    if request["scope"] is not None and scope != request["scope"]:
+        raise ValueError("Architecture IR 的 scope 与任务不符")
+    if request["scope"] is None and "." in scope:
+        raise ValueError("默认绘制顶层，子层级请在初始化时指定 --scope")
+    if request["config"] is None:
+        required_text(view, "config")
+    elif "config" in view and view["config"] != request["config"]:
+        raise ValueError("配置与任务不符，变更配置须重新初始化")
     required_text(view, "focus")
     for key in ("normal", "corner"):
         required_text(view["checks"], key)

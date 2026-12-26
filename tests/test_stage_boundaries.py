@@ -57,21 +57,39 @@ class Boundaries(unittest.TestCase):
     def test_reading_list(self):
         for ref in guides.TOPICS.values():
             self.assertTrue(guides.section(ref).startswith("#"), ref)
+        self.assertEqual(
+            set(guides.ROLES),
+            {"coordinator", "architecture", "illustration", "semantic", "visual"},
+        )
         for role in guides.ROLES:
             plan = guides.reading(role)
             self.assertTrue(plan["read_first"])
-            if role in ("analysis", "coordinator"):
+            self.assertEqual(plan["stage"], role)
+            self.assertTrue(
+                set(plan["read_first"]).isdisjoint(plan["read_on_demand"].values())
+            )
+            if role == "coordinator":
                 continue
             task = packets.local_task(
                 "job", dict(role=role, inputs=[], output="test.json")
             )
             for field, value in plan.items():
                 self.assertEqual(task[field], value)
+        first = guides.reading("architecture")["read_first"]
+        for topic in ("frontends", "architecture"):
+            self.assertIn(guides.TOPICS[topic], first)
+        self.assertNotIn(
+            "flowchart",
+            "".join(
+                guides.section(ref)
+                for ref in guides.reading("coordinator")["read_first"]
+            ),
+        )
         for solo in (True, False):
             first = guides.reading("illustration", solo)["read_first"]
             for topic in ("examples", "symbol-use", "ports", "zoom"):
                 self.assertIn(guides.TOPICS[topic], first)
-        for role in ("analysis", "architecture", "illustration"):
+        for role in ("architecture", "illustration"):
             for ref in guides.reading(role, True)["read_first"]:
                 self.assertNotIn("collaboration.md", ref)
 
@@ -79,7 +97,7 @@ class Boundaries(unittest.TestCase):
         text = guides.section(guides.TOPICS["drawing"])
         self.assertNotIn('<a id="review">', text)
         self.assertNotIn(
-            "cli.py collaboration", guides.section(guides.TOPICS["analysis"])
+            "cli.py collaboration", guides.section(guides.TOPICS["frontends"])
         )
 
 

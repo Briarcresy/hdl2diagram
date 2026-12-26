@@ -92,7 +92,7 @@
 <a id="geometry"></a>
 ## 为 bbox check 提供辅助属性
 
-遵守 [SVG 硬性规范](../../SKILL.md#svg-rules)。以下 `data-*` 属性仅辅助自动校验，按需标注（优先覆盖反馈端点、密集模块与易出框的长标签）：
+遵守 [SVG 硬性规范](#drawing)。以下 `data-*` 属性仅辅助自动校验，按需标注（优先覆盖反馈端点、密集模块与易出框的长标签）：
 
 ```svg
 <rect id="src" data-role="module" x="10" y="10" width="80" height="40" fill="#DCEAF4"/>
@@ -135,7 +135,9 @@
 ## 绘制 SVG
 
 - 优先遵守用户指定的版式与风格；未指定时按[配色](#color)、[图元](#hierarchy)与[排版](#type)规范执行，用[简洁架构术语](../architecture/abstraction.md#cases)标明功能，用图形表达结构。关键连线建议在绘制时同步加上 [bbox check 属性](#geometry)。
-- **动笔前必须完成**：逐张打开并查看[全部参考图](examples.md)，再按[符号库用法](symbols.md#usage)提取匹配图元。遵守 [SVG 硬性规范](../../SKILL.md#svg-rules)；除非用户明确要求，禁止在图面出现内部 RTL 名称。
+- 图面保留功能名、规格与关键通路，省略 testbench 激励、波形、伪代码和说明段落。除非用户明确要求，不显示 RTL 实例名、内部信号名、宏名或路径。
+- 声明 SVG 命名空间，宽高与 `viewBox` 同比例。首个可见元素为铺满画布的纯白 `<rect>`。文字可编辑，多行用 `<tspan>`，ID 全局唯一。禁用 DOCTYPE、filter、foreignObject、HTML、脚本及外部依赖。
+- 每版运行 `validation svg` 并[渲染复核](#review)。检查主路径、反馈和端口，修正遮挡与裁切。按目标尺寸检查字号和留白，放不下时先删冗余文字，不靠缩字硬塞。
 - 比较器按[实际输出与选择端](symbols.md#comparator)选用对应图元。
 - **示例（SRAM Bank 表达）**：若 RTL 确认 SRAM 分多 Bank 且影响并行访问或仲裁，可并排画各 Bank 并标清访问路径与共享端口（Bank 较多时用代表单元 + 倍数）；仅需交代总容量时合为一个 SRAM 框并标 Bank 数。**禁止**仅凭读写端口数臆断 Bank 数。
 

@@ -32,15 +32,17 @@ FAILURES = (
     RecursionError,
 )
 ISOLATION = ("strict", "worktree", "logical")
-STAGES = ("analysis", "view", "drawing")
+STAGES = ("inputs", "architecture", "illustration")
 REVIEWS = {"semantic": ("normal", "corner"), "visual": ("overview", "detail")}
 
 
 def init(args, source_key, sources):
-    if not args.coordinator or args.coordinator == args.agent:
-        raise ValueError("请提供协调者的真实 ID，并将解析委派给不同的子 Agent")
+    if not args.coordinator:
+        raise ValueError("请提供协调者的真实 ID")
     if not args.goal.strip():
         raise ValueError("请给出绘图目的与交付要求")
+    if args.top == "" or args.config == "":
+        raise ValueError("顶层和配置不能是空白字符串")
     if args.ir:
         if args.config:
             raise ValueError("使用完整 IR 时不能另行指定配置")
@@ -61,13 +63,13 @@ def init(args, source_key, sources):
         ):
             raise ValueError("IR 源文件清单与 RTL 快照不符")
     else:
-        if not (args.config or "").strip() or not args.top.strip():
-            raise ValueError("直接读源码时需同时指定 --top 与 --config")
         top, config, data = args.top, args.config, None
-        if args.scope and args.scope != top and not args.scope.startswith(top + "."):
-            raise ValueError("作用域须从顶层开始")
+        if args.scope:
+            top = top or args.scope.split(".", 1)[0]
+            if not top or (args.scope != top and not args.scope.startswith(top + ".")):
+                raise ValueError("作用域须从顶层开始")
     request = dict(
-        version="team/3",
+        version="team/4",
         coordinator=args.coordinator,
         nonce=secrets.token_hex(8),
         languages=["zh", "en"] if args.lang == "both" else [args.lang],
@@ -94,8 +96,8 @@ def init(args, source_key, sources):
         request["job"],
         "request.json",
         request["job"],
-        "analysis",
-        args.agent,
+        "coordinator",
+        args.coordinator,
     )
 
 
@@ -103,7 +105,7 @@ def load_job(team, source_key):
     req = read_json(team / "request.json")
     job = req.pop("job")
     if (
-        req.get("version") != "team/3"
+        req.get("version") != "team/4"
         or not req.get("coordinator")
         or job != key_for(req)
         or req.get("languages") not in (["en"], ["zh"], ["zh", "en"])
@@ -154,7 +156,7 @@ def read_review(path, role, revision, sources):
         raise ValueError(f"{role} 仅 revise 时 findings 必须非空，其他结论填写 []")
     for item in findings:
         if item.get("stage") not in STAGES:
-            raise ValueError("返工阶段须为 analysis、view 或 drawing")
+            raise ValueError("返工阶段须为 inputs、architecture 或 illustration")
         for field in ("at", "issue", "expected"):
             architecture_ir.required_text(item, field)
     if verdict == "partial":
@@ -203,8 +205,8 @@ def review(team, languages, revision, inputs, candidate, issues, records, source
     result = dict(
         revision=revision, candidate=candidate, limitations=issues, reviewers=reviewers
     )
-    if any(f["stage"] == "analysis" for f in findings):
-        return dict(result, status="revise", stage="analysis", findings=findings)
+    if any(f["stage"] == "inputs" for f in findings):
+        return dict(result, status="revise", stage="inputs", findings=findings)
     if errors:
         return dict(
             result,
@@ -238,7 +240,7 @@ def progress(team, req, sources, records):
     except FAILURES as exc:
         return dict(
             status="revise",
-            stage="view",
+            stage="architecture",
             error=str(exc),
             tasks=[repair(team, organize, str(exc))],
         )
@@ -267,7 +269,7 @@ def progress(team, req, sources, records):
     except FAILURES as exc:
         return dict(
             status="revise",
-            stage="drawing",
+            stage="illustration",
             error=str(exc),
             tasks=[repair(team, draw, str(exc))],
         )
@@ -281,8 +283,8 @@ def progress(team, req, sources, records):
         records,
         sources,
     )
-    if result.get("stage") in ("view", "drawing"):
-        assignment = organize if result["stage"] == "view" else draw
+    if result.get("stage") in ("architecture", "illustration"):
+        assignment = organize if result["stage"] == "architecture" else draw
         result["tasks"] = [repair(team, assignment, result["findings"], previous=True)]
     return result
 
@@ -297,7 +299,7 @@ def inspect(args):
             raise ValueError("派工包须放在协调目录和 RTL 快照之外")
         if args.packets.exists() or args.packets.is_symlink():
             raise ValueError("请为派工包另选新目录")
-    if args.command in ("init", "submit") and not args.agent:
+    if args.command == "submit" and not args.agent:
         raise ValueError("请提供宿主任命的 Agent ID")
     source_key, sources = snapshot(rtl)
     if args.command == "init":
@@ -311,11 +313,12 @@ def inspect(args):
     preferred = req.get("preferred_isolation", "logical")
     records = team_packets.receipts(team, req["job"])
     team_packets.check_roles(records)
-    team_packets.authors(records, "request.json", req["job"])
-    if any(r["agent"] == req["coordinator"] for r in records) or (
-        args.command == "submit" and args.agent == req["coordinator"]
-    ):
-        raise ValueError("协调者只负责派工与验收，不能提交解析、制作或审查产物")
+    if team_packets.authors(records, "request.json", req["job"]) != {
+        req["coordinator"]
+    }:
+        raise ValueError("初始化记录与协调者不符")
+    if args.command == "submit" and args.agent == req["coordinator"]:
+        raise ValueError("协调者不能提交制作或审查产物")
     state = progress(team, req, sources, records)
     tasks = state.get("tasks", [])
     if args.command == "submit":
@@ -357,13 +360,9 @@ def main(argv=None, *, prog=None):
     start.add_argument(
         "--coordinator", type=str.strip, required=True, help="主 Agent 的实际宿主 ID"
     )
-    for cmd in (start, intake):
-        cmd.add_argument(
-            "--agent",
-            type=str.strip,
-            required=True,
-            help="解析者或本次交件者的实际宿主 ID",
-        )
+    intake.add_argument(
+        "--agent", type=str.strip, required=True, help="交件者的实际宿主 ID"
+    )
     for cmd in (start, check):
         cmd.add_argument("--packets", type=Path, help="按角色将本轮待办导出到新目录")
     for cmd in (start, check, intake):
@@ -390,10 +389,14 @@ def main(argv=None, *, prog=None):
         help="默认中英文共用一次架构抽象",
     )
     start.add_argument("--goal", required=True, help="范围、读者、目标尺寸及其他要求")
-    source = start.add_mutually_exclusive_group(required=True)
+    source = start.add_mutually_exclusive_group()
     source.add_argument("--ir", type=Path, help="本次解析的完整 Hardware IR")
-    source.add_argument("--top", help="直接精读 RTL 时使用")
-    start.add_argument("--config", help="直接精读时声明有效参数、宏和限制")
+    source.add_argument(
+        "--top", type=str.strip, help="已知顶层，缺省由 architecture 核实"
+    )
+    start.add_argument(
+        "--config", type=str.strip, help="已知参数与宏，缺省由 architecture 核实"
+    )
     start.add_argument("--scope", help="目标实例路径，默认顶层")
     start.add_argument("--allow-rtl-names", action="store_true")
     check.add_argument("--strict", action="store_true", help="仅 ready 返回零")

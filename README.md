@@ -15,7 +15,7 @@
 ```mermaid
 flowchart LR
     H[HDL 与配置] --> A[① 核实硬件事实]
-    A -->|Hardware IR 或源码依据| B[② 提炼架构与数据流]
+    A --> B[② 提炼架构与数据流]
     B -->|Architecture IR| C[③ 构图与绘制]
     C --> D[逐版校验和审查]
     D --> E[SVG 和 PNG]
@@ -25,7 +25,7 @@ flowchart LR
 2. [架构抽象](references/architecture/abstraction.md)提炼核心硬件机制，保留资源归属、主路径与例外条件；双语图共用一份 [Architecture IR](references/architecture/architecture_ir.md)。
 3. 绘图前先查看[参考图](references/visualization/examples.md)，按硬件拓扑决定[构图](references/architecture/patterns.md)与[布线](references/visualization/routing.md)，从[符号库](references/visualization/symbols.md)提取图元和锚点，再分别排版与[复核](references/visualization/visual_style.md#review)。
 
-默认按 [Multi-Agent 协作流程](references/collaboration.md)执行：`coordinator` 负责协调与验收，5 名独立 subagent 分别承担 `analysis`、`architecture`、`illustration`、`semantic`、`visual`。明确指定 `single-agent` 时，三阶段依次执行并自检。
+默认按 [Multi-Agent 协作流程](references/collaboration.md)执行：`coordinator` 负责协调与验收，制作与审查由四名独立 subagent 承担。`architecture` 核实源码与配置，按需调用解析工具并提炼架构。`illustration` 绘图，`semantic` 与 `visual` 默认并行盲审同一版成图。明确指定 `single-agent` 时，三阶段依次执行并自检。
 
 ## 命令速查
 

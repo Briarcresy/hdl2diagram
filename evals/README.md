@@ -14,7 +14,7 @@
 
 实际比较 `single-agent` 与 Multi-Agent 时，固定 RTL、模型、推理设置和出图要求，每次只改变协作方式。subagent 可访问的项目目录只能含本次 RTL 及编译输入；技能目录和本角色的 task packet 单独只读提供，隔离其他工程、历史图片、父对话、评分说明与其他角色的结果。无法隔离时不要运行 subagent 对照测试。
 
-- 用 UART 请求中英文图，核实解析只执行一次；交接一份 Architecture IR，确认两名 reviewer 独立检查同一版本。
+- 用 UART 请求中英文图，核实初始化后直接派发给 `architecture`，两版共享解析结果；交接一份 Architecture IR，确认两名 reviewer 独立检查同一版本。
 - 用 AXI Crossbar 的读通路测试 zoom-in 分层放大，核实仲裁和返回路径。用 JYD 分别测试默认配置与 `ENABLE_DEBUG_TRACE`，确认旧报告不能复用。
 - 单独修改一处图面，确认只重派 `illustration` 及审查；再换一版 RTL，确认旧任务停止。记录实际参与的 subagent、耗时、rework 次数与未核验项。双人审查完整性与成图质量分开记录，盲评仍按下文执行。
 

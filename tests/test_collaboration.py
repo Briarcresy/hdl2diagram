@@ -36,7 +36,11 @@ def put(path, data):
 class ArchitectureTest(unittest.TestCase):
     def setUp(self):
         self.view = example("architecture/architecture_ir")
-        self.request = {"scope": "stages", "job": self.view["job"]}
+        self.request = {
+            "scope": "stages",
+            "job": self.view["job"],
+            "config": "默认参数",
+        }
         self.sources = {STAGES.name: len(STAGES.read_bytes().splitlines())}
 
     def test_path_and_evidence(self):
@@ -127,8 +131,10 @@ class CollaborationTest(unittest.TestCase):
             )
         )
 
-    def start(self, *args, lang="en", rc=0, raw=False, analyst="analyst"):
+    def start(self, *args, lang="en", rc=0, raw=False, infer=False):
         src = ["--ir", self.raw] if raw else ["--top", "stages", "--config", "默认参数"]
+        if infer:
+            src = []
         return self.call(
             "init",
             *(["--lang", lang] if lang else []),
@@ -136,8 +142,6 @@ class CollaborationTest(unittest.TestCase):
             "查阅流水线",
             "--coordinator",
             "lead",
-            "--agent",
-            analyst,
             "--packets",
             self.root / "one",
             *src,
@@ -145,7 +149,52 @@ class CollaborationTest(unittest.TestCase):
             rc=rc,
         )
 
-    def test_three_distinct_producers(self):
+    def test_architect_resolves_unspecified_inputs(self):
+        state = self.start(infer=True)
+        packet = self.root / "one/architecture"
+        self.assertEqual([task["role"] for task in state["tasks"]], ["architecture"])
+        self.assertEqual(read(packet / "in/request.json")["version"], "team/4")
+        self.assertEqual(
+            read(packet / "task.json")["inputs"], ["in/request.json", "project"]
+        )
+        self.architecture(packet)
+        missing = self.next_round("fix", rc=1)
+        self.assertEqual(missing["stage"], "architecture")
+        self.assertIn("config", missing["error"])
+        self.architecture(self.root / "fix/architecture", config="默认参数，无额外宏")
+        self.next_round("two")
+        draw = self.root / "two/illustration"
+        view = read(draw / "in/architecture.json")
+        self.assertEqual(
+            (view["scope"], view["config"]), ("stages", "默认参数，无额外宏")
+        )
+        self.assertFalse((draw / "project").exists())
+        shutil.copyfile(SVG, draw / "out/diagram.svg")
+        self.submit(draw)
+        self.next_round("three")
+        for role in ("semantic", "visual"):
+            self.submit(self.review_packet(self.root / "three" / role))
+        self.assertIn(self.call("next")["status"], ("ready", "partial"))
+
+    def test_explicit_scope_without_top(self):
+        self.start("--scope", "stages.second", infer=True)
+        req = read(self.team / "request.json")
+        self.assertEqual(req["top"], "stages")
+        self.architecture(self.root / "one/architecture", config="默认参数")
+        self.assertEqual(self.call("next", rc=1)["stage"], "architecture")
+
+    def test_legacy_team_requires_reinitialization(self):
+        self.start()
+        req = self.team / "request.json"
+        put(req, dict(read(req), version="team/3"))
+        self.assertEqual(self.call("next", rc=1)["status"], "blocked")
+
+    def test_architect_cannot_override_config(self):
+        self.start()
+        self.architecture(self.root / "one/architecture", config="启用额外宏")
+        self.assertEqual(self.call("next", rc=1)["stage"], "architecture")
+
+    def test_two_distinct_producers(self):
         self.start()
         packet = self.root / "one" / "architecture"
         put(
@@ -155,18 +204,15 @@ class CollaborationTest(unittest.TestCase):
                 job=read(packet / "in/request.json")["job"],
             ),
         )
-        self.assertEqual(self.submit(packet, "analyst", rc=1)["status"], "blocked")
         self.submit(packet)
         self.next_round("two")
         drawing = self.root / "two" / "illustration"
         shutil.copyfile(SVG, drawing / "out/diagram.svg")
-        for actor in ("analyst", "architecture"):
+        for actor in ("lead", "architecture"):
             self.assertEqual(self.submit(drawing, actor, rc=1)["status"], "blocked")
         self.assertEqual(self.submit(drawing)["status"], "received")
 
     def test_coordinator_only_accepts_work(self):
-        self.assertIn("委派", self.start(analyst=" lead ", rc=1)["error"])
-        self.assertFalse(self.team.exists())
         self.start()
         packet = self.root / "one" / "architecture"
         view = example("architecture/architecture_ir")
@@ -226,7 +272,7 @@ class CollaborationTest(unittest.TestCase):
         put(packet / "out/architecture.json", view)
         return self.submit(packet)
 
-    def review_packet(self, path, verdict="pass", stage="view"):
+    def review_packet(self, path, verdict="pass", stage="architecture"):
         task = read(path / "task.json")
         report = example("collaboration")
         report.update(role=task["role"], revision=task["revision"], verdict=verdict)
@@ -300,7 +346,7 @@ class CollaborationTest(unittest.TestCase):
         self.assertEqual(self.submit(packet, rc=1)["status"], "blocked")
         f = self.team / "architecture.json"
         put(f, dict(read(f), focus="工作者未提交这份修改"))
-        self.assertEqual(self.call("next", rc=1)["stage"], "view")
+        self.assertEqual(self.call("next", rc=1)["stage"], "architecture")
 
     def test_reviewer_isolation_and_independence(self):
         root = self.draw()
@@ -313,7 +359,7 @@ class CollaborationTest(unittest.TestCase):
             {"request.json", "diagram.svg"},
         )
         self.review_packet(semantic)
-        for actor in ("lead", "analyst", "architecture", "illustration"):
+        for actor in ("lead", "architecture", "illustration"):
             self.assertEqual(self.submit(semantic, actor, rc=1)["status"], "blocked")
         self.submit(semantic)
         pending = self.next_round("remaining")
@@ -332,10 +378,10 @@ class CollaborationTest(unittest.TestCase):
 
     def test_revision_bound_feedback_and_rework(self):
         root = self.draw()
-        self.submit(self.review_packet(root / "visual", "revise", "drawing"))
-        self.submit(self.review_packet(root / "semantic", "revise", "view"))
+        self.submit(self.review_packet(root / "visual", "revise", "illustration"))
+        self.submit(self.review_packet(root / "semantic", "revise", "architecture"))
         old = self.call("next", rc=1)
-        self.assertEqual((old["stage"], len(old["findings"])), ("view", 2))
+        self.assertEqual((old["stage"], len(old["findings"])), ("architecture", 2))
         self.next_round("four", rc=1)
         fixer = self.root / "four" / "architecture"
         self.assertEqual(read(fixer / "task.json")["feedback"], old["findings"])
@@ -360,10 +406,10 @@ class CollaborationTest(unittest.TestCase):
     def test_drawing_only_rework_archives_and_rechecks(self):
         root = self.draw()
         self.submit(self.review_packet(root / "semantic"))
-        self.submit(self.review_packet(root / "visual", "revise", "drawing"))
+        self.submit(self.review_packet(root / "visual", "revise", "illustration"))
         before = self.next_round("repair", rc=1)
         packet = self.root / "repair" / "illustration"
-        self.assertEqual(before["stage"], "drawing")
+        self.assertEqual(before["stage"], "illustration")
         self.assertFalse((packet / "project").exists())
         self.assertFalse(list(packet.rglob("semantic.json")))
         self.assertTrue((packet / "in" / before["candidate"]).is_file())
@@ -389,7 +435,7 @@ class CollaborationTest(unittest.TestCase):
         )
         self.submit(packet)
         state = self.next_round("fix", rc=1)
-        self.assertEqual(state["stage"], "drawing")
+        self.assertEqual(state["stage"], "illustration")
         result = self.root / "fix" / "illustration"
         self.assertIn("pair1", read(result / "task.json")["feedback"])
         self.assertFalse(list((result / "in").rglob("*.svg")))
@@ -450,7 +496,7 @@ class CollaborationTest(unittest.TestCase):
         self.assertEqual(len(state["tasks"]), 2)
 
         def report(path, verdict="pass"):
-            self.review_packet(path, verdict, "drawing")
+            self.review_packet(path, verdict, "illustration")
             f = path / read(path / "task.json")["output"]
             put(f, dict(read(f), languages=["zh", "en"]))
             self.submit(path)
@@ -463,7 +509,7 @@ class CollaborationTest(unittest.TestCase):
         self.assertEqual([task["role"] for task in invalid["tasks"]], ["semantic"])
         report(self.root / "missing" / "semantic")
         before = self.next_round("fix", rc=1)
-        self.assertEqual(before["stage"], "drawing")
+        self.assertEqual(before["stage"], "illustration")
         # 只改中文也必须重新审查两份报告。
         task = self.root / "fix" / "illustration"
         out = task / "out/artwork"
@@ -487,10 +533,10 @@ class CollaborationTest(unittest.TestCase):
         shutil.copyfile(SVG, task / "out/diagram.svg")
         self.submit(task)
         result = self.call("next", rc=1)
-        self.assertEqual(result["stage"], "drawing")
+        self.assertEqual(result["stage"], "illustration")
         self.assertIn("中文", result["error"])
 
-    def test_disputed_analysis_stops_work(self):
+    def test_disputed_inputs_require_reinitialization(self):
         self.parse()
         self.start(raw=True)
         self.architecture(self.root / "one" / "architecture")
@@ -500,9 +546,9 @@ class CollaborationTest(unittest.TestCase):
         self.submit(packet)
         self.next_round("three")
         root = self.root / "three"
-        self.submit(self.review_packet(root / "semantic", "revise", "analysis"))
+        self.submit(self.review_packet(root / "semantic", "revise", "inputs"))
         rejected = self.next_round("four", rc=1)
-        self.assertEqual(rejected["stage"], "analysis")
+        self.assertEqual(rejected["stage"], "inputs")
         self.assertFalse((self.root / "four").exists())
 
     def test_scope_nested_list_and_includes(self):

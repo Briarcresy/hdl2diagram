@@ -60,7 +60,7 @@ python3 "$SKILL_DIR/scripts/cli.py" analysis parse --top spi_host_core -I path/t
 <a id="single"></a>
 ## 单 Agent 解析示例
 
-以下命令用于单 Agent 模式，在用户工程目录执行（Multi-Agent 模式由 `analysis` 按[快照流程](../collaboration.md#start)执行）。`SKILL_DIR` 为技能根目录绝对路径；替换 `TOP`、`files.f` 与输出路径，也可用源码文件或目录代替 `-f files.f`。已有输出请另取文件名。
+以下命令用于单 Agent 模式，在用户工程目录执行（Multi-Agent 模式由 `architecture` 按[快照流程](../collaboration.md#start)执行）。`SKILL_DIR` 为技能根目录绝对路径；替换 `TOP`、`files.f` 与输出路径，也可用源码文件或目录代替 `-f files.f`。已有输出请另取文件名。
 
 ### 生成完整 Hardware IR
 

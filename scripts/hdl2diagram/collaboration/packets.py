@@ -95,24 +95,16 @@ def authors(records, output, hash_value):
     return agents
 
 
-# 语义和视觉审查必须分人。
-STAGES = {
-    role: role if stage == "review" else stage
-    for role, (stage, _, _) in ROLES.items()
-    if role != "coordinator"
-}
-
-
 def check_roles(records):
     """同一任务内，跨返工轮次均按宿主身份隔离阶段。"""
     assigned = {}
     for record in records:
         agent = record["agent"]
-        stage = STAGES[record["role"]]
-        if assigned.setdefault(agent, stage) != stage:
-            raise ValueError(
-                "解析、架构抽象、绘图、语义审查和视觉审查须由不同的子 Agent 承担"
-            )
+        role = record["role"]
+        if role not in ROLES:
+            raise ValueError("未知的协作角色")
+        if assigned.setdefault(agent, role) != role:
+            raise ValueError("协调、架构、绘图、语义审查和视觉审查不能兼任")
 
 
 def submit(packet, team, job, tasks, agent, records, isolation="logical"):

@@ -8,13 +8,11 @@ ROOT = Path(__file__).resolve().parents[3] / "references"
 TOPICS = {
     "team": "collaboration.md#team",
     "isolation": "collaboration.md#isolation",
-    "assign": "collaboration.md#assign",
     "init": "collaboration.md#init",
-    "analysis": "collaboration.md#analyst",
     "dispatch": "collaboration.md#dispatch",
     "finish": "collaboration.md#finish",
     "work": "collaboration.md#work",
-    "depth": "collaboration.md#depth",
+    "draw-task": "collaboration.md#draw-task",
     "review": "collaboration.md#review",
     "frontends": "analysis/hdl_frontends.md#backends",
     "options": "analysis/hdl_frontends.md#options",
@@ -32,7 +30,8 @@ TOPICS = {
     "trace": "architecture/abstraction.md#trace",
     "choices": "architecture/abstraction.md#choices",
     "generators": "architecture/abstraction.md#generators",
-    "architecture": "architecture/architecture_ir.md",
+    "architecture": "architecture/architecture_ir.md#fields",
+    "ir-example": "architecture/architecture_ir.md#example",
     "ids": "architecture/architecture_ir.md#ids",
     "patterns": "architecture/patterns.md",
     "routing": "visualization/routing.md",
@@ -46,53 +45,45 @@ TOPICS = {
     "proofing": "visualization/visual_style.md#proofing",
     "delivery": "environment.md#delivery",
 }
-# 阶段名沿用返工协议中的 analysis、view、drawing、review。
+# 每个角色只加载执行所需的约定，专题保留给具体问题。
 ROLES = {
     "coordinator": (
-        "coordination",
-        "team isolation assign init dispatch finish",
-        "review delivery",
-    ),
-    "analysis": (
-        "analysis",
-        "analysis frontends",
-        "options diagnostics hardware query generators",
+        "isolation init dispatch finish",
+        "team review delivery",
     ),
     "architecture": (
-        "view",
-        "work abstraction trace choices architecture",
-        "depth generators query patterns",
+        "work frontends architecture",
+        "options diagnostics hardware query generators abstraction trace choices patterns ir-example",
     ),
     "illustration": (
-        "drawing",
-        "work examples ids composition zoom drawing hierarchy type density ports symbol-use",
-        "depth patterns color routing symbols geometry proof proofing delivery",
+        "work draw-task examples ids zoom drawing ports symbol-use",
+        "composition hierarchy type density patterns color routing symbols geometry proof proofing delivery",
     ),
-    "semantic": ("review", "work review trace choices", "query hardware abstraction"),
+    "semantic": ("work review", "frontends query hardware abstraction trace choices"),
     "visual": (
-        "review",
-        "work review hierarchy density ports proofing",
-        "type geometry routing symbols",
+        "work review proofing",
+        "hierarchy density ports type geometry routing symbols",
     ),
 }
 
 
 def reading(role, solo=False):
-    stage, first, extra = ROLES[role]
-    first, extra = first.split(), extra.split()
+    first, extra = (topics.split() for topics in ROLES[role])
     if solo:
-        # 独立制作沿用相同技术指南，仅替换协作和交接要求。
-        first = [
-            k for k in first if k not in {"analysis", "work", "architecture", "ids"}
-        ]
-        extra = [k for k in extra if k != "depth"]
-        if role == "analysis":
-            first.append("single")
+        if role == "architecture":
+            first = ["frontends", "abstraction"]
+            extra = [k for k in extra if k not in {"abstraction", "ir-example"}] + [
+                "single"
+            ]
         elif role == "illustration":
-            first.append("proof")
+            first = [k for k in first if k not in {"work", "draw-task", "ids"}] + [
+                "proof"
+            ]
             extra.remove("proof")
+        else:
+            raise ValueError("单 Agent 只需架构和绘图指南")
     return dict(
-        stage=stage,
+        stage=role,
         read_first=[TOPICS[k] for k in first],
         read_on_demand={k: TOPICS[k] for k in extra},
     )
@@ -129,8 +120,8 @@ def main(argv=None, *, prog=None):
     args = parser.parse_args(argv)
     if not args.role and not args.topic:
         parser.error("请指定 --role 或 --topic")
-    if args.solo and args.role not in ("analysis", "architecture", "illustration"):
-        parser.error("--solo 用于 analysis、architecture 或 illustration")
+    if args.solo and args.role not in ("architecture", "illustration"):
+        parser.error("--solo 用于 architecture 或 illustration")
     plan = reading(args.role, args.solo) if args.role else None
     refs = [TOPICS[k] for k in args.topic] if args.topic else plan["read_first"]
     for ref in dict.fromkeys(refs):
