@@ -31,7 +31,7 @@ python3 evals/quality.py pair old/arch.svg new/arch.svg trial
 python3 evals/quality.py score trial/review/scores.csv
 ```
 
-同一批图统一按 1000 像素宽审视。先说出主路径，再追踪一个边界条件。必要时回看原图局部。推荐每个案例独立生成三对，报告各维度差异、胜平负及失败次数。单对只用于发现问题，不能推断平均改进幅度。
+同一批图统一按 1000 px 宽审视：先说出主路径，再追踪一个 corner case，必要时回看原图局部。推荐每个案例独立生成三对，报告各维度差异、胜平负及失败次数。单对只用于发现问题，不能推断平均改进幅度。
 
 ## 案例和核对点
 
@@ -42,11 +42,11 @@ python3 evals/quality.py score trial/review/scores.csv
 | `uart/` | `uart` | 收发能否独立工作？串口与并行握手各在何处？ |
 | `sfifo/` | `sfifo` | 16×8 位存储，5 位指针取低 4 位寻址。同步写、异步读。满时同时读写只接受读，空时只接受写。 |
 | `axi_crossbar/` | `axi_crossbar` | 读写通路、仲裁和响应如何对应？是否误把地址与写数据合为一次握手？ |
-| `cv32e40p/` | `cv32e40p_top` | 取指、执行、访存和写回怎样衔接？前递实际落在哪个选择器上？ |
-| `picorv32/` | `picorv32` | 是否误选 AXI 包装器？可选运算单元是否真的启用？ |
-| `vortex/hw/` | `Vortex`，宏 `VX_CFG_XLEN=32` 和 `VX_CFG_XLEN_32` | 集群、核心与缓存归属是否清楚？单端接口有无被臆测为直连？ |
-| `nvdla/` | `HLS_fp17_add` | 对阶、运算、规格化、舍入和特殊值路径有无被 HLS 包装层掩盖？ |
-| `occamy/` | `spi_host_core` | 发送选字节、接收合并、移位与片选如何协作？本例只含外设核心，不能据此评价多核互联。 |
+| `cv32e40p/` | `cv32e40p_top` | 取指、执行、访存和写回怎样衔接？forwarding 实际落在哪个 MUX 上？ |
+| `picorv32/` | `picorv32` | 是否误选 AXI wrapper？可选运算单元是否真的启用？ |
+| `vortex/hw/` | `Vortex`，宏 `VX_CFG_XLEN=32` 和 `VX_CFG_XLEN_32` | 集群、核心与缓存归属是否清楚？单端 interface 有无被臆测为直连？ |
+| `nvdla/` | `HLS_fp17_add` | 对阶、运算、规格化、舍入和特殊值路径有无被 HLS wrapper 掩盖？ |
+| `occamy/` | `spi_host_core` | 发送选字节、接收合并、移位与 CS 如何协作？本例只含外设核心，不能据此评价多核 interconnect。 |
 
 ## 评分
 
@@ -55,15 +55,15 @@ python3 evals/quality.py score trial/review/scores.csv
 | 维度 | 试用权重 | 主要观察点 |
 |---|---:|---|
 | 语义 | 30 | 当前配置、资源数量、状态与时序边界 |
-| 抽象 | 20 | 共享关系、重复项例外、包装层取舍 |
-| 连接 | 15 | 主路径、握手方向、旁路与反馈终点 |
+| 抽象 | 20 | 共享关系、重复项例外、wrapper 取舍 |
+| 连接 | 15 | 主路径、握手方向、bypass 与反馈终点 |
 | 构图 | 15 | 视觉中心、阅读顺序、层级归属 |
-| 可读性 | 10 | 栏宽下的字号、对比度、线注归属 |
+| 可读性 | 10 | 栏宽下的字号、对比度、wire label 归属 |
 | 出版质量 | 10 | 对齐、留白、符号一致性及渲染完整性 |
 
 若虚构关键资源、颠倒主数据流或画错生效配置，在“重大错误”填“是”，保留原始分数并单独计失败，修正后复评。其余填“否”。权重是试用方案，尚未校准。
 
-## 历史成图基线
+## 历史成图 Baseline
 
 ```sh
 python3 evals/quality.py audit path/to/figures/*.svg > audit.json

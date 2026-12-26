@@ -12,14 +12,14 @@
 | 摘要线索 | 回到 RTL 核对什么 | 对架构图的影响 |
 |---|---|---|
 | `top_module`、`module_count`、`scope_count` | 顶层是否符合任务，层级内有哪些模块与 interface 定义 | 定义数与 scope 数都不等于硬件实例数 |
-| `modules[*].children` | 同类型直接子实例是否采用相同参数、连线与使能条件 | 等价项可[合并并标出数量](../architecture/patterns.md#repeat)；单子实例包装层也要确认外层是否改变数据、时序或协议 |
+| `modules[*].children` | 同类型直接子实例是否采用相同参数、连线与使能条件 | 等价项可[合并并标出数量](../architecture/patterns.md#repeat)；单子实例 wrapper 也要确认外层是否改变数据、时序或协议 |
 | `ports.*.examples`、`parameters`、`parameter_values` | 端口仅列样本；区分参数名与求值结果，核对数组维度、通道切片与有效位段 | 区分总位宽与单路位宽；未知位宽标 `?`，不得猜测 |
 | `connections_summary` | 同 scope 内按类型和方向查数据来源；`boundary` 表示当前模块边界，`signal_count` 为去重 net 数 | 连接最多的模块可能只分发控制；确认它实际转发数据后再考虑放在互联中心；信号数不代表带宽 |
 | `hints`、`parse_warnings` | 关注重复结构、单端 interface、clock/reset 提示；优先查重定义、未解析方向与 multi-driver | 仅作源码定位线索；若摘要漏掉表达式或过程内连接，按[操作追踪](../architecture/abstraction.md#trace)补全 |
 
 ### 示例：实例数量与有效配置
 
-以默认配置的 `axis_switch` 为例：摘要列出 8 个 `axis_register` 实例，但回查顶层参数与子模块 `generate` 分支可知，4 路输入端 `REG_TYPE=0` 为直通旁路，仅 4 路输出端 `REG_TYPE=2` 例化了 skid buffer。因此图中只在输出侧画这 4 个缓冲。输入数据端口共 32 bit，对应 **4 路各 8 bit**；再继续核对选择与 grant 条件，才能确定[仲裁与反压路径](../visualization/routing.md#topologies)。
+以默认配置的 `axis_switch` 为例：摘要列出 8 个 `axis_register` 实例，但回查顶层参数与子模块 `generate` 分支可知，4 路输入端 `REG_TYPE=0` 为直通 bypass，仅 4 路输出端 `REG_TYPE=2` 例化了 skid buffer。因此图中只在输出侧画这 4 个缓冲。输入数据端口共 32 bit，对应 **4 路各 8 bit**；再继续核对选择与 grant 条件，才能确定[仲裁与 backpressure 路径](../visualization/routing.md#topologies)。
 
 ### Interface 成员与方向
 

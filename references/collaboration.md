@@ -3,7 +3,7 @@
 <a id="team"></a>
 ## 角色与交接
 
-`coordinator` 通过宿主委派四名独立 subagent，负责验收与交付。CLI 管理任务包、版本和校验。实线表示任务依赖，各角色经协调者交接。虚线表示制作返工。
+`coordinator` 通过宿主委派四名独立 subagent，负责验收与交付。CLI 管理 task packet、版本和校验。实线表示任务依赖，各角色经 `coordinator` 交接；虚线表示 rework。
 
 ```mermaid
 %%{init: {'theme':'base','themeVariables':{'edgeLabelBackground':'#FFFFFF','lineColor':'#64748B'},'flowchart':{'nodeSpacing':56,'rankSpacing':48,'diagramPadding':12}}}%%
@@ -49,7 +49,7 @@ flowchart TD
 按宿主能力选择最高可用等级，遵守用户指定的下限。CLI 只记录等级，不创建隔离环境。
 
 - `strict`：宿主对 Agent 及工具强制执行文件访问边界。输入与技能目录只读，仅可写 `out/` 和私有临时目录。
-- `worktree`：每人独立工作树，只隔离改动，无法阻止跨目录读取。
+- `worktree`：每人独立 git worktree，只隔离改动，无法阻止跨目录读取。
 - `logical`：共享工作区，按约定限制访问。无法确认更强隔离时使用此级别。
 
 <a id="start"></a>
@@ -73,9 +73,9 @@ python3 "$S" collaboration init --rtl "$RTL" --team "$TEAM" \
 <a id="dispatch"></a>
 ## 派发与回收
 
-按 `tasks` 将对应的 `roundN/<role>/`、技能路径和私有临时目录交给各角色，保留原始 `task.json`。将首个任务包交给架构师，要求每人先读包内的 `task.json` 和 `in/request.json`，按 `read_first` 工作。不要重复派发仍在执行的任务。`semantic` 与 `visual` 必须针对同一版本独立盲审。默认并行派发，仅在宿主并发能力受限时串行执行。无论采用哪种调度方式，两名 reviewer 均不得接触对方的审查意见。
+按 `tasks` 将对应的 `roundN/<role>/`、技能路径和私有临时目录交给各角色，保留原始 `task.json`。将首个 task packet 交给 `architecture`，要求每人先读包内的 `task.json` 和 `in/request.json`，按 `read_first` 工作。不要重复派发仍在执行的任务。`semantic` 与 `visual` 必须针对同一版本独立 blind review，默认并行派发，仅在宿主并发受限时串行执行；无论哪种调度方式，两名 reviewer 均不得接触对方的审查意见。
 
-逐份回收 `out/`，使用宿主确认的 ID 和实际隔离等级提交。`received` 仅表示收件。每批提交后运行 `next`，为下一轮选择未使用的目录。
+逐份回收 `out/`，使用宿主确认的 ID 和实际隔离等级提交。`received` 仅表示已收件。每批提交后运行 `next`，为下一轮选择未使用的目录。
 
 ```sh
 python3 "$S" collaboration submit --team "$TEAM" --rtl "$RTL" \
@@ -84,16 +84,16 @@ python3 "$S" collaboration next --team "$TEAM" --rtl "$RTL" --packets "$RUN/roun
 ```
 
 <a id="work"></a>
-## 任务包
+## Task Packet 约束
 
-只读本包输入和技能资料，按需查阅 `read_on_demand`。禁止查阅父对话、其他任务包、协调目录、历史成图和评测答案。
+只读本包输入和技能资料，按需查阅 `read_on_demand`。禁止查阅父对话、其他 task packet、协调目录、历史成图和评测答案。
 
-只将 `output` 指定的产物写入 `out/`，其他文件放私有临时目录。按 `feedback` 核实并修正问题。向协调者回报状态、路径、关键结论与未确认项，不粘贴完整源码、IR 或日志。
+只将 `output` 指定的产物写入 `out/`，其他文件放私有临时目录。按 `feedback` 核实并修正问题。向 `coordinator` 回报状态、路径、关键结论与未确认项，不粘贴完整源码、IR 或日志。
 
 <a id="draw-task"></a>
 ## 绘图交接
 
-依据 `in/architecture.json` 构图。事实缺失或必须增删架构单元时，先请协调者转交架构师核实。单语提交 `out/diagram.svg`，双语在 `out/artwork/` 中只提交 `diagram.zh.svg` 和 `diagram.en.svg`。两版共用拓扑与布局，分别排版和校验。
+依据 `in/architecture.json` 构图。事实缺失或必须增删架构单元时，先请 `coordinator` 转交 `architecture` 核实。单语提交 `out/diagram.svg`，双语在 `out/artwork/` 中只提交 `diagram.zh.svg` 和 `diagram.en.svg`。两版共用拓扑与布局，分别排版和校验。
 
 <a id="review"></a>
 ## 独立审查

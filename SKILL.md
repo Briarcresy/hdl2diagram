@@ -5,7 +5,7 @@ description: 从 Verilog、SystemVerilog、VHDL、Chisel、SpinalHDL、Amaranth�
 
 # 从 HDL 绘制硬件架构图
 
-让读者在目标尺寸下看清一次操作如何完成、关键资源由谁使用、哪些条件会改变结果。用户只提供源码时从顶层主数据流入手，仅在歧义会实质改变成图时追问。
+让读者在目标尺寸下看清一次操作如何完成、关键资源由谁使用、哪些条件会改变结果。用户只提供源码时从顶层主 dataflow 入手，仅在歧义会实质改变成图时追问。
 
 ## 分工
 
@@ -14,10 +14,10 @@ description: 从 Verilog、SystemVerilog、VHDL、Chisel、SpinalHDL、Amaranth�
 默认由 `coordinator` 按[协作指南](references/collaboration.md)委派四名独立 subagent，使用宿主支持的最高隔离等级。
 
 - `architecture` 核实源码与生效配置，按需调用 HDL 解析工具，提炼 [Architecture IR](references/architecture/architecture_ir.md)。
-- `illustration` 根据 Architecture IR 设计并绘制 SVG。默认采用总览与局部放大，只有一个有效层级或放大不增加信息时用单幅图。
-- `semantic` 对照源码核查成图，`visual` 独立渲染并检查可读性。两人默认并行盲审同一版本。
+- `illustration` 根据 Architecture IR 设计并绘制 SVG。默认采用总览 + zoom-in 局部放大，只有一个有效层级或放大不增加信息时用单幅图。
+- `semantic` 对照源码核查成图，`visual` 独立渲染并检查可读性。两人默认并行 blind review 同一版本。
 
-已受委派时只处理自己的任务包，不再委派。无法委派时保留已有产物，说明缺少的角色和未完成项，协调者不得代做。仅当用户明确要求 `single-agent` 时，依次读取 `common guide --solo --role architecture` 和 `common guide --solo --role illustration`，自行分析、绘图与复核，无需任务包、书面 IR 或独立报告。
+已受委派时只处理自己的 task packet，不再委派。无法委派时保留已有产物，说明缺少的角色和未完成项，`coordinator` 不得代做。仅当用户明确要求 `single-agent` 时，依次读取 `common guide --solo --role architecture` 和 `common guide --solo --role illustration`，自行分析、绘图与复核，无需 task packet、书面 IR 或独立报告。
 
 ## 成图要求
 

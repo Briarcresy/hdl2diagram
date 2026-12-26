@@ -43,12 +43,12 @@ flowchart LR
 
 运行 `python3 scripts/cli.py --version` 查看 Skill 版本。安装包和源码快照无需 Git 即可查询。`common doctor` 也会报告该版本。协作协议、Hardware IR 与 Architecture IR 各自独立编号。
 
-发布采用[语义化版本](https://semver.org/lang/zh-CN/)。从 1.0.0 起，破坏现有 CLI、交付格式或公开交接协议的兼容性时升主版本，兼容的新功能升次版本，兼容的修复升补丁版本。候选版使用 `-rc.1`、`-rc.2` 等后缀。
+发布采用 [SemVer](https://semver.org/)。从 `1.0.0` 起，破坏现有 CLI、交付格式或公开 handoff 协议的兼容性时升 major，兼容的新功能升 minor，兼容的修复升 patch；release candidate 使用 `-rc.1`、`-rc.2` 等后缀。
 
-发布时只需更新 [`__version__`](scripts/hdl2diagram/common/__init__.py) 这一处版本号。回归通过后，给对应提交打上带 `v` 前缀的附注标签，例如 `v1.0.0-rc.1`。稳定版还需通过[实际成图评测](evals/README.md)。已发布的标签不移动。早期 `v0.x` 标签按历史里程碑补记，可用 `git tag -n --sort=version:refname` 查看说明。
+发布时只需更新 [`__version__`](scripts/hdl2diagram/common/__init__.py) 这一处版本号。回归通过后，给对应提交打上带 `v` 前缀的 annotated tag（如 `v1.0.0-rc.1`）。稳定版还需通过[实际成图评测](evals/README.md)。已发布的 tag 不移动。早期 `v0.x` tag 按历史里程碑补记，可用 `git tag -n --sort=version:refname` 查看说明。
 
 ## 开发与验证
 
 - `scripts/hdl2diagram/` 和 `references/` 下的 `analysis/`、`architecture/`、`visualization/` 对应三个制作阶段。各阶段共用 `ir/` 和 `common/`，互不导入。Architecture IR 由 Agent 提炼，脚本校验结构与源码依据；`collaboration/` 负责流程，`validation/` 负责成图校验。
 - `assets/figures/` 存放参考图，`assets/symbols/` 的分类 SVG 定义符号、尺寸和锚点。命令行和 Python 共用这些定义。
-- 在仓库根目录运行 `python3 tests/run_tests.py`，外部工程可用 `HDL2DIAGRAM_CASES` 指定。实际成图另按[评测说明](evals/README.md)进行盲评。
+- 在仓库根目录运行 `python3 tests/run_tests.py`，外部工程可用 `HDL2DIAGRAM_CASES` 指定。实际成图另按[评测说明](evals/README.md)进行 blind review。
