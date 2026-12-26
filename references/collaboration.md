@@ -44,13 +44,15 @@ flowchart TD
 <a id="isolation"></a>
 ## 委派与隔离
 
-`coordinator` 只调度和验收。四名 subagent 各司一职，可处理两种语言。返工交原负责人或未兼任其他角色的新人。以宿主提供的真实 ID 核实身份，禁止角色间互相转派。尽量使用独立上下文，披露共享上下文的影响。参与制作或看过另一份报告的人不得担任审查者。
+`coordinator` 只负责调度与验收，不亲自画图或审图。4 名 subagent 各司一职，每人可同时处理中英文两版。需要 rework 时，交给原负责人，或换一名没参与过其他阶段的新 subagent。角色身份一律以宿主返回的真实 ID 为准，禁止角色之间私下转派。
 
-按宿主能力选择最高可用等级，遵守用户指定的下限。CLI 只记录等级，不创建隔离环境。
+尽量给每个角色开干净的独立会话；如果宿主无法隔离上下文，交付时要说明这对 blind review 的影响。凡是参与过制作、或看过另一份审查报告的 Agent，都不能再担任 reviewer。
 
-- `strict`：宿主对 Agent 及工具强制执行文件访问边界。输入与技能目录只读，仅可写 `out/` 和私有临时目录。
-- `worktree`：每人独立 git worktree，只隔离改动，无法阻止跨目录读取。
-- `logical`：共享工作区，按约定限制访问。无法确认更强隔离时使用此级别。
+隔离级别按宿主实际能力从高到低选，但不能低于用户指定的底线（CLI 只记录隔离级别，不负责建沙箱）：
+
+- `strict`：宿主对 Agent 及工具强制执行文件访问边界；输入与技能目录只读，仅允许写 `out/` 和私有临时目录。
+- `worktree`：每人独立 git worktree，只隔离文件改动，无法阻止跨目录读取。
+- `logical`：共享工作区，靠约定限制访问；无法确认更强隔离时用这一级。
 
 <a id="start"></a>
 <a id="init"></a>
@@ -98,12 +100,12 @@ python3 "$S" collaboration next --team "$TEAM" --rtl "$RTL" --packets "$RUN/roun
 <a id="review"></a>
 ## 独立审查
 
-- `semantic`：先看图推演一次正常操作和一个边界情况，再回查 `project/` 源码与有效配置。核实资源数量、共享、方向、时序、遗漏与译文。用 Architecture IR 定位偏差，独立写明图上位置和源码证据。提交 `out/semantic.json`。
-- `visual`：实际渲染并目检目标尺寸全图与高清局部，判断主路径、归属和关键机制能否辨认。提交 `out/visual.json`，将下例中的 `normal`、`corner` 和 `rtl` 换成 `overview` 和 `detail`。
+- `semantic`：先只看图推演一次正常操作和一个 corner case，再回查 `project/` 源码与生效配置。核对资源数量、共享关系、方向、时序、遗漏与中英文译文，结合 Architecture IR 定位偏差，独立写明图上位置和源码证据，提交 `out/semantic.json`。
+- `visual`：实际渲染并检查目标尺寸下的全图和高清局部，判断主路径、资源归属和关键机制是否一目了然。提交 `out/visual.json`（把下例中的 `normal`、`corner` 和 `rtl` 换成 `overview` 和 `detail`）。
 
-从 `task.json` 复制 `role`、`revision`。双语须逐版核查并附 `"languages": ["zh", "en"]`。通过填 `pass`，证据不全填 `partial` 并附 `reason`，两者的 `findings` 均为 `[]`。无法定位源码时语义审查只能报 `partial`。
-
-发现错误填 `revise`。每条问题按责任填写 `stage`：输入有误用 `inputs`，硬件理解或架构取舍有误用 `architecture`，成图表达错误用 `illustration`。
+从 `task.json` 原样复制 `role` 和 `revision`。双语任务必须逐版核查并写明 `"languages": ["zh", "en"]`。
+- 通过填 `pass`；条件不足、没法完整核查时填 `partial` 并在 `reason` 里写明原因（两者的 `findings` 均填 `[]`）。找不到对应源码证据时，`semantic` 只能报 `partial`。
+- 发现错误填 `revise`，每条 `finding` 按责任填 `stage`：输入快照或配置有误填 `inputs`，硬件理解或架构取舍有误填 `architecture`，成图表达有误填 `illustration`。
 
 ```json
 {
@@ -120,14 +122,14 @@ python3 "$S" collaboration next --team "$TEAM" --rtl "$RTL" --packets "$RUN/roun
 ```
 
 <a id="finish"></a>
-## 返工与验收
+## Rework 与验收
 
-依据 `next` 的 JSON 处理结果。`blocked` 和 `revise` 返回非零，仍须读取输出。`next --strict` 仅在 `ready` 时返回零。
+根据 `next` 输出的 JSON 决定下一步。`blocked` 和 `revise` 退出码非零，但仍要读 JSON 输出；`next --strict` 只在达到 `ready` 时返回 0。
 
-- `work`：继续待办。缺少独立报告时不得代签。
-- `blocked`：检查快照、身份与任务包。
-- `revise`：输入错误须重新初始化。其余按 `tasks` 派发返工，报告有误仅修对应报告。多类问题先修架构，再把仍适用的意见传给绘图者。保留必要机制，优先简化外围细节。
-- `partial`：补齐缺失条件，按待办补审。仍有限制时列明 `limitations`，仅作为参考图交付。
-- `ready`：核对两份报告的证据、`actual_isolation` 和降级原因。按需由绘图者从审定的 `candidate` 导出 PNG，协调者核对版本与[交付清单](../SKILL.md#delivery)。
+- `work`：继续派发待办；缺少独立审查报告时，不得代签。
+- `blocked`：先排查快照、Agent ID 和 task packet。
+- `revise`：如果是输入快照或配置有误（`inputs`），必须重新初始化；其余情况按 `tasks` 派发 rework。如果只是某份审查报告本身不合格，只重做那份报告即可。同时存在架构和绘图问题时，先修 `architecture`，再把仍然适用的意见转给 `illustration`（核心机制优先保留，画面挤时先砍外围细节）。
+- `partial`：补齐缺失条件后，按待办补做对应审查；如果限制无法消除，交付时列明 `limitations`，仅作为参考图交付。
+- `ready`：核对两份报告的证据、`actual_isolation` 以及是否有降级。确认无误后，让 `illustration` 从通过审查的 `candidate` 导出 PNG，`coordinator` 按[交付清单](../SKILL.md#delivery)核对版本后交付。
 
-审查触发的制作返工附带上一版。`submit` 自动归档旧件，拒收未改动或过期的提交。不得手改记录。Architecture IR 变化须重新绘图，任一版 SVG 变化须重新双审。
+由审查触发的 rework 包里会附带上一版产物。`submit` 会自动把旧版本归档进 `history/`，并拒收原封未动或已过期的提交——不要手动去改状态记录。只要 Architecture IR 有变动就必须重画，只要中英文任意一版 SVG 有改动就必须重新走一遍双人审查。

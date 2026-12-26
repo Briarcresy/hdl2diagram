@@ -34,17 +34,17 @@ Multi-Agent 协作时，`architecture` 按[抽象原则](abstraction.md#scope)�
 <a id="fields"></a>
 ## 从源码到 Architecture IR
 
-核实顶层、编译输入、宏、参数与生效的分支。可精读 `project/` 或在私有目录按需[解析 HDL](../analysis/hdl_frontends.md#options) 或[查询 Hardware IR](../analysis/hardware_ir.md#query)。已有 `in/hardware.json` 时优先复用。结构摘要仅用于定位，关键行为回源码查证。
+先核对顶层模块、编译输入、宏、参数和生效的 `generate` 分支。小工程直接精读 `project/`；大工程可在私有临时目录按需[解析 HDL](../analysis/hdl_frontends.md#options) 或[查询 Hardware IR](../analysis/hardware_ir.md#query)（如果 `in/hardware.json` 已存在就直接复用）。Hardware Summary 只用来定位源码，关键行为必须回到源码核实。
 
-需要生成完整 IR 时，在 `project/` 中运行 `python3 "$SKILL_DIR/scripts/cli.py" analysis parse --snapshot-root . --top TOP -f files.f -o "$TMP/hardware.json"`。替换实际顶层和文件列表，`TMP` 为快照外的私有临时目录。
+需要生成完整 Hardware IR 时，在 `project/` 下运行 `python3 "$SKILL_DIR/scripts/cli.py" analysis parse --snapshot-root . --top TOP -f files.f -o "$TMP/hardware.json"`（替换实际顶层和 filelist，`TMP` 放在快照外的私有临时目录）。
 
-按目标阅读尺寸提炼主路径、资源归属、共享条件、暂存与反馈。默认总览配局部放大，单一层级或放大无新增信息时用单幅图。布局交给绘图者。提交一份[示例格式](#example)的 `out/architecture.json`，版本为 `architecture/1`，供两种语言共用。
+按目标阅读尺寸提炼主路径、资源归属、共享条件、暂存与反馈。默认采用“总览 + zoom-in 局部放大”，只有当设计仅有一个有效层级或放大没有新增信息时才用单幅图；具体布局留给 `illustration`。最终提交一份符合[示例格式](#example)的 `out/architecture.json`（版本 `architecture/1`），供中英文两版共用。
 
-- 从 `in/request.json` 复制 `job` 和已指定的 `scope`。`scope` 为 null 时填核实的顶层名。`config` 为 null 时必须在 IR 中用 `config` 写明有效配置（如“默认参数，无额外宏”）。配置与需求冲突或有实质歧义时交协调者确认。
-- `focus` 概括读者应看懂的机制；`label` 为建议图面术语，其余说明供下游角色阅读。
+- 从 `in/request.json` 复制 `job` 和已指定的 `scope`；`scope` 为 `null` 时填核实后的顶层名，`config` 为 `null` 时必须在 IR 中写明生效配置（如“默认参数，无额外宏”）。配置与需求冲突或存在实质歧义时，先交 `coordinator` 确认。
+- `focus` 概括读者应看懂的核心机制；`label` 是建议的图面术语，其余说明供下游角色参考。
 - `blocks` 与 `links` 只列必画的架构单元与有向连接。`id` 在两表间全局唯一，以英文字母或下划线开头，后续允许字母、数字、`_`、`.`、`-`；连接的 `from`/`to` 引用单元 `id`。
-- 每项 `rtl` 至少指向一处源码（相对 `project/` 的路径加行号或闭区间，可结合 `snapshot.base` 与 Hardware IR 定位）。脚本校验文件与行号存在性，证据是否支撑结论由 `semantic` 核实。
-- 表达数量、共享或例外时，可附加正整数 `count`、共享方 ID 数组 `shared_by` 及 `notes`（说明复用条件、层级、位宽或省略依据）。共享资源只列一次；控制、反馈、bypass 与反压按真实方向另列连接。
+- 每项 `rtl` 至少指向一处源码（相对 `project/` 的路径加行号或闭区间，可结合 `snapshot.base` 与 Hardware IR 定位）。脚本只检查文件和行号是否存在，证据是否站得住脚由 `semantic` 核实。
+- 需要表达数量、共享或例外时，可加正整数 `count`、共享方 ID 数组 `shared_by` 以及 `notes`（说明复用条件、层级、位宽或省略原因）。共享资源只列一次；控制、反馈、bypass 与 backpressure 按真实方向另列连接。
 - `main_path` 为一条连续主路径的连接 ID 序列，其他通路保留在 `links`；单元间确无连线时 `links` 与 `main_path` 均为空数组。示例不限定几何布局。
 - `checks` 记录一次正常操作与一个改变结果或可达性的 corner case；`unknowns` 列出无法核实且影响读图的事项（无则填 `[]`）。`illustration` 发现缺失事实时回报 `coordinator`，禁止自行脑补连线。
 

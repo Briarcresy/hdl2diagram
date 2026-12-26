@@ -25,7 +25,7 @@ flowchart LR
 2. [架构抽象](references/architecture/abstraction.md)提炼核心硬件机制，保留资源归属、主路径与例外条件；双语图共用一份 [Architecture IR](references/architecture/architecture_ir.md)。
 3. 绘图前先查看[参考图](references/visualization/examples.md)，按硬件拓扑决定[构图](references/architecture/patterns.md)与[布线](references/visualization/routing.md)，从[符号库](references/visualization/symbols.md)提取图元和锚点，再分别排版与[复核](references/visualization/visual_style.md#review)。
 
-默认按 [Multi-Agent 协作流程](references/collaboration.md)执行：`coordinator` 负责协调与验收，制作与审查由四名独立 subagent 承担。`architecture` 核实源码与配置，按需调用解析工具并提炼架构。`illustration` 绘图，`semantic` 与 `visual` 默认并行盲审同一版成图。明确指定 `single-agent` 时，三阶段依次执行并自检。
+默认按 [Multi-Agent 协作流程](references/collaboration.md)执行：`coordinator` 负责调度与验收，4 名独立 subagent 分别承担制作与审查——`architecture` 核对源码与配置、按需调用解析工具并提炼架构，`illustration` 负责绘图，`semantic` 与 `visual` 默认并行对同一版成图做 blind review。只有在明确指定 `single-agent` 时，才由单个 Agent 依次完成并自检。
 
 ## 命令速查
 
@@ -45,7 +45,7 @@ flowchart LR
 
 发布采用 [SemVer](https://semver.org/)。从 `1.0.0` 起，破坏现有 CLI、交付格式或公开 handoff 协议的兼容性时升 major，兼容的新功能升 minor，兼容的修复升 patch；release candidate 使用 `-rc.1`、`-rc.2` 等后缀。
 
-发布时只需更新 [`__version__`](scripts/hdl2diagram/common/__init__.py) 这一处版本号。回归通过后，给对应提交打上带 `v` 前缀的 annotated tag（如 `v1.0.0-rc.1`）。稳定版还需通过[实际成图评测](evals/README.md)。已发布的 tag 不移动。早期 `v0.x` tag 按历史里程碑补记，可用 `git tag -n --sort=version:refname` 查看说明。
+发布时只需改 [`__version__`](scripts/hdl2diagram/common/__init__.py) 这一处版本号。回归通过后，给对应提交打上带 `v` 前缀的 annotated tag（如 `v1.0.0-rc.1`）。稳定版还需通过[实际成图评测](evals/README.md)。已发布的 tag 不会再改动；早期的 `v0.x` tag 用来标记历史里程碑，可用 `git tag -n --sort=version:refname` 查看说明。
 
 ## 开发与验证
 

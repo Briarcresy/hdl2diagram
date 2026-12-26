@@ -1,10 +1,10 @@
 # 架构图质量回归
 
-这组测试只在维护技能时使用。日常绘图无需创建评分表。运行目录为技能根目录，RTL 和历史成图是外部测试材料，不随技能分发。
+这套回归测试只在维护 Skill 时跑，日常画图不需要建评分表。命令都在 Skill 根目录执行；测试用的 RTL 和历史成图属于外部材料，不包含在 Skill 仓库里。
 
 ## 脚本回归
 
-从技能根目录运行 `python3 tests/run_tests.py`。命令检查和专项测试统一使用 `unittest`。单独验证 SVG 规则可运行 `python3 -m unittest discover -s tests -p test_svg_rules.py -v`。完整回归需要 Verilator 和 Inkscape。外部工程默认在 `../tests/`，也可用 `HDL2DIAGRAM_CASES` 指向样例根目录。缺少工具或外部工程时查看跳过清单。
+在 Skill 根目录运行 `python3 tests/run_tests.py`。命令检查和专项测试都用 `unittest`，单独验证 SVG 规则可以跑 `python3 -m unittest discover -s tests -p test_svg_rules.py -v`。完整回归需要 Verilator 和 Inkscape；外部工程默认放在 `../tests/`，也可以用 `HDL2DIAGRAM_CASES` 指定样例根目录。缺少工具或外部工程时，看测试输出里的 skip 列表即可。
 
 固定同一份 RTL，分别请求默认交付、仅英文、仅 SVG。核对默认四个文件、语言和格式，确认双语图的资源数量、路径和控制条件一致。另用静态 HDL 验证是否如实标注未核实项。
 
@@ -31,7 +31,7 @@ python3 evals/quality.py pair old/arch.svg new/arch.svg trial
 python3 evals/quality.py score trial/review/scores.csv
 ```
 
-同一批图统一按 1000 px 宽审视：先说出主路径，再追踪一个 corner case，必要时回看原图局部。推荐每个案例独立生成三对，报告各维度差异、胜平负及失败次数。单对只用于发现问题，不能推断平均改进幅度。
+同一批图统一按 1000 px 宽审视：先说出主路径，再追踪一个 corner case，必要时回看原图局部。建议每个案例独立跑三组对比，记录各维度差异、胜平负和失败次数。单组对比只用来发现具体问题，不能拿来推算整体提升幅度。
 
 ## 案例和核对点
 
