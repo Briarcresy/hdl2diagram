@@ -36,6 +36,13 @@ def main(argv=None):
     program = Path(sys.argv[0]).name
     args = sys.argv[1:] if argv is None else argv
     parser = argparse.ArgumentParser(prog=program, description=__doc__)
+    package = f"{__package__}.hdl2diagram" if __package__ else "hdl2diagram"
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"hdl2diagram {import_module(package + '.common').__version__}",
+        help="显示 Skill 版本号",
+    )
     parser.add_argument(
         "stage", choices=COMMANDS, help="选择阶段，追加 --help 查看子命令"
     )
@@ -52,7 +59,6 @@ def main(argv=None):
     parser.add_argument("command", choices=commands)
     command = parser.parse_args(args[1:2]).command
     name = commands[command][0]
-    package = f"{__package__}.hdl2diagram" if __package__ else "hdl2diagram"
     module = import_module(f"{package}.{name}")
     # 协作流程自己解析 init、next 和 submit，复用原有的子命令校验。
     consumed = 1 if name == "collaboration.workflow" else 2

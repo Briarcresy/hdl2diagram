@@ -12,7 +12,7 @@ import unittest
 
 from test_structure import ROOT
 from hdl2diagram.architecture.validate import validate
-from hdl2diagram.validation.architecture import check_coverage
+from hdl2diagram.validation.coverage import check_coverage
 from hdl2diagram.analysis.snapshot import snapshot
 
 SCRIPTS = ROOT / "scripts"

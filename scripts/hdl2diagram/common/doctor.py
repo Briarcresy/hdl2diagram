@@ -4,13 +4,17 @@ import argparse
 from importlib.metadata import version, PackageNotFoundError
 import json
 import platform
+from . import __version__
 from .platform import executable
 
 
 def main(argv=None, *, prog=None):
     argparse.ArgumentParser(prog=prog, description=__doc__).parse_args(argv)
     report = dict(
-        system=platform.system(), python=platform.python_version(), static=True
+        hdl2diagram=__version__,
+        system=platform.system(),
+        python=platform.python_version(),
+        static=True,
     )
     for tool in ("verilator", "inkscape", "rsvg-convert", "browser"):
         report[tool] = executable(tool)

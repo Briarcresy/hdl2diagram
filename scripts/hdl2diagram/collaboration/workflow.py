@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import xml.etree.ElementTree as ET
 
 from ..ir import architecture as architecture_ir
-from ..validation.architecture import check_coverage
+from ..validation.coverage import check_coverage
 from . import packets as team_packets
 from ..validation import svg_check
 from ..architecture.validate import validate

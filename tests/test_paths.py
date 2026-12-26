@@ -1,5 +1,6 @@
 """验证文档导航与通过软链接安装后的命令入口。"""
 
+import json
 from pathlib import Path
 import re
 import subprocess
@@ -28,6 +29,20 @@ class PathTests(unittest.TestCase):
                         self.assertIn(
                             f'id="{anchor}"', target.read_text(encoding="utf-8")
                         )
+
+    def test_skill_version(self):
+        def cli(*args):
+            return subprocess.check_output(
+                [sys.executable, ROOT / "scripts/cli.py", *args],
+                cwd=ROOT.parent,
+                text=True,
+            ).strip()
+
+        version = json.loads(cli("common", "doctor"))["hdl2diagram"]
+        self.assertRegex(
+            version, r"^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}(?:-rc\.[1-9]\d*)?$"
+        )
+        self.assertEqual(cli("--version"), f"hdl2diagram {version}")
 
     def test_cli_boundaries(self):
         scripts = ROOT / "scripts"
