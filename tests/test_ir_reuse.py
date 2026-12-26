@@ -1,4 +1,4 @@
-"""同一份硬件事实可供两种视图共用，不重复执行 Verilator。"""
+"""从已有硬件事实提取摘要，不重复执行 Verilator。"""
 
 import json
 import shutil
@@ -13,7 +13,7 @@ from hdl2diagram.ir.hardware import brief
 
 
 @unittest.skipUnless(shutil.which("verilator"), "缺少 Verilator")
-class ModeTests(unittest.TestCase):
+class ReuseTests(unittest.TestCase):
     def test_reuse(self):
         raw = parse("duplex")
         with tempfile.TemporaryDirectory() as work:
@@ -24,7 +24,9 @@ class ModeTests(unittest.TestCase):
                 return subprocess.run(
                     [
                         sys.executable,
-                        ROOT / "scripts/cli.py", "analysis", "verilog",
+                        ROOT / "scripts/cli.py",
+                        "analysis",
+                        "verilog",
                         "--from-ir",
                         f,
                         "--brief",

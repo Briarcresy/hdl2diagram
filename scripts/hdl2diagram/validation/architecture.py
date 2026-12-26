@@ -1,10 +1,7 @@
-import re
 import xml.etree.ElementTree as ET
 
-# 只检查可绘制图元和非空组，精确可见性仍以实际渲染为准。
-NON_RENDERED = frozenset(
-    "defs marker symbol metadata title desc style clipPath mask pattern".split()
-)
+from .svg_rules import non_rendered
+
 WIRE = frozenset("path line polyline polygon use".split())
 SHAPE = WIRE | {"rect", "circle", "ellipse", "text"}
 
@@ -15,16 +12,7 @@ def check_coverage(view, svg):
 
     def visit(el):
         tag = el.tag.rsplit("}", 1)[-1]
-        if (
-            tag in NON_RENDERED
-            or el.get("display") == "none"
-            or el.get("visibility") == "hidden"
-            or re.search(
-                r"(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\b",
-                el.get("style", ""),
-                re.I,
-            )
-        ):
+        if non_rendered(el):
             return set()
         shapes = {tag} if tag in SHAPE else set()
         for child in el:

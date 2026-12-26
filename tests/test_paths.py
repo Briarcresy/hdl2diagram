@@ -56,12 +56,8 @@ class PathTests(unittest.TestCase):
                 "analysis parse",
                 "analysis verilog",
                 "analysis query",
-                "organization design",
-                "collaboration book",
-                "visualization schematic",
                 "visualization symbols",
                 "visualization export",
-                "validation design",
                 "validation svg",
                 "collaboration deliver",
                 "common doctor",
@@ -69,9 +65,6 @@ class PathTests(unittest.TestCase):
                 "collaboration init",
                 "collaboration next",
                 "collaboration submit",
-                "organization book",
-                "visualization book",
-                "validation book",
             ]:
                 with self.subTest(name=name):
                     args = ["alu"] if name == "visualization symbols" else ["--help"]

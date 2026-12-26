@@ -1,69 +1,44 @@
 ---
 name: hdl2diagram
-description: 根据 Verilog、SystemVerilog、VHDL、Chisel、SpinalHDL、Amaranth、MyHDL 或 Bluespec 源码绘制中英文架构图，每种语言交付可编辑 SVG 和 PNG。设计模式基于实际展开的 Verilog/SV，逐实例核对模块类型、端口与信号接线。展示模式用于论文、报告和 PPT，提炼硬件架构与数据通路。支持单 Agent 绘图和多 Agent 分工、独立审图。Use for RTL schematics, module instance and port connectivity diagrams, or publication-quality hardware architecture figures.
+description: 从 Verilog、SystemVerilog、VHDL、Chisel、SpinalHDL、Amaranth、MyHDL 或 Bluespec 源码提炼硬件架构，绘制适合论文、报告和答辩的架构图、微架构图和数据通路图。默认交付中英文可编辑 SVG 和 PNG。Use for publication-quality hardware architecture, microarchitecture and datapath diagrams from HDL or RTL.
 ---
 
-# HDL 设计图与展示图
+# 从 HDL 绘制硬件架构图
 
-## 选择模式
+先明确读者应看懂的核心机制和最终阅读尺寸。用户只给出源码时，从顶层的主数据流入手。仅在顶层、配置或绘制范围有实质歧义时追问。
 
-**被指定为解析子 Agent 时**，直接按[解析流程](references/collaboration.md#start)核实源码与配置，交回结果。不等待派工包，不再委派。
+## 分工与阅读
 
-**已收到角色派工单时**，直接按[角色职责](references/collaboration.md#roles)处理 `task.json` 指定的任务。只交回本角色的产物，不另行派工。
+技能根目录记为 `SKILL_DIR`，命令入口为 `python3 "$SKILL_DIR/scripts/cli.py"`，下文简称 `cli.py`。先运行 `cli.py common guide --role 角色名`，读完输出的必读章节。按需用 `--topic routing` 等查阅专题。
 
-用户指定的模式优先。只读对应指南，按任务需要查阅其中的专题。
+- 已被委派时，只完成本角色的任务，不再派工。解析者 `analysis` 直接核实指定快照。其他角色先读派工包中的 `task.json` 和 `in/request.json`，按 `read_first` 执行。
+- 默认由协调者 `coordinator` 按[协作流程](references/collaboration.md)派工和验收。解析、架构抽象、绘图与导出、语义审查、视觉审查分别交给五名不同的子 Agent。采用宿主能提供的[最高隔离等级](references/collaboration.md#isolation)。仅能逻辑隔离时仍须派工，并发不足时串行执行。
+- 仅在用户明确要求独立制作（`single-agent`）时，由当前 Agent 依次执行下列三个阶段。每阶段运行 `cli.py common guide --solo --role 角色名`，在上下文中整理架构并自检，无需派工包和书面报告。
+- 无法委派时说明缺少的角色和未完成的工作，保留已有成果。协调者不接手制作，不把自检称为独立审查。
 
-| 用户的目标 | 使用的指南 | 图中保留什么 |
-|---|---|---|
-| 编写或审查 RTL，逐实例查线 | [设计模式](references/design_mode.md)（`design`） | 实例名、模块类型、端口与实际绑定 |
-| 论文插图、答辩或汇报 | [展示模式](references/presentation_mode.md)（`presentation`） | 架构概念、资源归属、关键配置与数据流 |
-| 两种都要 | 分别使用两份指南 | 按同一配置解析一次，分别组织、绘制和校验 |
+## 1. 核实硬件事实 · analysis
 
-- 用途不明时先问“需要逐实例核对接线的设计图，还是用于论文或汇报的展示图？”不要根据工程规模猜测。
-- 明确指定设计模式，即使放进 PPT，也要保留实例与接线，可通过分页和字号适应投影。若还要求隐藏所有实例名，说明这会妨碍逐实例定位，询问哪项优先。
+确认顶层、文件列表、参数、宏和生效分支。按[前端能力](references/analysis/hdl_frontends.md#backends)区分原始 HDL 和生成的 RTL。用源码理解意图，用同一配置的展开结果核对数量、位宽和连接。只有生成器源码时标明静态分析的局限，不自行执行生成器。
 
-## 选择协作方式
+小模块可直接精读。大工程从[硬件摘要与局部查询](references/analysis/hardware_ir.md#query)定位源码，回查行为逻辑。源码或配置改变后重新解析。未经证实的细节不画，必要假设在图外说明。
 
-出图模式决定画什么，协作方式决定由谁完成。两者独立，优先遵守用户的选择和宿主的权限限制。
+## 2. 提炼架构 · architecture
 
-- `multi-agent`（多 Agent）主 Agent 只负责协调和验收。按[协作流程](references/collaboration.md)派工，从第 1 步起将 HDL 解析、视图组织、绘图、导出和审查交给子 Agent。解析、视图组织和绘图必须分别交给三个不同的子 Agent，另由两名不同的子 Agent 独立审查语义和视觉。两种图复用同一次解析，串行或返工也不得跨阶段兼任。
-- `single-agent`（单 Agent）由当前 Agent 按下文完成全流程和自检，无需派工包或书面审查报告。
-- `auto`（默认）只要宿主允许且能实际委派，就执行上述多 Agent 流程，单张小图也一样。按[隔离等级](references/collaboration.md#isolation)选用宿主可用的最高等级，依次为 `strict`、`worktree`、`logical`。仅支持逻辑隔离也须派工。并发受限时串行委派。
+[追踪一次操作](references/architecture/abstraction.md#trace)，从输入到结果，再反查来源。确认资源归属、共享条件、暂存位置、停顿和例外路径。按[阅读尺寸与复杂度](references/architecture/abstraction.md#scope)决定详略。小设计画清内部机制，大设计突出分区和主路径。
 
-仅在用户明确指定 `single-agent` 时由当前 Agent 独立制作。若宿主无法委派，说明受限环节和缺少的角色，保留已有成果，不自行接手解析、制作或审查。不得把自检称为独立审查。
-
-技能根目录记为 `SKILL_DIR`。协调者和解析者先运行 `python3 "$SKILL_DIR/scripts/cli.py" common guide --role coordinator` 或 `--role analysis`。后续角色先读派工包的 `read_first`，遇到具体问题再按 `read_on_demand` 查阅。使用 `--topic routing` 等可单独取出专题。
-
-## 1. 核实 HDL 源码和配置
-
-先区分原始 HDL 和生成的 RTL。展示图从源码理解设计意图，再用同一配置的生成结果核对数量、位宽与连接。设计图以展开后的 Verilog/SV 为准。只有生成器、VHDL 或 BSV 时，可画展示图；若用户要设计图，请索取对应的生成结果。不要自行执行生成器。见[多 HDL 分析](references/analysis/hdl_frontends.md#backends)和[运行环境](references/environment.md)。
-
-确认顶层、文件列表、参数覆盖、编译宏和实际生效的分支。两种模式都须忠于 RTL。源码或配置变化后重新解析，不能仅凭结构摘要值判断行为是否变化。
-
-单 Agent 见[解析命令](references/analysis/hdl_frontends.md#single)。设计图使用[完整 IR](references/analysis/hardware_ir.md#full)，展示图可从源码直接核实或借助[结构摘要](references/analysis/hardware_ir.md#fields)定位。大工程用 [cli.py analysis query](references/analysis/hardware_ir.md#query) 按作用域取证。
-
-## 2. 组织视图
-
-- **设计图**按完整实例路径展开，保留父层端口和所有直接子实例。区分直连、常量、表达式、未接和未知绑定，不从摘要反推接线。按[单层互联图或图册流程](references/design_mode.md)生成图纸。
-- **展示图**每次动笔前，绘图者必须逐张打开并查看[全部参考图](references/visualization/examples.md)至少一次，是否借鉴由绘图者自行决定。先读[展示图硬性要求](references/presentation_mode.md#presentation-rules)。按所绘范围的复杂度、主题和最终阅读尺寸[选择展示层级](references/organization/abstraction.md#scope)。小设计画清内部机制，大设计突出分区、共享关系和主路径。优先尝试[分层放大](references/organization/patterns.md#zoom-plan)，局部没有新增信息时采用单幅图。采用中英文对应的架构术语，隐藏内部标识符。按[展示图流程](references/presentation_mode.md#architecture)自主构图。
-
-先确定要表达的内容，再安排位置。信息不足时回查源码，布局拥挤时调整分区和走线，不可为美观改变连接。
+优先尝试[总览与局部放大](references/architecture/patterns.md#zoom-plan)，局部没有新增信息时用单幅图。两种语言共用一份[架构视图](references/architecture/architecture_ir.md)，保留重要单元、连接和源码依据，把位置和造型留给绘图者。
 
 <a id="svg-rules"></a>
-## 3. 绘制与校验
+## 3. 绘制与校样 · illustration
 
-两种模式的 SVG 都保留可编辑文字。根元素声明 `xmlns="http://www.w3.org/2000/svg"` 和 `viewBox`，宽高比与 `viewBox` 一致，首个可见图元为覆盖画布的纯白矩形。使用标准 SVG 图元，ID 全局唯一，多行文字用 `tspan`。禁用 DOCTYPE、滤镜、`foreignObject`、HTML、脚本及外部依赖。
-
-- 设计图用 `cli.py validation design` 对照完整 IR 核对图纸，按原尺寸放大检查端口和网名。
-- 展示图按[校样步骤](references/presentation_mode.md#review)推演正常操作与边界情况，运行 `cli.py validation svg`，按论文栏宽或投影尺寸检查渲染结果。
-
-缺少工具时，按[环境指南](references/environment.md)检查依赖，注明未完成的校验。
+- 动笔前逐张打开并查看[全部参考图](references/visualization/examples.md)至少一次，自主选择构图。运行 `cli.py visualization symbols --list`，有合适图元就[提取符号和锚点](references/visualization/symbols.md#usage)。按真实拓扑安排[端口与回路](references/visualization/routing.md#ports)。
+- 只画硬件结构、关键规格和数据、控制通路。用功能名与标准术语，省去测试激励、波形、伪代码、说明段落和重复图注。除非用户要求，不显示实例名、内部线网名、宏和路径。
+- SVG 根元素声明 `xmlns="http://www.w3.org/2000/svg"` 和 `viewBox`，宽高比一致。首个可见图元为铺满画布的纯白矩形。文字可编辑，多行用 `tspan`，ID 全局唯一。禁用 DOCTYPE、滤镜、`foreignObject`、HTML、脚本和外部依赖。
+- 按[校样步骤](references/visualization/visual_style.md#review)推演正常操作和边界情况。逐版运行 `cli.py validation svg`，按目标尺寸查看全图并放大查线。内容变更同步两版，重新校验。缺工具时查[环境指南](references/environment.md)，列明未完成项。
 
 <a id="delivery"></a>
-## 4. 交付
+## 交付
 
-每张图默认交付四个文件，中文、英文各一份可编辑 SVG 和一份 PNG。按 `TOP.MODE.zh.svg`、`TOP.MODE.zh.png`、`TOP.MODE.en.svg`、`TOP.MODE.en.png` 命名，MODE 取 `design` 或 `presentation`。两种模式都要时各四份，图册按页执行。用户明确限定语言或格式时按其要求缩减。
+默认交付 `TOP.zh.svg`、`TOP.zh.png`、`TOP.en.svg`、`TOP.en.png`。用户指定语言或格式时按要求缩减。两版共用配置、架构、布局、图元、连接和配色。中文用自然的硬件术语，英文版全英文，保留标准缩写与规格，按字长分别排版。
 
-两版共用 RTL 配置、架构、连线和配色。分别翻译标题、功能说明、图例与线注，保留标准缩写、数值、位宽和设计图中的原始 RTL 标识符。按字长微调排版，分别校验 SVG，从对应终版导出 PNG，检查中文缺字、裁切和重叠。不得用改名副本充当翻译。逐项链接四份成图，缺项说明原因。
-
-单页双语图可用 [cli.py collaboration deliver](references/environment.md#delivery) 统一检查并导出。说明图纸范围、主要源码、配置、校验与目检结果，列出未确认项。多 Agent 交付前核对[每个分支的审查结论](references/collaboration.md#finish)，如实列明未完成的核验。临时 IR、派工包和校样切片等无需随图交付。
+从各自的终版 SVG [导出 PNG](references/environment.md#delivery)，检查缺字、裁切和重叠。协调者核对[审查结果](references/collaboration.md#finish)。逐项链接成图，简述范围、依据、校验结果和限制。无需交付临时 IR、派工包和校样切片。

@@ -11,11 +11,12 @@ import xml.etree.ElementTree as ET
 
 from ..ir import architecture as architecture_ir
 from ..validation.architecture import check_coverage
-from . import packets as team_packets, book as design_book
-from ..validation import design as design_check, svg_check
-from ..organization import design as design_view, presentation
+from . import packets as team_packets
+from ..validation import svg_check
+from ..architecture.validate import validate
+from .delivery import check_languages
 from ..common.io import read_json
-from ..ir.design import resolve
+from ..ir.scope import resolve
 from ..analysis.snapshot import snapshot_binding, digest, key_for, snapshot
 from ..ir.hardware import compute_canonical_digest
 
@@ -31,7 +32,6 @@ FAILURES = (
     RecursionError,
 )
 ISOLATION = ("strict", "worktree", "logical")
-MODES = ("design", "presentation")
 STAGES = ("analysis", "view", "drawing")
 REVIEWS = {"semantic": ("normal", "corner"), "visual": ("overview", "detail")}
 
@@ -39,12 +39,6 @@ REVIEWS = {"semantic": ("normal", "corner"), "visual": ("overview", "detail")}
 def init(args, source_key, sources):
     if not args.coordinator or args.coordinator == args.agent:
         raise ValueError("请提供协调者的真实 ID，并将解析委派给不同的子 Agent")
-    if args.book and args.mode == "presentation":
-        raise ValueError("--book 只用于设计图")
-    if (args.recursive or args.page_size is not None) and not args.book:
-        raise ValueError("--recursive 和 --page-size 需要 --book")
-    if args.page_size is not None and args.page_size < 1:
-        raise ValueError("每页图元数量必须为正")
     if not args.goal.strip():
         raise ValueError("请给出绘图目的与交付要求")
     if args.ir:
@@ -67,20 +61,16 @@ def init(args, source_key, sources):
         ):
             raise ValueError("IR 源文件清单与 RTL 快照不符")
     else:
-        if (
-            args.mode != "presentation"
-            or not (args.config or "").strip()
-            or not args.top.strip()
-        ):
-            raise ValueError("只有展示图可直接读源码，需同时指定 --top 与 --config")
+        if not (args.config or "").strip() or not args.top.strip():
+            raise ValueError("直接读源码时需同时指定 --top 与 --config")
         top, config, data = args.top, args.config, None
         if args.scope and args.scope != top and not args.scope.startswith(top + "."):
             raise ValueError("作用域须从顶层开始")
     request = dict(
-        version="team/2",
+        version="team/3",
         coordinator=args.coordinator,
         nonce=secrets.token_hex(8),
-        mode=args.mode,
+        languages=["zh", "en"] if args.lang == "both" else [args.lang],
         goal=args.goal,
         preferred_isolation=next(
             level
@@ -92,10 +82,6 @@ def init(args, source_key, sources):
         config=config,
         rtl=source_key,
         hardware=digest(data) if data else None,
-        book=dict(recursive=args.recursive, size=args.page_size or 32)
-        if args.book
-        else None,
-        english_only=not args.allow_non_english,
         warn_instance_names=not args.allow_rtl_names,
     )
     request["job"] = key_for(request)
@@ -117,30 +103,27 @@ def load_job(team, source_key):
     req = read_json(team / "request.json")
     job = req.pop("job")
     if (
-        req.get("version") != "team/2"
+        req.get("version") != "team/3"
         or not req.get("coordinator")
         or job != key_for(req)
-        or req.get("mode") not in (*MODES, "both")
+        or req.get("languages") not in (["en"], ["zh"], ["zh", "en"])
     ):
         raise ValueError("任务配置已改变，请用新目录重新初始化")
     req["job"] = job
     if req["rtl"] != source_key:
         raise ValueError("RTL 或编译输入已改变，请重新解析并建立新任务")
-    raw = None
     if req["hardware"]:
         data = (team / "hardware.json").read_bytes()
         if digest(data) != req["hardware"]:
             raise ValueError("Hardware IR 已改变，请重新建立任务")
-        raw = json.loads(data)
-    return req, raw
+    return req
 
 
-def check_presentation(request, view, path):
+def check_drawing(request, view, path, lang):
     args = SimpleNamespace(
         svg=path,
-        design=False,
         bbox_check=True,
-        english_only=request["english_only"],
+        english_only=lang == "en",
         warn_instance_names=request["warn_instance_names"],
     )
     errors, warnings, info = [], [], []
@@ -148,20 +131,7 @@ def check_presentation(request, view, path):
     if errors or warnings:
         raise ValueError("；".join(errors + warnings))
     check_coverage(view, path)
-    return info + view["unknowns"]
-
-
-def check_design(raw, view, path, request):
-    if request["book"]:
-        result = design_book.inspect_book(view, path)
-    else:
-        result = design_check.audit(raw, view, path)
-    issues = (
-        result.get("diagnostics") or result.get("errors") or result.get("warnings", [])
-    )
-    if result["status"] == "failed":
-        raise ValueError(json.dumps(issues, ensure_ascii=False))
-    return issues
+    return info
 
 
 def task(role, inputs, output, **fields):
@@ -204,11 +174,11 @@ def repair(team, assignment, feedback, previous=False):
     )
 
 
-def review(team, mode, revision, inputs, candidate, issues, records, sources):
+def review(team, languages, revision, inputs, candidate, issues, records, sources):
     pending, findings, errors, incomplete = [], [], [], []
     reviewers = {}
     for role in REVIEWS:
-        output = f"{mode}/reviews/{revision}/{role}.json"
+        output = f"reviews/{revision}/{role}.json"
         path = team / output
         # 视觉审查不接收分析意见，两个审查人都看不到对方的报告。
         given = inputs if role == "semantic" else []
@@ -218,6 +188,8 @@ def review(team, mode, revision, inputs, candidate, issues, records, sources):
             continue
         try:
             report = read_review(path, role, revision, sources)
+            if len(languages) > 1 and report.get("languages") != languages:
+                raise ValueError("双语报告须确认两版均已核对，languages 应与请求一致")
             agents = team_packets.authors(records, output, digest(path.read_bytes()))
         except FAILURES as exc:
             errors.append(f"{role}：{exc}")
@@ -251,28 +223,17 @@ def review(team, mode, revision, inputs, candidate, issues, records, sources):
     return dict(result, status="partial" if issues else "ready")
 
 
-def branch(team, req, raw, sources, mode, records):
+def progress(team, req, sources, records):
     """由当前交接件推导进度，不存可过期的“已通过”标记。"""
-    design = mode == "design"
-    book = design and req["book"]
-    inputs = ["RTL"] + (["hardware.json"] if raw else [])
-    view_file = "design/view.json" if design else "presentation/architecture.json"
-    organize = task("structure" if design else "architecture", inputs, view_file)
+    inputs = ["RTL"] + (["hardware.json"] if req["hardware"] else [])
+    view_file = "architecture.json"
+    organize = task("architecture", inputs, view_file)
     path = team / view_file
     if not path.exists():
         return dict(status="work", tasks=[organize])
     try:
         view = read_json(path)
-        if design:
-            expected = (
-                design_book.build_book(raw, scope=req["scope"], **book)
-                if book
-                else design_view.build_view(raw, req["scope"])
-            )
-            if view != expected:
-                raise ValueError("设计视图与本次作用域或配置不符")
-        else:
-            presentation.validate(view, req, sources)
+        validate(view, req, sources)
         team_packets.authors(records, view_file, digest(path.read_bytes()))
     except FAILURES as exc:
         return dict(
@@ -284,24 +245,25 @@ def branch(team, req, raw, sources, mode, records):
     inputs.append(view_file)
 
     # 更改视图即换用新的绘图目录，旧图不会误入下一轮。
-    version = key_for(req["job"], mode, view)
-    candidate = f"{mode}/{version}/" + ("book" if book else "diagram.svg")
-    draw = task(
-        "schematic" if design else "illustration",
-        [view_file],
-        candidate,
-    )
+    version = key_for(req["job"], view)
+    languages = req["languages"]
+    bilingual = len(languages) == 2
+    candidate = f"drawings/{version}/" + ("artwork" if bilingual else "diagram.svg")
+    draw = task("illustration", [view_file], candidate)
     path = team / candidate
     if not path.exists():
         return dict(status="work", tasks=[draw])
     content = team_packets.fingerprint(path)
     try:
         team_packets.authors(records, candidate, content)
-        issues = (
-            check_design(raw, view, path, req)
-            if design
-            else check_presentation(req, view, path)
-        )
+        paths = {
+            lang: path / f"diagram.{lang}.svg" if bilingual else path
+            for lang in languages
+        }
+        issues = list(view["unknowns"])
+        for lang, svg in paths.items():
+            issues.extend(check_drawing(req, view, svg, lang))
+        check_languages(paths)
     except FAILURES as exc:
         return dict(
             status="revise",
@@ -311,7 +273,7 @@ def branch(team, req, raw, sources, mode, records):
         )
     result = review(
         team,
-        mode,
+        languages,
         key_for(version, content),
         inputs,
         candidate,
@@ -345,9 +307,8 @@ def inspect(args):
         for path in team.rglob("*")
     ):
         raise ValueError("协调目录只能包含普通文件和目录")
-    req, raw = load_job(team, source_key)
+    req = load_job(team, source_key)
     preferred = req.get("preferred_isolation", "logical")
-    modes = MODES if req["mode"] == "both" else [req["mode"]]
     records = team_packets.receipts(team, req["job"])
     team_packets.check_roles(records)
     team_packets.authors(records, "request.json", req["job"])
@@ -355,45 +316,20 @@ def inspect(args):
         args.command == "submit" and args.agent == req["coordinator"]
     ):
         raise ValueError("协调者只负责派工与验收，不能提交解析、制作或审查产物")
-    branches = {m: branch(team, req, raw, sources, m, records) for m in modes}
-    # 共享的解析结论一旦被推翻，两份图都需要以新任务为准。
-    for failed in branches.values():
-        if failed.get("stage") == "analysis":
-            detail = dict(
-                status="revise", stage="analysis", findings=failed["findings"]
-            )
-            return dict(
-                job=req["job"],
-                preferred_isolation=preferred,
-                status="revise",
-                branches={m: detail for m in modes},
-            )
+    state = progress(team, req, sources, records)
+    tasks = state.get("tasks", [])
     if args.command == "submit":
         return team_packets.submit(
-            args.packet,
-            team,
-            req["job"],
-            branches,
-            args.agent,
-            records,
-            args.isolation,
+            args.packet, team, req["job"], tasks, args.agent, records, args.isolation
         )
-    status = next(
-        s
-        for s in ("revise", "work", "partial", "ready")
-        if any(b["status"] == s for b in branches.values())
-    )
-    if args.packets and any(b.get("tasks") for b in branches.values()):
-        team_packets.export(args.packets, team, rtl, req["job"], branches)
-    # 仅根据本轮视图、候选图及对应审查版本汇总，旧版回执保留在历史中。
-    outputs = {"design/view.json", "presentation/architecture.json"}
-    for mode, state in branches.items():
-        if "candidate" in state:
-            outputs.add(state["candidate"])
-            outputs.update(
-                f"{mode}/reviews/{state['revision']}/{role}.json"
-                for role in state["reviewers"]
-            )
+    if args.packets and tasks:
+        team_packets.export(args.packets, team, rtl, req["job"], tasks)
+    outputs = {"architecture.json"}
+    if "candidate" in state:
+        outputs.add(state["candidate"])
+        outputs.update(
+            f"reviews/{state['revision']}/{role}.json" for role in state["reviewers"]
+        )
     actual = {
         r["output"]: r.get("isolation", "unknown")
         for r in records
@@ -403,10 +339,9 @@ def inspect(args):
     }
     return dict(
         job=req["job"],
-        status=status,
         preferred_isolation=preferred,
         actual_isolation=actual,
-        branches=branches,
+        **state,
     )
 
 
@@ -448,17 +383,18 @@ def main(argv=None, *, prog=None):
         default="logical",
         help="本次派工实际使用的隔离等级，默认 logical，与 next --strict 无关",
     )
-    start.add_argument("--mode", choices=(*MODES, "both"), required=True)
+    start.add_argument(
+        "--lang",
+        choices=("zh", "en", "both"),
+        default="both",
+        help="默认中英文共用一次架构抽象",
+    )
     start.add_argument("--goal", required=True, help="范围、读者、目标尺寸及其他要求")
     source = start.add_mutually_exclusive_group(required=True)
     source.add_argument("--ir", type=Path, help="本次解析的完整 Hardware IR")
-    source.add_argument("--top", help="仅展示模式直接精读 RTL 时使用")
+    source.add_argument("--top", help="直接精读 RTL 时使用")
     start.add_argument("--config", help="直接精读时声明有效参数、宏和限制")
     start.add_argument("--scope", help="目标实例路径，默认顶层")
-    start.add_argument("--book", action="store_true", help="设计图改用图册")
-    start.add_argument("--recursive", action="store_true")
-    start.add_argument("--page-size", type=int)
-    start.add_argument("--allow-non-english", action="store_true")
     start.add_argument("--allow-rtl-names", action="store_true")
     check.add_argument("--strict", action="store_true", help="仅 ready 返回零")
     start.set_defaults(strict=False)

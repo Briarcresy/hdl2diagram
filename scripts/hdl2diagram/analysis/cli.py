@@ -66,7 +66,7 @@ def main(argv: list[str] | None = None, *, prog=None, legacy=False) -> int:
         "-o",
         "--output",
         metavar="文件",
-        help="完整模式默认 ir_raw.json，概览默认标准输出",
+        help="完整 IR 默认 ir_raw.json，概览默认标准输出",
     )
     parser.add_argument(
         "--top", default=None, metavar="模块", help="显式指定顶层模块名"

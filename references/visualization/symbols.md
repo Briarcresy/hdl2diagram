@@ -1,8 +1,27 @@
 # 硬件符号库
 
-> 优先用 `python3 "$SKILL_DIR/scripts/cli.py" visualization symbols 名称 --info` 提取单个图元及局部坐标。下列分类链接可直接预览。图形、尺寸和端口均保存在 SVG 的 `defs` 内。
+<a id="usage"></a>
+## 选择图元和连接锚点
 
-按需复制一个完整的 `<g>`，放入主图的 SVG 根元素中。按 RTL 选择图元和端口，槽数、行数和端口数均为示例。配色与字体沿用[主图样式](visual_style.md)，跨模块连线参考[总线画法](routing.md)。
+绘图前先列出可用符号。库中有符合硬件语义和端口需求的图元时，直接提取并保留来源属性。没有合适图元时可组合或自绘，按实际功能决定形状，避免用相似符号暗示错误的功能。自绘选择器须遵守[标注规则](#selector-check)。细节按需查阅下方分类。
+
+```sh
+python3 "$SKILL_DIR/scripts/cli.py" visualization symbols --list
+python3 "$SKILL_DIR/scripts/cli.py" visualization symbols mux --inputs 3 --id result_select --info
+python3 "$SKILL_DIR/scripts/cli.py" visualization symbols "sync fifo" --x 120 --y 80 --scale 1.2 --id fifo_a --info
+```
+
+用 Python 拼装 SVG 时，将技能的 `scripts/` 加入 `PYTHONPATH`，直接调用同一接口。给每个实例分配唯一的 ID。
+
+```python
+from hdl2diagram.visualization.symbols import symbol
+
+mux = symbol("mux", x=120, y=80, scale=1.2, ident="select", inputs=3)
+fragment = mux.svg
+x, y = mux.anchors["outputs"][0]
+```
+
+`width`、`height` 已计入缩放。`anchors` 中的 `inputs`、`outputs`、`control` 是已平移和缩放的画布坐标，不要重复变换。脚本可识别未知库名，仍须人工核实图形、端口和信号语义。
 
 - **坐标**　`--info` 输出局部宽 × 高，原点在左上角，向右、向下为正。锚点取短引线的外端，箭头尖端落在锚点上。默认左进右出，其他方向以各符号标注为准。
 - **放置**　在组上加 `transform="translate(120 80) scale(1.5)"`，局部点 `(x,y)` 即落在 `(120+1.5x,80+1.5y)`。例如逻辑门输出 `(72,24)` 变为 `(228,116)`。等比缩放并为描边留出边距。

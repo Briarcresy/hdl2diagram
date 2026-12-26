@@ -16,7 +16,7 @@ from hdl2diagram.ir.query import query  # noqa: E402
 class Boundaries(unittest.TestCase):
     def test_imports(self):
         base = {"common", "ir"}
-        stages = {"analysis", "organization", "visualization"}
+        stages = {"analysis", "architecture", "visualization"}
         allowed = {
             "common": set(),
             "ir": {"common"},
@@ -58,31 +58,29 @@ class Boundaries(unittest.TestCase):
         for ref in guides.TOPICS.values():
             self.assertTrue(guides.section(ref).startswith("#"), ref)
         for role in guides.ROLES:
-            for mode in ("design", "presentation"):
-                plan = guides.reading(role, mode)
-                self.assertTrue(plan["read_first"])
-                if role in ("analysis", "coordinator"):
-                    continue
-                task = packets.local_task(
-                    "job", mode, dict(role=role, inputs=[], output="test.json")
-                )
-                for field, value in plan.items():
-                    self.assertEqual(task[field], value)
-        self.assertNotIn(
-            "hardware", guides.reading("visual", "design")["read_on_demand"]
-        )
-        self.assertNotIn(
-            "routing", guides.reading("visual", "design")["read_on_demand"]
-        )
-        self.assertIn(
-            "routing", guides.reading("visual", "presentation")["read_on_demand"]
-        )
+            plan = guides.reading(role)
+            self.assertTrue(plan["read_first"])
+            if role in ("analysis", "coordinator"):
+                continue
+            task = packets.local_task(
+                "job", dict(role=role, inputs=[], output="test.json")
+            )
+            for field, value in plan.items():
+                self.assertEqual(task[field], value)
+        for solo in (True, False):
+            first = guides.reading("illustration", solo)["read_first"]
+            for topic in ("examples", "symbol-use", "ports", "zoom"):
+                self.assertIn(guides.TOPICS[topic], first)
+        for role in ("analysis", "architecture", "illustration"):
+            for ref in guides.reading(role, True)["read_first"]:
+                self.assertNotIn("collaboration.md", ref)
 
     def test_section_boundaries(self):
-        text = guides.section(guides.TOPICS["commands"])
-        self.assertIn("visualization schematic", text)
-        self.assertNotIn("详略由谁决定", text)
-        self.assertNotIn("cli.py collaboration", guides.section(guides.TOPICS["analysis"]))
+        text = guides.section(guides.TOPICS["drawing"])
+        self.assertNotIn('<a id="review">', text)
+        self.assertNotIn(
+            "cli.py collaboration", guides.section(guides.TOPICS["analysis"])
+        )
 
 
 class Queries(unittest.TestCase):

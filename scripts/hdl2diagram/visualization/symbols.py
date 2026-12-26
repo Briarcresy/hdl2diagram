@@ -7,6 +7,8 @@
   python3 scripts/cli.py visualization symbols fifo --info      # 附带该符号的尺寸与端口坐标说明
 """
 
+from dataclasses import dataclass
+from functools import lru_cache
 import argparse
 import math
 import xml.etree.ElementTree as ET
@@ -147,10 +149,133 @@ def render(svg, x, y, scale, color, ident):
     return f"<g {' '.join(attrs)}>\n{svg}\n</g>"
 
 
+@dataclass(frozen=True)
+class Symbol:
+    svg: str
+    width: float | None
+    height: float | None
+    anchors: dict
+    info: str
+
+
+@lru_cache(maxsize=16)
+def _catalog(path, variant):
+    return load(path, variant)
+
+
+@lru_cache(maxsize=16)
+def _groups(path, variant):
+    if path.suffix == ".md":
+        return {}
+    return {
+        g.attrib["data-name"]: g
+        for _, g in _assets(path)
+        if g.get("data-variant")
+        == (variant if g.get("data-name") == "Comparator" else None)
+    }
+
+
+def symbol(
+    query,
+    *,
+    x=0,
+    y=0,
+    scale=1,
+    color=None,
+    ident=None,
+    compare=None,
+    inputs=None,
+    outputs=None,
+    library=LIBRARY,
+):
+    """按画布坐标返回图元、缩放后的尺寸及端口。旧 Markdown 图集仅支持片段。"""
+    if compare is not None and compare not in (*RELATIONS, "multi", "selectable"):
+        raise ValueError("不支持的比较器类型")
+    if any(type(n) is not int for n in (inputs, outputs) if n is not None):
+        raise ValueError("端口数须为整数")
+    if not all(map(math.isfinite, (x, y, scale))):
+        raise ValueError("坐标和缩放比例必须为有限数")
+    if ident is not None and not re.fullmatch(r"[A-Za-z_][\w.:-]*", ident):
+        raise ValueError("请使用以字母或下划线开头的 SVG ID")
+    if color and not re.fullmatch(
+        r"#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?|[a-zA-Z]+|rgba?\([0-9.,% ]+\)", color
+    ):
+        raise ValueError("请使用颜色名、十六进制或 RGB 颜色")
+    if scale <= 0:
+        raise ValueError("缩放比例必须为正")
+    items = _catalog(library, compare)
+    title, name, sec, svg, intro, note = find(items, query)
+    group = _groups(library, compare).get(name)
+    anchors = {}
+    width = height = None
+    if group is not None:
+        width, height = (
+            float(group.attrib["data-" + key]) * scale for key in ("width", "height")
+        )
+        for key in ("inputs", "outputs", "control"):
+            anchors[key] = [
+                tuple(map(float, xy.split(",")))
+                for xy in group.get("data-" + key, "").split(";")
+                if xy
+            ]
+    if compare:
+        if name != "Comparator":
+            raise ValueError("--compare 仅用于比较器")
+        if library.suffix == ".md":
+            _, _, _, svg, intro, note = find(load(variant=compare), "cmp")
+    if inputs is not None and (name != "MUX" or inputs < 2):
+        raise ValueError("--inputs 仅用于 MUX，输入数至少为 2")
+    if outputs is not None and (name != "DEMUX" or outputs < 2):
+        raise ValueError("--outputs 仅用于 DEMUX，输出数至少为 2")
+    if name in ("MUX", "DEMUX"):
+        mux = name == "MUX"
+        legacy = query.strip().lower() in ("mux n", "mux n:1", "demux 1:n")
+        n = (inputs if mux else outputs) or (4 if legacy else 2)
+        if n != 2:
+            template = "M0 {:g} H17" if mux else "M47 {:g} H64"
+            baseline = template.format(20) + " " + template.format(60)
+            # 端口多时把首尾引线收进长边，避免落在梯形顶点之外。
+            margin = 2 if n >= 20 else 0
+            step = (80 - 2 * margin) / n
+            ys = [f"{margin + step * (i + 0.5):g}" for i in range(n)]
+            anchors["inputs" if mux else "outputs"] = [
+                (0 if mux else 64, float(y)) for y in ys
+            ]
+            leads = " ".join(template.format(float(y)) for y in ys)
+            if library.suffix != ".md":
+                side = "输入" if mux else "输出"
+                note = re.sub(
+                    side + r" [^，]+", side + "端纵坐标 " + "、".join(ys), note
+                )
+            if baseline not in svg:
+                raise ValueError("当前符号库缺少可调整的多路端口")
+            svg = svg.replace(baseline, leads)
+        field = "inputs" if mux else "outputs"
+        svg = svg.replace(
+            "<polygon ",
+            f'<polygon data-symbol="{name.lower()}" data-{field}="{n}" ',
+            1,
+        )
+        note += " 梯形内留白，文字和箭头放在外部。"
+        note += f" 本次生成 {n} 路{'输入' if mux else '输出'}。"
+    fragment = render(svg, x, y, scale, color, ident)
+    if group is not None:
+        fragment = fragment.replace(
+            "<g ", f'<g data-source="library" data-library-symbol={quoteattr(name)} ', 1
+        )
+    ET.fromstring(fragment)
+    points = {
+        key: tuple((x + px * scale, y + py * scale) for px, py in coords)
+        for key, coords in anchors.items()
+    }
+    return Symbol(fragment, width, height, points, f"{title}（{sec}）\n{intro}\n{note}")
+
+
 def main(argv=None, *, prog=None):
     ap = argparse.ArgumentParser(
         prog=prog,
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     ap.add_argument("name", nargs="?", help="符号名，如 adder、mux、sync fifo")
     ap.add_argument(
@@ -169,73 +294,29 @@ def main(argv=None, *, prog=None):
     ap.add_argument("--id", dest="ident", help="外层 <g> 的 id，须全图唯一")
     ap.add_argument("--library", type=Path, default=LIBRARY)
     args = ap.parse_args(argv)
-    if not all(map(math.isfinite, (args.x, args.y, args.scale))):
-        ap.error("坐标和缩放比例必须为有限数")
-    if args.ident is not None and not re.fullmatch(r"[A-Za-z_][\w.:-]*", args.ident):
-        ap.error("请使用以字母或下划线开头的 SVG ID")
-    if args.color and not re.fullmatch(
-        r"#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?|[a-zA-Z]+|rgba?\([0-9.,% ]+\)", args.color
-    ):
-        ap.error("请使用颜色名、十六进制或 RGB 颜色")
-    if args.scale <= 0:
-        print("错误：--scale 必须为正", file=sys.stderr)
-        return 1
     try:
-        items = load(args.library, None if args.list else args.compare)
         if args.list:
-            for title, _, sec, *_ in items:
+            for title, _, sec, *_ in load(args.library):
                 print(f"{title}\t[{sec}]")
             return 0
         if not args.name:
             ap.error("需要符号名或 --list")
-        title, name, sec, svg, intro, note = find(items, args.name)
-        if args.compare:
-            if name != "Comparator":
-                ap.error("--compare 仅用于比较器")
-            if args.library.suffix == ".md":
-                _, _, _, svg, intro, note = find(load(variant=args.compare), "cmp")
-        if args.inputs is not None and (name != "MUX" or args.inputs < 2):
-            ap.error("--inputs 仅用于 MUX，输入数至少为 2")
-        if args.outputs is not None and (name != "DEMUX" or args.outputs < 2):
-            ap.error("--outputs 仅用于 DEMUX，输出数至少为 2")
-        if name in ("MUX", "DEMUX"):
-            mux = name == "MUX"
-            legacy = args.name.strip().lower() in ("mux n", "mux n:1", "demux 1:n")
-            n = (args.inputs if mux else args.outputs) or (4 if legacy else 2)
-            if n != 2:
-                template = "M0 {:g} H17" if mux else "M47 {:g} H64"
-                baseline = template.format(20) + " " + template.format(60)
-                # 端口多时把首尾引线收进长边，避免落在梯形顶点之外。
-                margin = 2 if n >= 20 else 0
-                step = (80 - 2 * margin) / n
-                ys = [f"{margin + step * (i + 0.5):g}" for i in range(n)]
-                leads = " ".join(template.format(float(y)) for y in ys)
-                if args.library.suffix != ".md":
-                    side = "输入" if mux else "输出"
-                    note = re.sub(
-                        side + r" [^，]+", side + "端纵坐标 " + "、".join(ys), note
-                    )
-                if baseline not in svg:
-                    ap.error("当前符号库缺少可调整的多路端口")
-                svg = svg.replace(baseline, leads)
-            field = "inputs" if mux else "outputs"
-            svg = svg.replace(
-                "<polygon ",
-                f'<polygon data-symbol="{name.lower()}" data-{field}="{n}" ',
-                1,
-            )
-            note += " 梯形内留白，文字和箭头放在外部。"
-            note += f" 本次生成 {n} 路{'输入' if mux else '输出'}。"
-        fragment = render(svg, args.x, args.y, args.scale, args.color, args.ident)
-        ET.fromstring(fragment)
+        result = symbol(
+            args.name,
+            x=args.x,
+            y=args.y,
+            scale=args.scale,
+            color=args.color,
+            ident=args.ident,
+            compare=args.compare,
+            inputs=args.inputs,
+            outputs=args.outputs,
+            library=args.library,
+        )
     except (KeyError, OSError, ValueError, IndexError, ET.ParseError) as exc:
         print(f"错误：{exc}", file=sys.stderr)
         return 1
     if args.info:
-        print(
-            "<!-- "
-            + f"{title}（{sec}）\n{intro}\n{note}".replace("--", "- -")
-            + "\n-->"
-        )
-    print(fragment)
+        print("<!-- " + result.info.replace("--", "- -") + "\n-->")
+    print(result.svg)
     return 0

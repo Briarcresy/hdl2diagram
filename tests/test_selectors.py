@@ -1,4 +1,4 @@
-"""验证实际导出的符号及展示图中的跨组标注。"""
+"""验证实际导出的符号及架构图中的跨组标注。"""
 
 import json
 from pathlib import Path
@@ -11,12 +11,18 @@ import unittest
 S = Path(__file__).resolve().parents[1] / "scripts"
 
 
+sys.path.insert(0, str(S))
+from hdl2diagram.visualization.symbols import symbol as make_symbol, load  # noqa: E402
+
+
 def symbol(name="mux", n=2):
     option = "--inputs" if name == "mux" else "--outputs"
     return subprocess.check_output(
         [
             sys.executable,
-            S / "cli.py", "visualization", "symbols",
+            S / "cli.py",
+            "visualization",
+            "symbols",
             name,
             option,
             str(n),
@@ -33,6 +39,39 @@ def symbol(name="mux", n=2):
     )
 
 
+class LibraryTests(unittest.TestCase):
+    def test_catalog(self):
+        for _, name, *_ in load():
+            with self.subTest(name=name):
+                result = make_symbol(name)
+                self.assertIn('data-source="library"', result.svg)
+                self.assertGreater(result.width, 0)
+                self.assertGreater(result.height, 0)
+                self.assertEqual(set(result.anchors), {"inputs", "outputs", "control"})
+
+    def test_python_and_cli(self):
+        mux = make_symbol("mux", x=20, y=10, scale=2, inputs=4, ident="sel")
+        self.assertEqual(mux.svg, symbol("mux", 4).strip())
+        self.assertEqual((mux.width, mux.height), (128, 160))
+        self.assertEqual(
+            mux.anchors["inputs"], ((20, 30), (20, 70), (20, 110), (20, 150))
+        )
+        self.assertEqual(mux.anchors["outputs"], ((148, 90),))
+        self.assertEqual(mux.anchors["control"], ((84, 170),))
+        self.assertEqual(len(make_symbol("demux", outputs=5).anchors["outputs"]), 5)
+        self.assertEqual(len(make_symbol("cmp", compare="multi").anchors["outputs"]), 3)
+        self.assertEqual(make_symbol("sync fifo").anchors["control"], ())
+        for kwargs in (
+            {"scale": 0},
+            {"x": float("nan")},
+            {"inputs": 2.5},
+            {"inputs": True},
+            {"ident": "a b"},
+        ):
+            with self.assertRaises(ValueError):
+                make_symbol("mux", **kwargs)
+
+
 @unittest.skipUnless(shutil.which("inkscape"), "几何检查需要 Inkscape")
 class SelectorTests(unittest.TestCase):
     def check_svg(self, fragment, valid):
@@ -45,7 +84,9 @@ class SelectorTests(unittest.TestCase):
             r = subprocess.run(
                 [
                     sys.executable,
-                    S / "cli.py", "validation", "svg",
+                    S / "cli.py",
+                    "validation",
+                    "svg",
                     "--svg",
                     path,
                     "--strict",
@@ -58,6 +99,15 @@ class SelectorTests(unittest.TestCase):
             self.assertEqual(r.returncode, 0 if valid else 1, report)
             self.assertEqual(report["checks_skipped"], [], report)
             return report
+
+    def test_unknown_library_symbol(self):
+        result = self.check_svg(
+            symbol().replace(
+                'data-library-symbol="MUX"', 'data-library-symbol="Missing"'
+            ),
+            False,
+        )
+        self.assertIn("未识别的库图元：Missing", result["warnings"])
 
     def test_generated(self):
         for kind, n in [("mux", 2), ("mux", 3), ("demux", 4), ("mux", 32)]:

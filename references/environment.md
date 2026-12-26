@@ -62,25 +62,18 @@ $Run = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
 New-Item -ItemType Directory -Path $Run | Out-Null
 py -3 "$S\cli.py" analysis parse --backend pyslang --top Top -f ".\files.f" -o "$Run\hardware.json"
 if ($LASTEXITCODE) { throw "请检查编译诊断" }
-py -3 "$S\cli.py" organization design --ir "$Run\hardware.json" -o "$Run\view.json"
-if ($LASTEXITCODE) { throw "无法组织设计视图" }
-foreach ($lang in "zh","en") {
-    py -3 "$S\cli.py" visualization schematic --view "$Run\view.json" --lang $lang -o "Top.design.$lang.svg"
-    if ($LASTEXITCODE) { throw "绘制失败" }
-}
-py -3 "$S\cli.py" collaboration deliver Top.design --ir "$Run\hardware.json" --view "$Run\view.json"
+py -3 "$S\cli.py" analysis query "$Run\hardware.json" --summary
+# 按架构视图绘制 Top.zh.svg 和 Top.en.svg 后执行
+py -3 "$S\cli.py" collaboration deliver Top
 ```
-
-只画展示图时，可用 `py -3 "$S\cli.py" analysis parse --brief --format md ".\src"` 辅助阅读。按[展示模式](presentation_mode.md)绘制两版 SVG，再运行 `py -3 "$S\cli.py" collaboration deliver Top.presentation`。
 
 <a id="delivery"></a>
-## 单页双语校验与导出
+## 双语校验与导出
 
-按[交付约定](../SKILL.md#delivery)准备两份 SVG。在成图目录运行对应命令，文件名前缀不含语言和扩展名。Windows 将 `python3` 换成 `py -3`。
+按[交付约定](../SKILL.md#delivery)准备两份 SVG。传入不含语言和扩展名的前缀，命令先检查两版，再分别导出 200 dpi 的 PNG。已有 PNG 时停止，避免覆盖。
 
 ```sh
-python3 "$SKILL_DIR/scripts/cli.py" collaboration deliver Top.presentation
-python3 "$SKILL_DIR/scripts/cli.py" collaboration deliver Top.design --ir "$RUN/hardware.json" --view "$RUN/view.json"
+python3 "$SKILL_DIR/scripts/cli.py" collaboration deliver Top
 ```
 
-两版均通过基础检查后才导出 PNG。已有 PNG 时停止，避免覆盖。默认允许带警告或部分核对的结果导出，须说明未完成的检查。加 `--strict` 可阻止这类导出。脚本只能发现明显重复的文本和部分语言问题，仍需[目检](visualization/visual_style.md#proofing)。图册按[设计模式](design_mode.md)逐页核对。
+加 `--strict` 可在有警告或未完成边界检查时停止导出。脚本只筛查常见字符，仍需[目检](visualization/visual_style.md#proofing)两版译文与布局。仅需一种语言时按[校样步骤](visualization/visual_style.md#review)单独校验和导出。

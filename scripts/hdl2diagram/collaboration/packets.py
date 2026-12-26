@@ -15,39 +15,37 @@ def write_json(path, value):
     create_file(path, json.dumps(value, ensure_ascii=False, indent=2) + "\n")
 
 
-def local_task(job, mode, assignment):
+def local_task(job, assignment):
     inputs = ["project" if f == "RTL" else "in/" + f for f in assignment["inputs"]]
     return dict(
         assignment,
-        **reading(assignment["role"], mode),
-        mode=mode,
-        ticket=key_for(job, mode, assignment),
+        **reading(assignment["role"]),
+        ticket=key_for(job, assignment),
         inputs=inputs,
         output="out/" + Path(assignment["output"]).name,
     )
 
 
-def export(directory, team, rtl, job, branches):
+def export(directory, team, rtl, job, tasks):
     """仅为需要回查源码的角色提供 project，输入与写入目录分开。"""
     directory.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=directory.parent) as tmp:
         stage = Path(tmp) / "packets"
-        for mode, info in branches.items():
-            for assignment in info.get("tasks", []):
-                local = local_task(job, mode, assignment)
-                root = stage / mode / local["role"]
-                (root / "out").mkdir(parents=True)
-                for name, target in zip(assignment["inputs"], local["inputs"]):
-                    src = rtl if name == "RTL" else team / name
-                    dest = root / target
-                    dest.parent.mkdir(parents=True, exist_ok=True)
-                    if src.is_dir():
-                        shutil.copytree(src, dest, symlinks=True)
-                        if any(f.is_symlink() for f in dest.rglob("*")):
-                            raise ValueError("派工输入发生变化，发现符号链接")
-                    else:
-                        shutil.copyfile(src, dest)
-                write_json(root / "task.json", local)
+        for assignment in tasks:
+            local = local_task(job, assignment)
+            root = stage / local["role"]
+            (root / "out").mkdir(parents=True)
+            for name, target in zip(assignment["inputs"], local["inputs"]):
+                src = rtl if name == "RTL" else team / name
+                dest = root / target
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                if src.is_dir():
+                    shutil.copytree(src, dest, symlinks=True)
+                    if any(f.is_symlink() for f in dest.rglob("*")):
+                        raise ValueError("派工输入发生变化，发现符号链接")
+                else:
+                    shutil.copyfile(src, dest)
+            write_json(root / "task.json", local)
         if stage.exists():
             stage.rename(directory)
 
@@ -55,19 +53,16 @@ def export(directory, team, rtl, job, branches):
 def fingerprint(path):
     if path.is_symlink():
         raise ValueError("不接收符号链接")
-    if path.name != "book":
+    if path.name != "artwork":
         if not path.is_file():
             raise ValueError(f"需要普通文件：{path.name}")
         return digest(path.read_bytes())
-    files = sorted(path.iterdir())
-    if not files or any(
-        f.is_symlink()
-        or not f.is_file()
-        or (f.name != "index.md" and f.suffix != ".svg")
-        for f in files
-    ):
-        raise ValueError("图册只能包含 index.md 和各页 SVG")
-    return key_for([(f.name, digest(f.read_bytes())) for f in files])
+    if not path.is_dir() or {f.name for f in path.iterdir()} != {
+        "diagram.zh.svg",
+        "diagram.en.svg",
+    }:
+        raise ValueError("artwork 只能包含 diagram.zh.svg 和 diagram.en.svg")
+    return key_for([(f.name, fingerprint(f)) for f in sorted(path.iterdir())])
 
 
 def record(team, job, output, hash_value, role, agent, isolation=None):
@@ -100,7 +95,7 @@ def authors(records, output, hash_value):
     return agents
 
 
-# 两种模式可复用同阶段人员，语义和视觉审查必须分人。
+# 语义和视觉审查必须分人。
 STAGES = {
     role: role if stage == "review" else stage
     for role, (stage, _, _) in ROLES.items()
@@ -109,18 +104,18 @@ STAGES = {
 
 
 def check_roles(records):
-    """同一任务内，跨模式和返工轮次均按宿主身份隔离阶段。"""
+    """同一任务内，跨返工轮次均按宿主身份隔离阶段。"""
     assigned = {}
     for record in records:
         agent = record["agent"]
         stage = STAGES[record["role"]]
         if assigned.setdefault(agent, stage) != stage:
             raise ValueError(
-                "解析、视图组织、绘图、语义审查和视觉审查须由不同的子 Agent 承担"
+                "解析、架构抽象、绘图、语义审查和视觉审查须由不同的子 Agent 承担"
             )
 
 
-def submit(packet, team, job, branches, agent, records, isolation="logical"):
+def submit(packet, team, job, tasks, agent, records, isolation="logical"):
     """按当前待办反查目标路径。只接收指定产物，不信任工作端提供的路径和身份。"""
     if (
         packet.is_symlink()
@@ -129,9 +124,8 @@ def submit(packet, team, job, branches, agent, records, isolation="logical"):
     ):
         raise ValueError("请使用原始派工单")
     local = read_json(packet / "task.json")
-    mode = local["mode"]
-    for assignment in branches.get(mode, {}).get("tasks", []):
-        if local == local_task(job, mode, assignment):
+    for assignment in tasks:
+        if local == local_task(job, assignment):
             break
     else:
         raise ValueError("派工单与当前待办不符，可能已回收或上游已更新")
@@ -169,6 +163,4 @@ def submit(packet, team, job, branches, agent, records, isolation="logical"):
             if previous:
                 archive.rename(dest)
             raise
-    return dict(
-        status="received", isolation=isolation, mode=mode, role=role, output=output
-    )
+    return dict(status="received", isolation=isolation, role=role, output=output)

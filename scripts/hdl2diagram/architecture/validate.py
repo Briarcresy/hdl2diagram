@@ -1,4 +1,4 @@
-"""核对展示视图中的资源共享与主路径，不规定图形布局。"""
+"""核对架构视图中的资源共享与主路径，不规定图形布局。"""
 
 from ..ir.architecture import required_text, text_list, validate_schema
 

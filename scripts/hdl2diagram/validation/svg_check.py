@@ -39,8 +39,16 @@ def inspect(args, errors, warnings, info):
     box = viewbox(root)
     check_hard_rules(root, box, errors, warnings)
     ids = set()
+    library_names = None
     for el in root.iter():
         tag = local(el.tag)
+        if el.get("data-source") == "library":
+            if library_names is None:
+                from ..visualization.symbols import load
+
+                library_names = {name for _, name, *_ in load()}
+            if el.get("data-library-symbol") not in library_names:
+                warnings.append(f"未识别的库图元：{el.get('data-library-symbol', '')}")
         key = el.get("id")
         if key is not None:
             if key in ids:
@@ -55,7 +63,7 @@ def inspect(args, errors, warnings, info):
                     f"疑似 RTL 实例名: {token}" for token in INSTANCE.findall(label)
                 )
     if not errors:
-        check_font_scale(root, box, warnings, getattr(args, "design", False))
+        check_font_scale(root, box, warnings)
     if args.bbox_check and not errors:
         geometry(root, box, errors, warnings, info)
         return not info
@@ -69,9 +77,6 @@ def main(argv=None, *, prog=None):
         "--english-only",
         action="store_true",
         help="检查常见 CJK 字符，英文用词需人工复核",
-    )
-    parser.add_argument(
-        "--design", action="store_true", help="按工程图原尺寸检查字号，其他校验保持不变"
     )
     for flag in ("warn-instance-names", "bbox-check", "strict"):
         parser.add_argument("--" + flag, action="store_true")

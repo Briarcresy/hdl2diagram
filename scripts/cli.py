@@ -12,26 +12,17 @@ COMMANDS = {
         "verilog": ("analysis.cli", "使用 Verilator 解析 Verilog/SV"),
         "query": ("ir.query", "按实例路径和线网查询 Hardware IR"),
     },
-    "organization": {
-        "design": ("organization.design", "组织单层设计视图"),
-        "book": ("collaboration.book", "从 Hardware IR 生成分页视图"),
-    },
     "visualization": {
-        "schematic": ("visualization.schematic", "从设计视图绘制工程图"),
-        "book": ("collaboration.book", "从分页视图绘制图册"),
         "symbols": ("visualization.symbols", "提取 SVG 符号与锚点"),
         "export": ("visualization.export", "导出 PNG"),
     },
     "validation": {
-        "design": ("validation.design", "核对工程图与 RTL 绑定"),
         "svg": ("validation.svg_check", "检查 SVG 样式与几何布局"),
-        "book": ("collaboration.book", "核对已有图册"),
     },
     "collaboration": {
         "init": ("collaboration.workflow", "初始化任务"),
         "next": ("collaboration.workflow", "检查进度和返工要求"),
         "submit": ("collaboration.workflow", "回收角色产物"),
-        "book": ("collaboration.book", "单 Agent 从 Hardware IR 直接生成图册"),
         "deliver": ("collaboration.delivery", "校验双语 SVG 并导出 PNG"),
     },
     "common": {
@@ -68,8 +59,6 @@ def main(argv=None):
     options = {"prog": " ".join([program, *args[:consumed]])}
     if name == "analysis.cli":
         options["legacy"] = command == "verilog"
-    elif name == "collaboration.book":
-        options["stage"] = stage
     return module.main(args[consumed:], **options)
 
 

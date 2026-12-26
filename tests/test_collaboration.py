@@ -11,15 +11,13 @@ import tempfile
 import unittest
 
 from test_structure import ROOT
-from hdl2diagram.organization import presentation
+from hdl2diagram.architecture.validate import validate
 from hdl2diagram.validation.architecture import check_coverage
 from hdl2diagram.analysis.snapshot import snapshot
 
 SCRIPTS = ROOT / "scripts"
 STAGES = ROOT / "tests/fixtures/structure/stages.sv"
-SVG = ROOT / "tests/fixtures/stages.presentation.svg"
-P = "presentation"
-D = "design"
+SVG = ROOT / "tests/fixtures/stages.svg"
 
 
 def example(name):
@@ -37,12 +35,12 @@ def put(path, data):
 
 class ArchitectureTest(unittest.TestCase):
     def setUp(self):
-        self.view = example("organization/architecture_ir")
+        self.view = example("architecture/architecture_ir")
         self.request = {"scope": "stages", "job": self.view["job"]}
         self.sources = {STAGES.name: len(STAGES.read_bytes().splitlines())}
 
     def test_path_and_evidence(self):
-        presentation.validate(self.view, self.request, self.sources)
+        validate(self.view, self.request, self.sources)
         for item, key, value in [
             ([], "job", "another"),
             ([], "scope", "another"),
@@ -65,14 +63,14 @@ class ArchitectureTest(unittest.TestCase):
                 for field in item:
                     target = target[field]
                 target[key] = value
-                presentation.validate(view, self.request, self.sources)
+                validate(view, self.request, self.sources)
 
     def test_leaf_and_feedback(self):
         leaf = dict(self.view, blocks=self.view["blocks"][:1], links=[], main_path=[])
-        presentation.validate(leaf, self.request, self.sources)
+        validate(leaf, self.request, self.sources)
         self.view["blocks"][0].update(count=2, shared_by=["pair2", "pair3"])
         self.view["links"][1]["to"] = "pair1"
-        presentation.validate(self.view, self.request, self.sources)
+        validate(self.view, self.request, self.sources)
 
     def test_concepts_must_appear_on_the_drawing(self):
         check_coverage(self.view, SVG)
@@ -129,12 +127,11 @@ class CollaborationTest(unittest.TestCase):
             )
         )
 
-    def start(self, mode=P, *args, rc=0, raw=False, analyst="analyst"):
+    def start(self, *args, lang="en", rc=0, raw=False, analyst="analyst"):
         src = ["--ir", self.raw] if raw else ["--top", "stages", "--config", "默认参数"]
         return self.call(
             "init",
-            "--mode",
-            mode,
+            *(["--lang", lang] if lang else []),
             "--goal",
             "查阅流水线",
             "--coordinator",
@@ -150,13 +147,18 @@ class CollaborationTest(unittest.TestCase):
 
     def test_three_distinct_producers(self):
         self.start()
-        packet = self.root / "one" / P / "architecture"
-        put(packet / "out/architecture.json", dict(example("organization/architecture_ir"),
-            job=read(packet / "in/request.json")["job"]))
+        packet = self.root / "one" / "architecture"
+        put(
+            packet / "out/architecture.json",
+            dict(
+                example("architecture/architecture_ir"),
+                job=read(packet / "in/request.json")["job"],
+            ),
+        )
         self.assertEqual(self.submit(packet, "analyst", rc=1)["status"], "blocked")
         self.submit(packet)
         self.next_round("two")
-        drawing = self.root / "two" / P / "illustration"
+        drawing = self.root / "two" / "illustration"
         shutil.copyfile(SVG, drawing / "out/diagram.svg")
         for actor in ("analyst", "architecture"):
             self.assertEqual(self.submit(drawing, actor, rc=1)["status"], "blocked")
@@ -166,8 +168,8 @@ class CollaborationTest(unittest.TestCase):
         self.assertIn("委派", self.start(analyst=" lead ", rc=1)["error"])
         self.assertFalse(self.team.exists())
         self.start()
-        packet = self.root / "one" / P / "architecture"
-        view = example("organization/architecture_ir")
+        packet = self.root / "one" / "architecture"
+        view = example("architecture/architecture_ir")
         view.update(job=read(packet / "in/request.json")["job"])
         put(packet / "out/architecture.json", view)
         self.assertIn("协调者", self.submit(packet, "lead", rc=1)["error"])
@@ -176,17 +178,16 @@ class CollaborationTest(unittest.TestCase):
     def test_logical_default_keeps_delegation(self):
         result = self.start()
         self.assertEqual(result["preferred_isolation"], "logical")
-        packet = self.root / "one" / P / "architecture"
+        packet = self.root / "one" / "architecture"
         self.assertEqual(read(packet / "task.json")["role"], "architecture")
         self.assertEqual(self.architecture(packet)["isolation"], "logical")
         self.assertEqual(
             self.call("next")["actual_isolation"],
-            {"presentation/architecture.json": "logical"},
+            {"architecture.json": "logical"},
         )
 
     def test_highest_available_and_actual_fallback(self):
         result = self.start(
-            P,
             "--available-isolation",
             "worktree",
             "--available-isolation",
@@ -195,26 +196,24 @@ class CollaborationTest(unittest.TestCase):
             "logical",
         )
         self.assertEqual(result["preferred_isolation"], "strict")
-        packet = self.root / "one" / P / "architecture"
-        view = dict(example("organization/architecture_ir"), job=result["job"])
+        packet = self.root / "one" / "architecture"
+        view = dict(example("architecture/architecture_ir"), job=result["job"])
         put(packet / "out/architecture.json", view)
         self.call(
             "submit", "--packet", packet, "--agent", "worker", "--isolation", "worktree"
         )
         state = self.call("next")
-        self.assertEqual(
-            state["actual_isolation"], {"presentation/architecture.json": "worktree"}
-        )
+        self.assertEqual(state["actual_isolation"], {"architecture.json": "worktree"})
         self.assertEqual(state["status"], "work")
 
     def test_worktree_over_logical(self):
         result = self.start(
-            P, "--available-isolation", "logical", "--available-isolation", "worktree"
+            "--available-isolation", "logical", "--available-isolation", "worktree"
         )
         self.assertEqual(result["preferred_isolation"], "worktree")
 
     def next_round(self, name, **kwargs):
-        return self.call("next", "--packets", self.root / name, **kwargs)["branches"]
+        return self.call("next", "--packets", self.root / name, **kwargs)
 
     def submit(self, packet, agent=None, rc=0):
         return self.call(
@@ -222,7 +221,7 @@ class CollaborationTest(unittest.TestCase):
         )
 
     def architecture(self, packet, **fields):
-        view = example("organization/architecture_ir")
+        view = example("architecture/architecture_ir")
         view.update(job=read(packet / "in/request.json")["job"], **fields)
         put(packet / "out/architecture.json", view)
         return self.submit(packet)
@@ -247,15 +246,15 @@ class CollaborationTest(unittest.TestCase):
 
     def draw(self, **fields):
         self.start()
-        self.architecture(self.root / "one" / P / "architecture", **fields)
+        self.architecture(self.root / "one" / "architecture", **fields)
         self.next_round("two")
-        illustration = self.root / "two" / P / "illustration"
+        illustration = self.root / "two" / "illustration"
         self.assertFalse((illustration / "project").exists())
         self.assertFalse((illustration / "in/hardware.json").exists())
         shutil.copyfile(SVG, illustration / "out/diagram.svg")
         self.submit(illustration)
         self.next_round("three")
-        return self.root / "three" / P
+        return self.root / "three"
 
     def test_inputs_are_separate_and_current(self):
         (self.rtl / "other.svg").write_text("old drawing")
@@ -282,7 +281,7 @@ class CollaborationTest(unittest.TestCase):
 
     def test_submission_uses_only_expected_artifact(self):
         self.start()
-        packet = self.root / "one" / P / "architecture"
+        packet = self.root / "one" / "architecture"
         self.assertEqual(
             list((packet / "project").iterdir()), [packet / "project/stages.sv"]
         )
@@ -299,15 +298,15 @@ class CollaborationTest(unittest.TestCase):
         (packet / "out/other.txt").unlink()
         self.architecture(packet)
         self.assertEqual(self.submit(packet, rc=1)["status"], "blocked")
-        f = self.team / P / "architecture.json"
+        f = self.team / "architecture.json"
         put(f, dict(read(f), focus="工作者未提交这份修改"))
-        self.assertEqual(self.call("next", rc=1)["branches"][P]["stage"], "view")
+        self.assertEqual(self.call("next", rc=1)["stage"], "view")
 
     def test_reviewer_isolation_and_independence(self):
         root = self.draw()
         semantic, visual = root / "semantic", root / "visual"
         self.assertTrue((semantic / "project/stages.sv").exists())
-        self.assertTrue((semantic / "in/presentation/architecture.json").exists())
+        self.assertTrue((semantic / "in/architecture.json").exists())
         self.assertFalse((visual / "project").exists())
         self.assertEqual(
             {f.name for f in (visual / "in").rglob("*") if f.is_file()},
@@ -317,7 +316,7 @@ class CollaborationTest(unittest.TestCase):
         for actor in ("lead", "analyst", "architecture", "illustration"):
             self.assertEqual(self.submit(semantic, actor, rc=1)["status"], "blocked")
         self.submit(semantic)
-        pending = self.next_round("remaining")[P]
+        pending = self.next_round("remaining")
         self.assertEqual([x["role"] for x in pending["tasks"]], ["visual"])
         self.assertFalse(list((self.root / "remaining").rglob("semantic.json")))
         self.review_packet(visual)
@@ -335,25 +334,25 @@ class CollaborationTest(unittest.TestCase):
         root = self.draw()
         self.submit(self.review_packet(root / "visual", "revise", "drawing"))
         self.submit(self.review_packet(root / "semantic", "revise", "view"))
-        old = self.call("next", rc=1)["branches"][P]
+        old = self.call("next", rc=1)
         self.assertEqual((old["stage"], len(old["findings"])), ("view", 2))
         self.next_round("four", rc=1)
-        fixer = self.root / "four" / P / "architecture"
+        fixer = self.root / "four" / "architecture"
         self.assertEqual(read(fixer / "task.json")["feedback"], old["findings"])
-        prior = fixer / "in/presentation/architecture.json"
+        prior = fixer / "in/architecture.json"
         self.assertTrue(prior.is_file())
         self.architecture(fixer, focus="更正主路径")
         (saved,) = (self.team / "history").glob("*/architecture.json")
         self.assertEqual(saved.read_bytes(), prior.read_bytes())
         self.next_round("five")
         self.assertEqual(
-            self.submit(self.root / "two" / P / "illustration", rc=1)["status"],
+            self.submit(self.root / "two" / "illustration", rc=1)["status"],
             "blocked",
         )
-        packet = self.root / "five" / P / "illustration"
+        packet = self.root / "five" / "illustration"
         shutil.copyfile(SVG, packet / "out/diagram.svg")
         self.submit(packet)
-        new = self.next_round("six")[P]
+        new = self.next_round("six")
         self.assertNotEqual(new["revision"], old["revision"])
         self.assertEqual(len(new["tasks"]), 2)
         self.assertEqual(self.submit(root / "semantic", rc=1)["status"], "blocked")
@@ -362,8 +361,8 @@ class CollaborationTest(unittest.TestCase):
         root = self.draw()
         self.submit(self.review_packet(root / "semantic"))
         self.submit(self.review_packet(root / "visual", "revise", "drawing"))
-        before = self.next_round("repair", rc=1)[P]
-        packet = self.root / "repair" / P / "illustration"
+        before = self.next_round("repair", rc=1)
+        packet = self.root / "repair" / "illustration"
         self.assertEqual(before["stage"], "drawing")
         self.assertFalse((packet / "project").exists())
         self.assertFalse(list(packet.rglob("semantic.json")))
@@ -373,7 +372,7 @@ class CollaborationTest(unittest.TestCase):
         self.assertEqual(self.submit(packet, rc=1)["status"], "blocked")
         out.write_text(SVG.read_text().replace("#183650", "#1b3348"))
         self.submit(packet)
-        after = self.next_round("recheck")[P]
+        after = self.next_round("recheck")
         self.assertEqual(before["candidate"], after["candidate"])
         self.assertNotEqual(before["revision"], after["revision"])
         self.assertEqual(len(after["tasks"]), 2)
@@ -382,27 +381,27 @@ class CollaborationTest(unittest.TestCase):
 
     def test_missing_concept_routes_to_illustration(self):
         self.start()
-        self.architecture(self.root / "one" / P / "architecture")
+        self.architecture(self.root / "one" / "architecture")
         self.next_round("two")
-        packet = self.root / "two" / P / "illustration"
+        packet = self.root / "two" / "illustration"
         (packet / "out/diagram.svg").write_text(
             SVG.read_text().replace('id="pair1"', 'id="lost"')
         )
         self.submit(packet)
-        state = self.next_round("fix", rc=1)[P]
+        state = self.next_round("fix", rc=1)
         self.assertEqual(state["stage"], "drawing")
-        result = self.root / "fix" / P / "illustration"
+        result = self.root / "fix" / "illustration"
         self.assertIn("pair1", read(result / "task.json")["feedback"])
         self.assertFalse(list((result / "in").rglob("*.svg")))
         shutil.copyfile(SVG, result / "out/diagram.svg")
         self.submit(result)
-        self.assertEqual(len(self.next_round("again")[P]["tasks"]), 2)
+        self.assertEqual(len(self.next_round("again")["tasks"]), 2)
 
     def test_partial_even_when_reviewers_return(self):
         root = self.draw(unknowns=["接口未核实"])
         self.submit(self.review_packet(root / "semantic"))
         self.submit(self.review_packet(root / "visual", "partial"))
-        result = self.call("next", "--strict", rc=1)["branches"][P]
+        result = self.call("next", "--strict", rc=1)
         self.assertEqual(result["status"], "partial")
         self.assertTrue(
             {"接口未核实", "测试样本未覆盖所有页面"} <= set(result["limitations"])
@@ -414,7 +413,7 @@ class CollaborationTest(unittest.TestCase):
         path = packet / "out/visual.json"
         put(path, dict(read(path), detail=""))
         self.submit(packet)
-        self.assertEqual(self.call("next", rc=1)["branches"][P]["stage"], "review")
+        self.assertEqual(self.call("next", rc=1)["stage"], "review")
 
     def parse(self):
         if not shutil.which("verilator"):
@@ -430,108 +429,80 @@ class CollaborationTest(unittest.TestCase):
             self.raw,
         )
 
-    def test_parallel_modes_share_hardware_but_not_failures(self):
-        self.parse()
-        branches = self.start("both", raw=True)["branches"]
-        self.assertEqual(set(branches), {D, P})
-        structure = self.root / "one" / D / "structure"
-        arch = self.root / "one" / P / "architecture"
-        self.assertEqual(
-            (structure / "in/hardware.json").read_bytes(),
-            (arch / "in/hardware.json").read_bytes(),
-        )
-        self.script(
-            "organization design",
-            "--ir",
-            "in/hardware.json",
-            "--scope",
-            "stages",
-            "-o",
-            "out/view.json",
-            cwd=structure,
-        )
-        self.submit(structure)
-        self.architecture(arch, main_path=["bad"])
-        states = self.next_round("two", rc=1)
-        self.assertEqual(states[P]["stage"], "view")
-        schematic = self.root / "two" / D / "schematic"
-        self.assertFalse((schematic / "in/hardware.json").exists())
-        self.script(
-            "visualization schematic",
-            "--view",
-            "in/design/view.json",
-            "-o",
-            "out/diagram.svg",
-            cwd=schematic,
-        )
-        self.submit(schematic)
-        state = self.next_round("three", rc=1)[D]
-        self.assertEqual({t["role"] for t in state["tasks"]}, {"semantic", "visual"})
-        self.assertTrue(
-            (self.root / "three" / D / "semantic/in/hardware.json").is_file()
-        )
-        (self.team / "hardware.json").write_text("{}")
-        self.assertEqual(self.call("next", rc=1)["status"], "blocked")
-
-    def test_both_modes_require_four_reports(self):
-        self.parse()
-        self.start("both", raw=True)
-        structure = self.root / "one" / D / "structure"
-        self.architecture(self.root / "one" / P / "architecture")
-        self.script(
-            "organization design",
-            "--ir",
-            "in/hardware.json",
-            "-o",
-            "out/view.json",
-            cwd=structure,
-        )
-        self.submit(structure)
+    def test_bilingual_one_view_requires_both_drawings_and_reviews(self):
+        self.start(lang=None)
+        self.architecture(self.root / "one" / "architecture")
         self.next_round("two")
-        schematic = self.root / "two" / D / "schematic"
-        self.script(
-            "visualization schematic",
-            "--view",
-            "in/design/view.json",
-            "-o",
-            "out/diagram.svg",
-            cwd=schematic,
+        packet = self.root / "two" / "illustration"
+        folder = packet / "out/artwork"
+        folder.mkdir(exist_ok=True)
+        shutil.copyfile(SVG, folder / "diagram.en.svg")
+        self.assertEqual(self.submit(packet, rc=1)["status"], "blocked")
+        zh = (
+            SVG.read_text()
+            .replace("Input registers", "输入寄存器")
+            .replace("Middle registers", "中间寄存器")
+            .replace("Output registers", "输出寄存器")
         )
-        drawing = self.root / "two" / P / "illustration"
-        shutil.copyfile(SVG, drawing / "out/diagram.svg")
-        self.submit(schematic)
-        self.submit(drawing)
-        states = self.next_round("three")
-        self.assertNotEqual(states[P]["revision"], states[D]["revision"])
-        root = self.root / "three"
-        for mode, role in ((P, "visual"), (D, "semantic"), (P, "semantic")):
-            self.submit(self.review_packet(root / mode / role))
-        pending = self.call("next", "--strict", rc=1)
-        self.assertEqual(pending["status"], "work")
-        self.assertEqual(pending["branches"][D]["tasks"][0]["role"], "visual")
-        self.submit(self.review_packet(root / D / "visual", "partial"))
-        self.assertEqual(self.call("next", "--strict", rc=1)["status"], "partial")
-        incomplete = self.next_round("followup")
-        self.assertEqual([t["role"] for t in incomplete[D]["tasks"]], ["visual"])
-        self.assertNotIn("tasks", incomplete[P])
-        self.submit(self.review_packet(self.root / "followup" / D / "visual"))
-        expected = "ready" if shutil.which("inkscape") else "partial"
-        final = self.call("next", "--strict", rc=int(expected != "ready"))
-        self.assertEqual(final["status"], expected, final)
+        (folder / "diagram.zh.svg").write_text(zh, encoding="utf-8")
+        self.submit(packet)
+        state = self.next_round("three")
+        self.assertEqual(len(state["tasks"]), 2)
 
-    def test_disputed_analysis_stops_both_branches(self):
-        self.parse()
-        self.start("both", raw=True)
-        self.architecture(self.root / "one" / P / "architecture")
+        def report(path, verdict="pass"):
+            self.review_packet(path, verdict, "drawing")
+            f = path / read(path / "task.json")["output"]
+            put(f, dict(read(f), languages=["zh", "en"]))
+            self.submit(path)
+
+        # 漏核一种语言时只退回这一份报告。
+        self.submit(self.review_packet(self.root / "three" / "semantic"))
+        report(self.root / "three" / "visual", "revise")
+        invalid = self.next_round("missing", rc=1)
+        self.assertEqual(invalid["stage"], "review")
+        self.assertEqual([task["role"] for task in invalid["tasks"]], ["semantic"])
+        report(self.root / "missing" / "semantic")
+        before = self.next_round("fix", rc=1)
+        self.assertEqual(before["stage"], "drawing")
+        # 只改中文也必须重新审查两份报告。
+        task = self.root / "fix" / "illustration"
+        out = task / "out/artwork"
+        shutil.copytree(task / "in" / before["candidate"], out)
+        (out / "diagram.zh.svg").write_text(
+            zh.replace("中间寄存器", "中间级寄存器"), encoding="utf-8"
+        )
+        self.submit(task)
+        after = self.next_round("again")
+        self.assertNotEqual(before["revision"], after["revision"])
+        self.assertEqual(len(after["tasks"]), 2)
+        for role in ("semantic", "visual"):
+            report(self.root / "again" / role)
+        self.assertIn(self.call("next")["status"], ("ready", "partial"))
+
+    def test_chinese_only_rejects_english_copy(self):
+        self.start(lang="zh")
+        self.architecture(self.root / "one" / "architecture")
         self.next_round("two")
-        packet = self.root / "two" / P / "illustration"
+        task = self.root / "two" / "illustration"
+        shutil.copyfile(SVG, task / "out/diagram.svg")
+        self.submit(task)
+        result = self.call("next", rc=1)
+        self.assertEqual(result["stage"], "drawing")
+        self.assertIn("中文", result["error"])
+
+    def test_disputed_analysis_stops_work(self):
+        self.parse()
+        self.start(raw=True)
+        self.architecture(self.root / "one" / "architecture")
+        self.next_round("two")
+        packet = self.root / "two" / "illustration"
         shutil.copyfile(SVG, packet / "out/diagram.svg")
         self.submit(packet)
         self.next_round("three")
-        root = self.root / "three" / P
+        root = self.root / "three"
         self.submit(self.review_packet(root / "semantic", "revise", "analysis"))
         rejected = self.next_round("four", rc=1)
-        self.assertEqual({b["stage"] for b in rejected.values()}, {"analysis"})
+        self.assertEqual(rejected["stage"], "analysis")
         self.assertFalse((self.root / "four").exists())
 
     def test_scope_nested_list_and_includes(self):
@@ -556,54 +527,29 @@ class CollaborationTest(unittest.TestCase):
         raw = read(self.raw)
         self.assertEqual(raw["snapshot"]["base"], "src")
         self.assertEqual(raw["config"]["defines"], ["TEST"])
-        self.start(D, "--scope", "stages.second", raw=True)
+        self.start("--scope", "stages.second", raw=True)
         self.assertEqual(read(self.team / "request.json")["scope"], "stages.second")
         (src / "body.f").write_text("-f ../../forbidden.f\n")
         self.script(
-            "analysis verilog", "-f", self.rtl / "rtl.f", "--snapshot-root", self.rtl, rc=1
+            "analysis verilog",
+            "-f",
+            self.rtl / "rtl.f",
+            "--snapshot-root",
+            self.rtl,
+            rc=1,
         )
         self.assertEqual(self.call("next", rc=1)["status"], "blocked")
-
-    def test_book_and_scope(self):
-        self.parse()
-        self.start(D, "--book", "--recursive", "--page-size", "2", raw=True)
-        path = self.root / "one" / D / "structure"
-        self.script(
-            "organization book",
-            "--ir",
-            "in/hardware.json",
-            "--recursive",
-            "--page-size",
-            "2",
-            "--save-view",
-            "out/view.json",
-            cwd=path,
-        )
-        self.assertEqual(self.submit(path, "analyst", rc=1)["status"], "blocked")
-        self.submit(path)
-        self.next_round("two")
-        path = self.root / "two" / D / "schematic"
-        self.assertFalse((path / "in/hardware.json").exists())
-        self.script("visualization book", "--view", "in/design/view.json", "-o", "out/book", cwd=path)
-        for actor in ("analyst", "structure"):
-            self.assertEqual(self.submit(path, actor, rc=1)["status"], "blocked")
-        self.submit(path)
-        branch = self.next_round("three")[D]
-        folder = self.team / branch["candidate"]
-        self.assertGreater(len(list(folder.glob("*.svg"))), 1)
-        (folder / "index.md").write_text("invalid")
-        self.assertEqual(self.call("next", rc=1)["branches"][D]["stage"], "drawing")
 
     def test_ir_is_bound_to_real_snapshot(self):
         self.parse()
         old = read(self.raw)
         put(self.raw, {k: v for k, v in old.items() if k != "snapshot"})
-        self.assertEqual(self.start(D, raw=True, rc=1)["status"], "blocked")
+        self.assertEqual(self.start(raw=True, rc=1)["status"], "blocked")
         put(self.raw, dict(old, config={"defines": ["OTHER"], "incdirs": []}))
-        self.assertEqual(self.start(D, raw=True, rc=1)["status"], "blocked")
+        self.assertEqual(self.start(raw=True, rc=1)["status"], "blocked")
         put(self.raw, old)
         (self.rtl / "stages.sv").write_bytes(STAGES.read_bytes() + b"\n")
-        self.assertEqual(self.start(D, raw=True, rc=1)["status"], "blocked")
+        self.assertEqual(self.start(raw=True, rc=1)["status"], "blocked")
         self.assertFalse(self.team.exists())
         self.script(
             "analysis verilog",

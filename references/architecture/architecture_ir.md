@@ -1,6 +1,6 @@
-# 展示图的架构交接
+# 架构视图交接规范
 
-仅在多 Agent 绘制展示图时使用。架构师按[展示模式](../presentation_mode.md#architecture)读源码、做取舍，把要画的内容和依据写入 `out/architecture.json`。绘图者决定构图和造型，语义审查者回到 RTL 验证这些取舍。
+多 Agent 协作时，架构师按[抽象原则](abstraction.md#scope)读源码、做取舍，把要画的内容和依据写入 `out/architecture.json`。绘图者决定构图和造型，语义审查者回到 RTL 验证这些取舍。
 
 ## 最小示例
 
@@ -48,7 +48,7 @@
 <a id="ids"></a>
 ## 从架构视图到 SVG
 
-将单元 ID 放在对应图形或组上，连接 ID 放在对应路径或线组上。例如一组中可包含多段正交线和分叉。允许添加端口、说明性符号、局部放大等细节，遵循[展示图硬性要求](../presentation_mode.md#presentation-rules)。ID 仅用于核对，无需显示在画面上。
+将单元 ID 放在对应图形或组上，连接 ID 放在对应路径或线组上。例如一组中可包含多段正交线和分叉。允许添加端口、说明性符号、局部放大等细节，遵循[绘图要求](../../SKILL.md#svg-rules)。ID 仅用于核对，无需显示在画面上。
 
 ```svg
 <path id="firstHop" d="M 180 80 H 260" data-from="pair1" data-to="pair2"

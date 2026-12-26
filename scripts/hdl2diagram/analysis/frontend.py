@@ -42,7 +42,7 @@ def analyze(args):
             scope["interface_bindings"] = {}
         raw["config"] = {}
         raw["parse_warnings"].insert(
-            0, "静态推断，未展开参数、生成逻辑或宏，不能用于设计图核线。"
+            0, "静态推断，未展开参数、生成逻辑或宏，不能用于确认实例接线。"
         )
         level = "structural" if sv and not other else "semantic"
     else:
@@ -83,7 +83,7 @@ def analyze(args):
         raw["source_files"] = [f.relative_to(root).as_posix() for f in sv + other]
     raw["analysis_level"] = level
     raw["capabilities"] = dict(
-        design=level == "elaborated", local_logic=backend == "verilator"
+        elaborated=level == "elaborated", local_logic=backend == "verilator"
     )
     raw["parser"]["backend"] = backend
     raw["raw_digest"] = compute_canonical_digest(raw)

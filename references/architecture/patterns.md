@@ -67,3 +67,10 @@
 遮住副标，缩小后检查能否从总览定位到被展开的单元，并区分放大关系和电气连接。若某个共享缓存被画进每个核心，回到上层修正归属。
 
 看完全部参考图后，如需比较实际版面，可按问题回看相关[参考图](../visualization/examples.md)。端口与回路安排见[布线指南](../visualization/routing.md#ports)。
+
+<a id="composition"></a>
+## 确定构图
+
+1. **突出主路径。** 把最多空间留给核心机制，先放输入、关键决策点和输出。按[真实拓扑](../architecture/patterns.md#layout)选择布局。
+2. **分配详略。** 先画完整主路径，外围只交代接口与归属。把局部空间留给解释主题所必需的机制，如前递接入哪个选择器，或多个请求怎样共享端口。先试排总览和局部面板，检查能否从总览定位到放大的单元。难以安排多条路径或多个层次时，可回看相关[参考图](../visualization/examples.md)比较布局。
+3. **预留回路。** 先按[接口语义](../visualization/routing.md#protocols)决定哪些信号可以合并成通道，再[安排端口](../visualization/routing.md#ports)，给响应、旁路、反压和线注留出空间。仅改变位连接的拼接、截取、扩展和固定移位，优先[在线上标注](../visualization/routing.md#bit-operations)。

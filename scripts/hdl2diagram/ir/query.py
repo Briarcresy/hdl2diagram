@@ -5,7 +5,7 @@ import json
 from itertools import islice
 from pathlib import Path
 from ..common.io import read_json
-from .design import resolve
+from .scope import resolve
 
 
 def instances(modules, key, path, target):
