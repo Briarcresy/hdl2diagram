@@ -1,4 +1,4 @@
-"""可选的外部 RTL 回归。HDL2DIAGRAM_CASES 指向含 jyd、uart 等工程的目录。"""
+"""可选的外部 RTL 回归。HDL2DIAGRAM_CASES 指向工程根目录，支持平铺或按 HDL 分组。"""
 
 import os
 from pathlib import Path
@@ -13,8 +13,13 @@ from hdl2diagram.analysis.verilator import build_ir_raw  # noqa: E402
 
 
 def project(folder, top, defines=()):
-    src = CASES / folder
-    if not src.is_dir() or not shutil.which("verilator"):
+    for base in (CASES, CASES / "verilog", CASES / "systemverilog"):
+        src = base / folder
+        if src.is_dir():
+            break
+    else:
+        raise unittest.SkipTest(f"在 {CASES} 下找不到外部工程 {folder}")
+    if not shutil.which("verilator"):
         raise unittest.SkipTest(f"需要 Verilator 与外部工程 {src}")
     files = [str(src)]
     if folder == "aes128":
