@@ -8,15 +8,15 @@
 
 固定同一份 RTL，分别请求默认交付、仅英文、仅 SVG。核对默认四个文件、语言和格式，确认双语图的资源数量、路径和控制条件一致。另用静态 HDL 验证是否如实标注未核实项。
 
-## 多 Agent 交接与实测
+## Multi-Agent 交接与实测
 
-单独运行 `python3 -m unittest discover -s tests -p test_collaboration.py -v` 可复核[协作流程](../references/collaboration.md)。测试使用真实的解析与检查脚本以及固定 SVG，审查报告使用固定样本。它验证派工、回收、隔离输入和返工逻辑，无法证明模型的判断正确，也无法验证宿主提供的权限边界。
+单独运行 `python3 -m unittest discover -s tests -p test_collaboration.py -v` 可复核[协作流程](../references/collaboration.md)。测试使用真实的解析与检查脚本以及固定 SVG，审查报告使用固定样本。它验证初始化、提交、隔离输入与 rework 逻辑，无法证明模型的判断正确，也无法验证宿主提供的权限边界。
 
-实际比较单 Agent 与多 Agent 时，固定 RTL、模型、推理设置和出图要求，每次只改变协作方式。子 Agent 可访问的项目目录只能含本次 RTL 及编译输入。将技能和本角色的交接材料单独只读提供，隔离其他工程、历史图片、父对话、评分说明与其他角色的结果。无法隔离时不要运行子 Agent 对照测试。
+实际比较 `single-agent` 与 Multi-Agent 时，固定 RTL、模型、推理设置和出图要求，每次只改变协作方式。subagent 可访问的项目目录只能含本次 RTL 及编译输入；技能目录和本角色的 task packet 单独只读提供，隔离其他工程、历史图片、父对话、评分说明与其他角色的结果。无法隔离时不要运行 subagent 对照测试。
 
-- 用 UART 请求中英文图，核实解析只执行一次。交接一份架构视图，确认两位审查者独立检查同一版本。
-- 用 AXI Crossbar 的读通路测试分层放大，核实仲裁和返回路径。用 JYD 分别测试默认配置与 `ENABLE_DEBUG_TRACE`，确认旧报告不能复用。
-- 单独修改一处图面，确认只重派绘图及审查。再换一版 RTL，确认旧任务停止。记录实际参与的 Agent、耗时、返工次数与未核验项。双人审查完整性与成图质量分开记录，盲评仍按下文执行。
+- 用 UART 请求中英文图，核实解析只执行一次；交接一份 Architecture IR，确认两名 reviewer 独立检查同一版本。
+- 用 AXI Crossbar 的读通路测试 zoom-in 分层放大，核实仲裁和返回路径。用 JYD 分别测试默认配置与 `ENABLE_DEBUG_TRACE`，确认旧报告不能复用。
+- 单独修改一处图面，确认只重派 `illustration` 及审查；再换一版 RTL，确认旧任务停止。记录实际参与的 subagent、耗时、rework 次数与未核验项。双人审查完整性与成图质量分开记录，盲评仍按下文执行。
 
 ## 成图对照方法
 
@@ -69,9 +69,9 @@ python3 evals/quality.py score trial/review/scores.csv
 python3 evals/quality.py audit path/to/figures/*.svg > audit.json
 ```
 
-静态错误或边界检查跳过时返回非零，警告单独保留。检查器版本、字体和 Inkscape 也要固定。警告数不能代替人工评分。
+静态错误或 `bbox check` 跳过时返回非零，warning 单独保留。检查器版本、字体和 Inkscape 也要固定；warning 数不能代替人工评分。
 
-本地历史集 `comparison/visual/full/1` 中，三个档位各含有无技能两组，每组七张图。用本轮检查器复查 42 张，全部完成边界检查，16 张出现警告。历史组别和当前版本不同，仅用于观察检查器覆盖范围。复查命令适用于当前项目目录结构。
+本地历史集 `comparison/visual/full/1` 中，三个档位各含有无技能两组，每组七张图。用本轮检查器复查 42 张，全部完成 `bbox check`，16 张出现 warning。历史组别和当前版本不同，仅用于观察检查器覆盖范围。复查命令适用于当前项目目录结构。
 
 ```sh
 python3 evals/quality.py audit ../comparison/visual/full/1/{low,high,ultra}_{base,skill}/*.svg

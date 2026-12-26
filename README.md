@@ -21,11 +21,11 @@ flowchart LR
     D --> E[SVG 和 PNG]
 ```
 
-1. [解析](references/analysis/hardware_ir.md)核实当前配置的实例、绑定和诊断。摘要用于定位源码，关键行为回到源码核实。
-2. [架构抽象](references/architecture/abstraction.md)选择需要解释的硬件机制，保留资源归属、关键路径和例外条件。双语图共用一份[架构视图](references/architecture/architecture_ir.md)。
-3. 绘图者先查看[参考图](references/visualization/examples.md)，按硬件拓扑决定[构图](references/architecture/patterns.md)和[布线](references/visualization/routing.md)，从[符号库](references/visualization/symbols.md)提取图元和锚点。分别排版和[校样](references/visualization/visual_style.md#review)。
+1. [解析](references/analysis/hardware_ir.md)核实当前配置的实例、绑定和诊断；Hardware Summary 用于定位源码，关键行为回到源码核实。
+2. [架构抽象](references/architecture/abstraction.md)提炼核心硬件机制，保留资源归属、主路径与例外条件；双语图共用一份 [Architecture IR](references/architecture/architecture_ir.md)。
+3. 绘图前先查看[参考图](references/visualization/examples.md)，按硬件拓扑决定[构图](references/architecture/patterns.md)与[布线](references/visualization/routing.md)，从[符号库](references/visualization/symbols.md)提取图元和锚点，再分别排版与[复核](references/visualization/visual_style.md#review)。
 
-默认按[协作流程](references/collaboration.md)执行。主 Agent 协调和验收，五名子 Agent 分别负责解析、架构抽象、绘图、语义审查和视觉审查。明确指定单 Agent 时，三个阶段依次执行并自检。
+默认按 [Multi-Agent 协作流程](references/collaboration.md)执行：`coordinator` 负责协调与验收，5 名独立 subagent 分别承担 `analysis`、`architecture`、`illustration`、`semantic`、`visual`。明确指定 `single-agent` 时，三阶段依次执行并自检。
 
 ## 命令速查
 
@@ -36,11 +36,11 @@ flowchart LR
 | `analysis` | `parse`、`verilog`、`query` | 多 HDL 解析、Verilator 专项解析、局部查询 |
 | `visualization` | `symbols`、`export` | 提取图元、导出 PNG |
 | `validation` | `svg` | 核对文档、几何与走线 |
-| `collaboration` | `init`、`next`、`submit`、`deliver` | 派工、回收、验收与双语交付 |
+| `collaboration` | `init`、`next`、`submit`、`deliver` | 初始化、提交、验收与双语交付 |
 | `common` | `doctor`、`guide` | 检查依赖、按角色和专题查阅指南 |
 
 ## 开发与验证
 
-- `scripts/hdl2diagram/` 和 `references/` 下的 `analysis/`、`architecture/`、`visualization/` 对应三个制作阶段。各阶段共用 `ir/` 和 `common/`，互不导入。架构由 Agent 提炼，脚本核对交接内容和依据。`collaboration/` 负责流程，`validation/` 负责成图校验。
+- `scripts/hdl2diagram/` 和 `references/` 下的 `analysis/`、`architecture/`、`visualization/` 对应三个制作阶段。各阶段共用 `ir/` 和 `common/`，互不导入。Architecture IR 由 Agent 提炼，脚本校验结构与源码依据；`collaboration/` 负责流程，`validation/` 负责成图校验。
 - `assets/figures/` 存放参考图，`assets/symbols/` 的分类 SVG 定义符号、尺寸和锚点。命令行和 Python 共用这些定义。
 - 在仓库根目录运行 `python3 tests/run_tests.py`，外部工程可用 `HDL2DIAGRAM_CASES` 指定。实际成图另按[评测说明](evals/README.md)进行盲评。

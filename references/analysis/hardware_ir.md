@@ -1,69 +1,70 @@
-# HDL 解析、结构摘要与完整 IR
+# Hardware IR、摘要与局部查询
 
-架构图可用[结构摘要](#fields)定位关键源码。需要核对实例绑定时查阅[完整 IR](#full)。遇到报错先查[配置排查表](#troubleshooting)。
+绘制架构图可先用 [Hardware Summary](#fields) 定位关键源码，核对实例绑定时查阅 [Hardware IR v2.1](#full)，遇到编译报错先看[常见排查](#troubleshooting)。
 
-前端选择和编译选项见[多 HDL 分析](hdl_frontends.md#backends)。
+前端选择与编译参数见[多 HDL 解析后端](hdl_frontends.md#backends)。
 
 <a id="fields"></a>
-## 从结构摘要定位源码
+## 从 Hardware Summary 定位源码
 
-先读 Markdown 概览，需要详细字段时看 JSON。摘要按类型汇总，不能独立证明执行顺序和逐实例接线。
+先看 Markdown 概览，需要明细字段再看 JSON。摘要按模块类型汇总，不能独立证明执行顺序或逐实例连线。
 
-| 摘要中的线索 | 回到 RTL 核对什么 | 对架构图的影响 |
+| 摘要线索 | 回到 RTL 核对什么 | 对架构图的影响 |
 |---|---|---|
-| `top_module`、`module_count`、`scope_count` | 顶层是否符合任务，层级内有哪些模块和接口定义 | 定义数和作用域数都不能当作硬件实例数。 |
-| `modules[*].children` | 按原始类型统计的直接子实例是否采用相同参数、连接与使能条件 | 等价项可[合并并标出数量](../architecture/patterns.md#repeat)。只有一个子实例时也要检查外层是否改变数据、时序或协议。 |
-| `ports.*.examples`、`parameters`、`parameter_values` | 端口只列样本。区分参数名和求值结果，核对数组维度、通道切片和有效位段 | 分清总位宽和每路位宽。未知宽度标为 `?`，不可猜测。 |
-| `connections_summary` | 在同一作用域内按类型和方向查数据来源。`boundary` 表示当前模块边界，`signal_count` 为去重线网数 | 连接多的单元可能只分发控制。确认它实际转发数据后，再考虑将其放在互联中心。信号数不能推算带宽。 |
-| `hints`、`parse_warnings` | 检查重复结构、单端接口、时钟复位提示，优先查重复定义、未解析的方向和多驱动 | 提示用于查源码。若摘要漏掉了表达式或过程内部的连接，按[操作追踪方法](../architecture/abstraction.md#trace)补全。 |
+| `top_module`、`module_count`、`scope_count` | 顶层是否符合任务，层级内有哪些模块与 interface 定义 | 定义数与 scope 数都不等于硬件实例数 |
+| `modules[*].children` | 同类型直接子实例是否采用相同参数、连线与使能条件 | 等价项可[合并并标出数量](../architecture/patterns.md#repeat)；单子实例包装层也要确认外层是否改变数据、时序或协议 |
+| `ports.*.examples`、`parameters`、`parameter_values` | 端口仅列样本；区分参数名与求值结果，核对数组维度、通道切片与有效位段 | 区分总位宽与单路位宽；未知位宽标 `?`，不得猜测 |
+| `connections_summary` | 同 scope 内按类型和方向查数据来源；`boundary` 表示当前模块边界，`signal_count` 为去重 net 数 | 连接最多的模块可能只分发控制；确认它实际转发数据后再考虑放在互联中心；信号数不代表带宽 |
+| `hints`、`parse_warnings` | 关注重复结构、单端 interface、clock/reset 提示；优先查重定义、未解析方向与 multi-driver | 仅作源码定位线索；若摘要漏掉表达式或过程内连接，按[操作追踪](../architecture/abstraction.md#trace)补全 |
 
 ### 示例：实例数量与有效配置
 
-以默认配置的 `axis_switch` 为例，摘要列出 8 个 `axis_register` 实例。查顶层参数传递和子模块的 `generate` 分支可见，4 路输入的 `REG_TYPE=0` 直接旁路，4 路输出的 `REG_TYPE=2` 使用滑移缓冲。图中只在输出侧画这 4 个缓冲。输入数据端口共 32 位，对应 **4 路各 8 位**。继续查选择和授权条件，才能确定[仲裁与反压路径](../visualization/routing.md#topologies)。
+以默认配置的 `axis_switch` 为例：摘要列出 8 个 `axis_register` 实例，但回查顶层参数与子模块 `generate` 分支可知，4 路输入端 `REG_TYPE=0` 为直通旁路，仅 4 路输出端 `REG_TYPE=2` 例化了 skid buffer。因此图中只在输出侧画这 4 个缓冲。输入数据端口共 32 bit，对应 **4 路各 8 bit**；再继续核对选择与 grant 条件，才能确定[仲裁与反压路径](../visualization/routing.md#topologies)。
 
-### 接口成员与方向
+### Interface 成员与方向
 
-- `interfaces` 单列接口实例，`interface_ports` 记录接口形参和 modport。摘要 JSON 的 `interface_bindings[作用域][接口实例名]` 按数组下标列出端点与成员方向。方向以端口所属模块为准。例如模块的输入端口在内部视图中是信号源。
-- 仅匹配同一作用域、同一接口实例的同一成员。遇到单端接口，查本地赋值、条件编译和跨层映射。`complete` 只表示成员角色可解析。方向仍不明时，不推断连线。Markdown 会合并重复端口诊断，查看摘要 JSON 中的 `parse_warnings` 可读明细。
+- `interfaces` 列出 interface 实例，`interface_ports` 记录形参与 modport；JSON 摘要的 `interface_bindings[scope][if_inst]` 按数组下标给出端点与成员方向。方向以端口所属模块为准（例如模块的 input 端口在模块内部视图中是信号源）。
+- 只匹配同 scope、同 interface 实例的同一成员。遇到单端 interface 时，检查本地赋值、条件编译与跨层映射。`complete` 仅表示成员角色可解析，方向仍不明时不得推断连线。Markdown 会折叠重复端口诊断，查看明细请读 JSON 的 `parse_warnings`。
 
 <a id="full"></a>
-## 完整 IR 2.1
+## Hardware IR v2.1
 
-省略 `--brief` 并用 `-o` 指定工作文件。顶层 `top_module` 及 `config` 记录入口、显式宏和包含目录。`source_files` 和 `source` 以源文件的公共目录为基准。若前端没有提供文件映射，位置可能为空。
+省略 `--brief` 并用 `-o` 指定输出路径。顶层 `top_module` 与 `config` 记录入口、显式宏和 include 目录；`source_files` 与 `source` 以公共源目录为基准（后端无映射时位置可能为空）。
 
-`raw_digest` 只对结构字段计算摘要，不覆盖全部源码和配置。不要据此复用其他解析批次的结果。
+`raw_digest` 只覆盖结构字段，不覆盖全部源码与配置，**禁止**据此复用其他批次的解析结果。
 
-### 从实例定位到声明
+### 从实例定位声明
 
-- `modules` 按展开后的定义索引。实例的 `instance_name` 含生成块与下标，`module_type` 用于查特化定义，`orig_module_type` 用于显示原始类型。沿实例递归，不能把定义数量当实例数量。
-- `ports` 和 `interface_ports` 给出声明。`instances[].pins` 保存端口与实际绑定。区分 `net`、`expr`、`const`、`unconnected` 和 `unknown`。`raw_expr` 按展开后的语义重建，常量格式、操作数顺序可能与源码不同；`bits(x)` 表示按扁平位偏移读取多维打包向量。
+- `modules` 按 elaborated 定义索引。实例的 `instance_name` 含 `generate` 块与下标，`module_type` 指向特化定义，`orig_module_type` 为原始类型名。统计规模必须沿实例树递归，不能把定义数当作实例数。
+- `ports` 与 `interface_ports` 给出声明；`instances[].pins` 记录端口实际绑定，区分 `net`、`expr`、`const`、`unconnected`、`unknown`。`raw_expr` 按展开语义重建，常量格式与操作数顺序可能与源码不同；`bits(x)` 表示按扁平位偏移访问多维 packed vector。
 
-### 从局部逻辑核对线网
+### 从局部逻辑核对 net
 
-- `scopes` 包括叶模块。`nets` 记录位宽与范围。接口成员的局部赋值按展开后的实例路径记录，例如 `link[1].valid`。无法定位的跨层引用见 `scopes[模块].unresolved_refs`。非打包数组的 `width_bits` 留空，按声明顺序读取 `unpacked_dims`，再用 `element_bits` 和 `element_range` 确认每个元素的宽度与位段。
-- `assigns` 保留简单别名、表达式、常量或局部过程的读写集合。过程中的 `write_targets` 按网络列出写入位置。过程内各输入和输出不一定两两相关，详细条件和延迟须回源码确认。
-- `edges` 只汇总可确认的直连和简单别名。将某个表达式的 `refs` 当作直连会丢失运算和位段信息。未知绑定、三态、多驱动与接口方向不全时保留诊断，不能靠无警告推断完整。
+- `scopes` 包含叶模块，`nets` 记录位宽与范围。interface 成员的局部赋值按展开实例路径记录（如 `link[1].valid`），无法定位的跨层引用记在 `scopes[module].unresolved_refs`。
+- unpacked array 的 `width_bits` 为空：按声明顺序读 `unpacked_dims`，再结合 `element_bits` 与 `element_range` 确认单元素位宽与位段。
+- `assigns` 保留简单别名、表达式、常量及局部过程块的读写集合；过程块内的 `write_targets` 按 net 列出写入位置。过程内各输入输出未必两两相关，具体条件与周期延迟须回源码核实。
+- `edges` 只汇总可确认的直连与简单别名；把表达式的 `refs` 当作直连会丢失运算与位段语义。未知绑定、tristate、multi-driver 与不完整 interface 方向均保留诊断，无警告不能直接推断完整。
 
-### 时钟与复位的判断依据
+### Clock 与 Reset 识别依据
 
-- 时序过程的 `event_roles` 记录可识别的边沿用途。单一边沿按时钟处理。两个边沿对应不同信号时，若最外层 `if` 只检查其中一个，则将其视为异步复位，另一个视为时钟。普通使能条件不能单独证明复位用途。
-- 单比特网络可带 `signal_role`（`clock`、`reset`，同等证据冲突时为 `single`）。`role_strength` 为 2 表示依据过程，1 表示依据命名。用途可沿直接赋值、简单反相赋值及子模块直连端口向上传递，不合并网络。缺少这些字段时，绘图只按名称辅助判断。
+- 时序过程的 `event_roles` 记录可识别的边沿用途：单边沿按 `clock` 处理；双边沿对应不同信号时，若最外层 `if` 只检查其一，则判为异步 `reset`，另一信号判为 `clock`。普通 enable 条件不能单独证明 reset 用途。
+- 单比特 net 可带 `signal_role`（`clock`、`reset`，证据冲突时为 `single`）；`role_strength=2` 表示基于过程块，`1` 表示基于命名。用途沿直连赋值、简单反相及子模块直连端口向上传递，不合并 net。字段缺失时仅按名称辅助判断。
 
 <a id="troubleshooting"></a>
-## 常见解析失败与处理
+## 常见解析失败与排查
 
-| 现象 | 处理 |
+| 现象 | 处理方式 |
 |---|---|
-| `宏未定义` / `Define or directive not defined` | 工程依赖配置宏（如 Vortex 的 `-D VX_CFG_XLEN=32 -D VX_CFG_XLEN_32`）；从构建脚本或配置头文件中确认后用 `-D` 补充。 |
-| `缺少头文件` | 用 `-I` 指向 `*.vh` / `*.svh` 所在目录。 |
-| 找不到 package | 核对文件列表，确保配置宏先于包定义、包定义先于使用者。 |
-| 多个候选顶层 | 根据绘图范围、构建入口和接口指定 `--top`，可选择内部模块。子实例数仅供参考。 |
-| 仍无法解析 | 架构图可直接精读源码，说明未使用摘要及未确认项。 |
+| `宏未定义` / `Define or directive not defined` | 工程依赖配置宏（如 Vortex 的 `-D VX_CFG_XLEN=32 -D VX_CFG_XLEN_32`）；从构建脚本或配置头文件确认后用 `-D` 补全 |
+| `缺少头文件` | 用 `-I` 指向 `*.vh` / `*.svh` 所在目录 |
+| 找不到 `package` | 核对 filelist 顺序：配置宏先于 package 定义，package 定义先于使用方 |
+| 多个候选顶层 | 按绘图范围、构建入口和接口显式指定 `--top`（可选内部模块）；子实例数仅供参考 |
+| 仍无法解析 | 架构图可直接精读源码，交付时注明未使用 Hardware IR 及未确认项 |
 
 <a id="query"></a>
 ## 按需查询 Hardware IR
 
-使用解析阶段的完整 JSON。先看摘要，再按实例路径缩小范围。命令只读文件，向标准输出写 JSON。
+针对完整 `hardware.json` 按实例路径缩小范围，命令只读文件并向 stdout 输出 JSON：
 
 ```sh
 python3 "$S/cli.py" analysis query hardware.json --summary
@@ -73,6 +74,6 @@ python3 "$S/cli.py" analysis query hardware.json --connections top.core --limit 
 python3 "$S/cli.py" analysis query hardware.json --trace result --scope top.core
 ```
 
-`S` 指向技能的 scripts 目录。单独指定作用域只列直接子实例，按类型检索则遍历该子树，匹配原始或特化类型。默认返回 20 项，上限 200，用 `--offset` 接续 `next_offset`，为 null 时结束。静态 2.0 仅提供顶层概要。
-
-追线只精确匹配当前作用域的线网名，沿用解析器给出的端点与方向，不跨表达式、寄存器或子模块推导。空列表不能证明没有连接。多驱动、未解析的接口和未知绑定须回查诊断及源码。
+- `S` 指向 `SKILL_DIR/scripts`。
+- 仅指定 `--scope` 只列直接子实例；配合 `--instances` 则遍历该子树，匹配原始或特化类型。默认返回 20 项（上限 200），用 `--offset` 接续 `next_offset` 直到 `null`。静态 v2.0 仅支持 `--summary`。
+- `--trace` 仅精确匹配当前 scope 的 net 名，沿用解析器的端点与方向，不跨表达式、寄存器或子模块推导。空结果不代表无连接；multi-driver、未解析 interface 与未知绑定须回查诊断及源码。
