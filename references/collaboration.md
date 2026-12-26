@@ -6,7 +6,7 @@
 `coordinator` 通过宿主委派四名独立 subagent，负责验收与交付。CLI 管理 task packet、版本和校验。实线表示任务依赖，各角色经 `coordinator` 交接；虚线表示 rework。
 
 ```mermaid
-%%{init: {'theme':'base','themeVariables':{'edgeLabelBackground':'#FFFFFF','lineColor':'#64748B'},'themeCSS':'.edgeLabel:has(.rework), .edgeLabel:has(.rework) * { background: transparent !important; }','flowchart':{'nodeSpacing':56,'rankSpacing':48,'diagramPadding':12}}}%%
+%%{init: {'theme':'base','themeVariables':{'edgeLabelBackground':'transparent','lineColor':'#64748B'},'themeCSS':'.edgeLabel, .edgeLabel * { background: transparent !important; } .edgeLabel rect { fill: transparent !important; } @media (prefers-color-scheme: dark) { .edgeLabel span, .edgeLabel p, .edgeLabel text { color: #E2E8F0 !important; fill: #E2E8F0 !important; } }','flowchart':{'nodeSpacing':56,'rankSpacing':48,'diagramPadding':12}}}%%
 flowchart TD
     C(["coordinator<br/>明确需求与范围"]) --> T{{"CLI<br/>初始化协作任务"}}
     T -->|"HDL 与绘图要求"| A("architecture<br/>核实配置，提炼架构")
@@ -25,8 +25,8 @@ flowchart TD
     V -->|"Visual Report"| D
 
     D -->|"ready"| F(["按需导出 PNG<br/>核对版本并交付"])
-    D -.->|"<span class='rework'>revise: 排版/走线问题</span>"| I
-    D -.->|"<span class='rework'>revise: 架构问题</span>"| A
+    D -.->|"revise: 排版/走线问题"| I
+    D -.->|"revise: 架构问题"| A
 
     classDef agent fill:#FFEDD5,stroke:#EA8C35,stroke-width:1px,color:#7C2D12
     classDef main fill:#DBEAFE,stroke:#3B82F6,stroke-width:1px,color:#1E3A8A
