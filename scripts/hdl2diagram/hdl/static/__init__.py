@@ -8,7 +8,7 @@ from typing import Any
 
 from .bsv import parse_bsv_file
 from .python_hdl import parse_python_hdl_file
-from .scala import extract_scala_instances_and_edges, parse_scala_file
+from .scala import extract_scala_instances_and_edges, parse_scala_file, spinal_configs
 from .verilog import parse_verilog_file
 from .vhdl import parse_vhdl_file
 
@@ -178,6 +178,7 @@ def build_ir_fallback(
     else:
         root = Path(os.path.commonpath([str(f) for f in files]))
 
+    configs = []
     parsed_modules: list[dict[str, Any]] = []
     skipped_tests: list[str] = []
     langs_seen: set[str] = set()
@@ -200,6 +201,9 @@ def build_ir_fallback(
                 parsed_modules.extend(mods)
         elif ext == ".scala":
             mods = parse_scala_file(f, rel)
+            configs.extend(
+                spinal_configs(f.read_text(encoding="utf-8", errors="ignore"), rel)
+            )
             for m in mods:
                 langs_seen.add(m["lang"])
             parsed_modules.extend(mods)
@@ -241,6 +245,11 @@ def build_ir_fallback(
                 modules_by_name[m["name"]] = m
                 continue
         modules_by_name[m["name"]] = m
+
+    for config in configs:
+        target = modules_by_name.get(config["target"])
+        if target and target["lang"] == "spinal":
+            target["source_hints"].setdefault("config_candidates", []).append(config)
 
     known_names = set(modules_by_name.keys())
 
@@ -292,6 +301,21 @@ def build_ir_fallback(
         if m_name == top_module or m_data["instances"]:
             scopes[m_name] = derive_fallback_scope(m_data, modules_by_name)
 
+    top = modules_by_name[top_module]
+    if top.get("source_hints"):
+        warnings.append(
+            "Stage 和 Plugin 仅为配置候选，须回查生成入口，不代表已启用的硬件或连接。"
+        )
+    if not scopes[top_module]["edges"]:
+        if top["instances"]:
+            warnings.append("已识别候选实例，但未提取顶层连线，需核对端口绑定。")
+        elif re.search(
+            r"\bport\s+map\s*\(|\bModule\s*\(\s*new\b", top["raw_body"], re.I
+        ):
+            warnings.append("发现实例化语句但未识别出实例，结构摘要可能不完整。")
+        else:
+            warnings.append("未提取顶层实例或连线，不能据此判定为叶模块。")
+
     clean_modules = {
         k: {
             "name": v["name"],
@@ -301,6 +325,7 @@ def build_ir_fallback(
             "loc": v["loc"],
             "parameters": v["parameters"],
             "ports": v["ports"],
+            **({"source_hints": v["source_hints"]} if v.get("source_hints") else {}),
             "instances": [
                 {
                     "instance_name": i["instance_name"],

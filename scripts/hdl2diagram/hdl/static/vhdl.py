@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from .common import find_matching_delim, safe_eval_int, split_top_level
+from .common import delimited, find_matching_delim, safe_eval_int, split_top_level
 
 VHDL_KEYWORDS = {
     "entity",
@@ -53,7 +53,7 @@ VHDL_KEYWORDS = {
 
 
 def strip_vhdl_comments(text: str) -> str:
-    return re.sub(r"--[^\n]*", "", text)
+    return re.sub(r'"(?:[^"]|"")*"|--[^\n]*', " ", text)
 
 
 def eval_vhdl_type_width(type_expr: str, env: dict[str, int]) -> int | None:
@@ -159,12 +159,15 @@ def parse_vhdl_file(path: Path, rel_path: str) -> list[dict[str, Any]]:
         }
 
     # 2. 解析 architecture 块中的例化（支持 entity work.Foo 与 component Foo）
+    # 以设计单元为边界，避免 end generate/process/function 或裸 end; 截断架构。
     arch_re = re.compile(
-        r"\barchitecture\s+[A-Za-z_][A-Za-z0-9_]*\s+of\s+([A-Za-z_][A-Za-z0-9_]*)\s+is\b([\s\S]*?)\bend\s+(?:architecture\s+)?[A-Za-z0-9_]*\s*;",
-        re.I,
+        r"\barchitecture\s+\w+\s+of\s+(\w+)\s+is\b(.*?)"
+        r"(?=\b(?:architecture\s+\w+\s+of|entity\s+\w+\s+is|package\s+(?:body\s+)?\w+\s+is)\b|\Z)",
+        re.I | re.S,
     )
     inst_re = re.compile(
-        r"([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(?:entity\s+[A-Za-z_][A-Za-z0-9_]*\.|component\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*(?:\([^)]*\))?\s*(?:generic\s+map\s*\((?:[^()]|\([^()]*\))*\)\s*)?port\s+map\s*\(",
+        r"(\w+)\s*:\s*(?:entity\s+(?:\w+\.)?|component\s+)?(\w+)\s*"
+        r"(?:\(\w+\)\s*)?(?=(?:generic|port)\s+map\s*\()",
         re.I,
     )
     for am in arch_re.finditer(text):
@@ -179,7 +182,17 @@ def parse_vhdl_file(path: Path, rel_path: str) -> list[dict[str, Any]]:
             mtype = im.group(2)
             if iname.lower() in VHDL_KEYWORDS or mtype.lower() in VHDL_KEYWORDS:
                 continue
-            p_open = im.end() - 1
+            pos = im.end()
+            generic = re.compile(r"generic\s+map\s*", re.I).match(abody, pos)
+            if generic:
+                params = delimited(abody, generic.end(), "(")
+                if not params:
+                    continue
+                pos = params[1]
+            port = re.compile(r"port\s+map\s*\(", re.I).match(abody, pos)
+            if not port:
+                continue
+            p_open = port.end() - 1
             p_close = find_matching_delim(abody, p_open, "(", ")")
             if p_close == -1:
                 continue

@@ -99,3 +99,16 @@ def safe_eval_int(expr: str, env: dict[str, int]) -> int | None:
         return visit(py_ast.parse(s, mode="eval").body)
     except (SyntaxError, KeyError, ValueError, ArithmeticError, TypeError):
         return None
+
+
+def delimited(text: str, start: int, opener: str) -> tuple[str, int] | None:
+    """读取一组可能嵌套的参数，返回内容和下一处非空白字符的位置。"""
+    if not text.startswith(opener, start):
+        return None
+    end = find_matching_delim(text, start, opener, {"(": ")", "[": "]"}[opener])
+    if end < 0:
+        return None
+    pos = end + 1
+    while pos < len(text) and text[pos].isspace():
+        pos += 1
+    return text[start + 1 : end], pos

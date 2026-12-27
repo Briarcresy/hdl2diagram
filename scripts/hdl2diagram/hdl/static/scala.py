@@ -4,7 +4,13 @@ import re
 from pathlib import Path
 from typing import Any
 
-from .common import find_matching_delim, safe_eval_int, split_top_level, strip_comments
+from .common import (
+    delimited,
+    find_matching_delim,
+    safe_eval_int,
+    split_top_level,
+    strip_comments,
+)
 
 
 def detect_scala_hdl_lang(text: str) -> str | None:
@@ -124,31 +130,42 @@ def parse_scala_file(path: Path, rel_path: str) -> list[dict[str, Any]]:
         return []
 
     modules: list[dict[str, Any]] = []
-    # 匹配 class / case class 定义
-    cls_re = re.compile(
-        r"\b(?:case\s+)?class\s+([A-Za-z_][A-Za-z0-9_]*)\s*"
-        r"(?:\(([^)]*)\))?\s*"
-        r"extends\s+([A-Za-z_][A-Za-z0-9_]*)[^{]*\{"
-    )
-
+    cls_re = re.compile(r"\bclass\s+(\w+)\s*")
+    parent = re.compile(r"extends\s+(?:\w+\.)*(\w+)\b")
     pos = 0
-    while True:
-        cm = cls_re.search(text, pos)
-        if not cm:
-            break
+    while cm := cls_re.search(text, pos):
         cname = cm.group(1)
-        param_str = cm.group(2) or ""
-        base_cls = cm.group(3)
-        brace_open = cm.end() - 1
+        pos = cm.end()
+        if types := delimited(text, pos, "["):
+            pos = types[1]
+        groups = []
+        while group := delimited(text, pos, "("):
+            args, pos = group
+            groups.append(re.sub(r"^\s*implicit\s+", "", args))
+        param_str = ",".join(groups)
+        base = parent.match(text, pos)
+        if not base:
+            continue
+        base_cls = base.group(1)
+        # 无类体的声明不能吞掉下一条 class/object 的定义。
+        header = re.search(r"\{|;|\b(?:class|object|trait)\b", text[base.end() :])
+        if not header or header.group() != "{":
+            continue
+        brace_open = base.end() + header.start()
         brace_close = find_matching_delim(text, brace_open, "{", "}")
         if brace_close == -1:
-            pos = cm.end()
             continue
         body = text[brace_open + 1 : brace_close]
         pos = brace_close + 1
 
         # 过滤非硬件类（如纯 Bundle/App/Config）
-        if base_cls in ("Bundle", "App", "AnyRef", "Exception"):
+        if base_cls in (
+            "Bundle",
+            "App",
+            "AnyRef",
+            "Exception",
+            "Plugin",
+        ) or base_cls.endswith("Plugin"):
             continue
 
         # 构造参数与局部 val 常量
@@ -178,6 +195,14 @@ def parse_scala_file(path: Path, rel_path: str) -> list[dict[str, Any]]:
                 if val is not None:
                     param_env[vname] = val
 
+        hints = {}
+        if lang == "spinal":
+            stages = re.findall(
+                r"(?m)^\s*val\s+(\w+)\s*=\s*(?:ifGen\s*\([^;\n]*?\)\s*\(\s*)?(?:newStage\s*\(|new\s+Stage\b)",
+                body,
+            )
+            if stages:
+                hints["stage_candidates"] = stages
         ports = parse_scala_ports(body, lang, param_env)
 
         # BlackBox RTL 路径追踪
@@ -194,6 +219,7 @@ def parse_scala_file(path: Path, rel_path: str) -> list[dict[str, Any]]:
                 "orig_name": cname,
                 "lang": lang,
                 "base_class": base_cls,
+                "source_hints": hints,
                 "loc": rel_path,
                 "parameters": parameters,
                 "ports": ports,
@@ -216,11 +242,13 @@ def extract_scala_instances_and_edges(
 
     # 匹配 val InstName = ... 块，检查是否包含 List.tabulate / (0 until N).map / Seq.fill / Vec.fill
     # 先按顶层 val 声明拆分
-    val_re = re.compile(r"\bval\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*")
+    val_re = re.compile(r"\bval\s+(\w+)\s*(?::[^=;\n]+)?=\s*")
     val_matches = list(val_re.finditer(body))
 
     def _detect_mult(snippet: str) -> str | None:
-        m = re.search(r"List\.tabulate\s*\(\s*([^,)]+)\s*,\s*([^)]+)\s*\)", snippet)
+        m = re.search(
+            r"(?:List|Seq|Array)\.tabulate\s*\(\s*([^,)]+)\s*,\s*([^)]+)\s*\)", snippet
+        )
         if m:
             return f"{m.group(1).strip()}×{m.group(2).strip()}"
         m = re.search(r"(?:Seq|Vec|Array)\.fill\s*\(\s*([^)]+)\s*\)", snippet)
@@ -279,3 +307,17 @@ def extract_scala_instances_and_edges(
                 )
 
     return instances
+
+
+def spinal_configs(text: str, loc: str) -> list[dict[str, Any]]:
+    """按配置构造调用记录源码线索，不推断哪个入口实际被执行。"""
+    code = re.sub(r'"(?:\\.|[^"\\])*"', '""', strip_comments(text))
+    configs = []
+    for m in re.finditer(r"\b(\w+)Config\s*\(", code):
+        group = delimited(code, m.end() - 1, "(")
+        if not group:
+            continue
+        plugins = re.findall(r"\bnew\s+(?:\w+\.)*(\w+Plugin)\b", group[0])
+        if plugins:
+            configs.append(dict(target=m.group(1), loc=loc, plugins=plugins))
+    return configs

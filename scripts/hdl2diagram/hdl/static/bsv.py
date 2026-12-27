@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from .common import split_top_level, strip_comments
+from .common import delimited, split_top_level, strip_comments
 
 
 def parse_bsv_file(path: Path, rel_path: str) -> list[dict[str, Any]]:
@@ -39,14 +39,21 @@ def parse_bsv_file(path: Path, rel_path: str) -> list[dict[str, Any]]:
                 )
         ifcs[iname] = mports
 
-    mod_re = re.compile(
-        r"\bmodule\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:#\s*\(([^)]*)\))?\s*\(([^)]*)\)\s*;([\s\S]*?)\bendmodule\b"
-    )
+    mod_re = re.compile(r"\bmodule\s+(\w+)\s*(.*?)\bendmodule\b", re.S)
     for mm in mod_re.finditer(text):
-        mname = mm.group(1)
-        param_str = mm.group(2) or ""
-        ifc_str = mm.group(3).strip()
-        mbody = mm.group(4)
+        mname, decl = mm.groups()
+        pos = 0
+        param_str = ""
+        if decl.startswith("#"):
+            params = delimited(decl, re.match(r"#\s*", decl).end(), "(")
+            if not params:
+                continue
+            param_str, pos = params
+        interface = delimited(decl, pos, "(")
+        if not interface or not decl.startswith(";", interface[1]):
+            continue
+        ifc_str = interface[0].strip()
+        mbody = decl[interface[1] + 1 :]
 
         parameters = [
             {"name": p.strip().split()[-1], "default": None}

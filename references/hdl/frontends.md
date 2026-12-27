@@ -15,6 +15,8 @@
 | VHDL、Scala HDL、Python HDL、BSV，`semantic` | entity/实例、Bundle 与流接口、子模块、rule 与 method 等源码线索 | VHDL binding、循环展开次数、Python 信号方向、BSV 调度均须读源码核实 |
 
 - 后两类保留静态 v2.0 结构（`capabilities.elaborated=false`）。检查 `analysis_level`、`parser.backend`、`capabilities` 与 `parse_warnings`，**禁止**把静态结构、未解析绑定或未完成校验标为已核实。
+- 静态分析报告的实例和连接都是候选项。条件生成的分支可能同时出现，顶层边数为 0 也不能证明没有连接。
+- SpinalHDL 的 `modules[模块名].source_hints` 可包含 `stage_candidates` 和 `config_candidates`。后者按配置构造调用列出来源文件与 Plugin。先核实实际生成入口和条件，再判断哪些级与插件生效，不能把多个配置合并成一套硬件。
 - 原始 HDL 与同一配置生成的 RTL 可同时传入，例如 `python3 scripts/cli.py hdl parse src/Top.scala generated/Top.sv --top Top -o hardware.json`：
   - `--top` 指定生成后的顶层模块；elaborated 结果决定实例与连线，`semantic_sources` 单独记录源码线索。
   - 结合生成配置、源码位置与编译器映射核对对应关系，不能仅凭同名认定等价。

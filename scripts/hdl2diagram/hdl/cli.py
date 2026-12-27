@@ -185,10 +185,11 @@ def main(argv: list[str] | None = None, *, prog=None) -> int:
     if args.brief:
         return 0
 
+    top = ir_raw["modules"][ir_raw["top_module"]]
     top_edges = len(ir_raw["scopes"].get(ir_raw["top_module"], {}).get("edges", []))
     print(
         f"已解析 {len(ir_raw['modules'])} 个模块、{len(ir_raw['scopes'])} 个作用域，"
-        f"顶层模块={ir_raw['top_module']}（顶层边数={top_edges}），"
+        f"顶层模块={ir_raw['top_module']}（顶层实例数={len(top['instances'])}，顶层边数={top_edges}），"
         f"摘要={ir_raw['raw_digest'][:19]}...。输出：{out_path}"
     )
     for w in ir_raw["parse_warnings"]:
