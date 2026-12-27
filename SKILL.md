@@ -1,37 +1,56 @@
 ---
 name: hdl2diagram
-description: 从 Verilog、SystemVerilog、VHDL、Chisel、SpinalHDL、Amaranth、MyHDL 或 Bluespec 源码绘制论文、报告和答辩用的硬件架构图、微架构图与 datapath 图。Use for publication-quality hardware diagrams from HDL/RTL.
+description: 阅读 HDL/RTL 源码，提炼硬件架构与核心机制，绘制适合论文、报告和答辩的出版级 SVG 架构图、微架构图与 datapath 图。适用于处理器核、SoC、AI 加速器、算术数据通路与外设控制器等设计。支持 Verilog、SystemVerilog、VHDL、Chisel、SpinalHDL、Amaranth、MyHDL 和 Bluespec。
 ---
 
-# 从 HDL 绘制硬件架构图
+# 出版级硬件架构图
 
-画图的目标很简单：让读者在最终阅读尺寸下，一眼看清一次操作怎么走完、关键资源归谁使用、哪些条件会改变结果。如果用户只丢了源码，直接从顶层主 dataflow 入手；只有当歧义会明显影响成图内容时，才向用户追问。
+以硬件架构师与科学插画师的视角，将源码提炼为架构插图。让读者在最终阅读尺寸下，一眼看清设计要解决的问题，并沿主路径读懂核心机制。
 
-## 分工与协作
+## 绘图原则
 
-CLI 入口为 `python3 "$SKILL_DIR/scripts/cli.py"`（`SKILL_DIR` 是本 Skill 根目录）。每个角色开工前，先跑 `guide --role <role>` 读完必读说明，需要细节时再用 `--topic <topic>` 查专题。
+- **忠于源码**。核实生效配置、层级、资源归属与互联。省略未经证实的细节，必要假设在图外说明。不得自行执行 HDL 生成器。
+- **以拓扑取代清单**。按数据来源、共享关系与结果去向组织模块。并列的执行单元若有不同的结果去向，就在图上分出相应支路。
+- **以图形呈现机制**。用阵列体现并行，用仲裁与选择体现资源竞争，用回路体现反馈。文字以功能短名和关键规格为主，不附示例波形、行为表或说明段落。
+- **使用架构术语**。默认不在图中显示 RTL 实例名、内部信号名、编译宏或文件路径。
 
-默认采用 Multi-Agent 模式：由 `coordinator` 按[协作指南](references/collaboration.md)调度 4 名独立 subagent，优先使用宿主支持的最高隔离级别：
+## 工作流
 
-- `architecture`：核对源码与生效配置，按需调用 HDL 解析工具，产出 [Architecture IR](references/architecture/ir.md)。
-- `illustration`：基于 Architecture IR 构图并绘制 SVG。默认采用“总览 + zoom-in 局部放大”；只有当设计仅有一个有效层级，或放大后没有新信息时，才用单幅图。
-- `semantic` & `visual`：默认并行对同一版本做 blind review——`semantic` 对照源码查硬件语义，`visual` 实际渲染后查构图与可读性。
+默认由 `coordinator` 按[协作指南](references/collaboration.md)调度四名独立 subagent，负责验收与交付，采用宿主支持的最高隔离等级。已受委派时仅执行当前 task packet，不再委派。无法委派时保留已有成果，说明缺少的角色与未完成项，`coordinator` 不得代做。
 
-如果你本身是被委派的 subagent，只管做好自己的 task packet，不要再往下派任务。如果当前环境无法委派，保留已有成果并说明缺了哪些角色、卡在哪一步，`coordinator` 不要亲自代劳。
+各角色先执行 `python3 "$SKILL_DIR/scripts/cli.py" guide --role <role>` 阅读本职要求，按需用 `--topic <topic>` 查阅专题。`SKILL_DIR` 为本 Skill 根目录。仅当用户明确要求 `single-agent` 时，依次读取 `guide --solo --role architecture` 和 `guide --solo --role illustration`，自行分析、绘图与复核，无需 task packet、书面 IR 或独立报告。
 
-仅当用户明确要求 `single-agent` 时，才由单个 Agent 依次读取 `guide --solo --role architecture` 和 `guide --solo --role illustration`，自己完成分析、绘图和复核（无需 task packet、书面 IR 或独立审查报告）。
+### 1. 理解与抽象 · architecture
 
-## 成图底线
+用户仅提供源码时，从顶层主数据流入手。只有歧义会实质影响成图时才追问。沿一次典型操作追踪到结果返回，找出数据在哪里等待、哪些资源由多路请求共享、什么条件会改变路径。按需借助 [HDL 解析工具](references/hdl/frontends.md)定位源码，依据[抽象原则](references/architecture/abstraction.md#scope)确定展开深度，将核心机制、关键通路与源码依据写入 [Architecture IR](references/architecture/ir.md)。
 
-- **不碰生成器、不猜细节**：禁止自行执行 Chisel/SpinalHDL 等生成器。没在源码里证实的硬件细节不要画，必要的假设单独写在图外说明。
-- **看参考、用标准符号**：动笔前必须逐张打开查看[全部参考图](references/illustration/examples.md)；符号库里有匹配的硬件图元时，直接[提取复用](references/illustration/symbols.md#usage)，不要手绘替代。
+### 2. 构思与绘制 · illustration
+
+#### 策划构图
+
+根据架构分析结果，明确读者看图十秒内应能回答的问题，把主要版面留给核心机制。绘图前逐张打开并查看[全部参考图](references/illustration/examples.md)，根据[实际拓扑](references/architecture/patterns.md#layout)试排输入、关键决策点与输出。
+
+默认用[总览与 zoom-in](references/architecture/patterns.md#zoom-plan)分别交代系统位置和内部机制。设计只有一个有效层级，或放大不能提供新信息时，采用单幅图。
 
 <a id="svg-rules"></a>
-- **SVG 与渲染验证**：按 [SVG 规范](references/illustration/style.md#drawing)产出白底、文字可编辑的独立文件。每版都要跑自动校验并实际渲染，先看目标尺寸下的全图，再看高清局部。缺工具时查[环境指南](references/environment.md)，并在交付时如实说明跳过了哪些检查。
+#### 绘制 SVG
+
+遵循用户的版式与风格要求。未指定时，用低饱和配色区分功能域，突出主路径。沿数据流对齐端口，为[返回、旁路与反馈](references/illustration/routing.md)预留独立通道。有匹配的[标准图元](references/illustration/symbols.md#usage)时直接提取复用。
+
+按 [SVG 规范](references/illustration/style.md#drawing)绘制白底、文字可编辑、无外部依赖的独立文件。保留必要的细节与留白，无需限制文件大小或图元数量。
+
+### 3. 验证与打磨 · semantic / visual
+
+逐版执行 SVG 自动校验。多 Agent 协作时，校验通过后两名 reviewer 对同一版本独立盲审，默认并行，各自提交审查报告。
+
+- **semantic** 对照源码顺读主路径，回溯响应与反馈，核实配置、资源归属与互联，检查抽象时是否遗漏或歪曲了关键机制。
+- **visual** [实际渲染 SVG](references/illustration/style.md#proofing)，先按目标栏宽或投影尺寸检查视觉层级与信息密度，再放大核查端口、走线、箭头与文字。
+
+发现问题时，由 `coordinator` 按[协作指南](references/collaboration.md#finish)安排返工与复核。缺少工具时查阅[环境指南](references/environment.md)，如实说明未完成的检查。
 
 <a id="delivery"></a>
 ## 交付
 
-默认交付 `TOP.zh.svg`、`TOP.zh.png`、`TOP.en.svg`、`TOP.en.png`；用户指定了单一语言或格式时，只交付对应文件。中英文共用同一套配置、Architecture IR、布局、符号、走线和配色，按文字长度分别微调排版——中文保留通用英文缩写与规格，英文版保持全英文。
+默认交付 `TOP.zh.svg`、`TOP.zh.png`、`TOP.en.svg`、`TOP.en.png`。用户指定语言或格式时只交付对应文件。两版共用配置、架构、布局、图元、走线与配色，按字长分别排版。中文版保留通用英文缩写与规格，英文版全英文。
 
-从通过审查的终版 SVG [导出 PNG](references/environment.md#delivery)，检查有没有缺字、裁切或重叠。交付回复中附上每张图的路径，简述绘制范围、源码依据、验证结果和已知局限；临时文件留在工作目录即可，无需一并交付。
+从审定的 SVG [导出 PNG](references/environment.md#delivery)，检查缺字、裁切与重叠。逐项链接成图，简述绘制范围、源码依据、验证结果和已知局限。临时文件留在工作目录。

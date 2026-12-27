@@ -52,12 +52,12 @@ ROLES = {
         "team review delivery",
     ),
     "architecture": (
-        "work frontends architecture",
-        "options diagnostics hardware query generators abstraction trace choices patterns ir-example",
+        "work abstraction frontends architecture",
+        "options diagnostics hardware query generators trace choices patterns ir-example",
     ),
     "illustration": (
-        "work draw-task examples ids zoom drawing ports symbol-use",
-        "composition hierarchy type density patterns color routing symbols geometry proof proofing delivery",
+        "work draw-task composition hierarchy examples zoom ids drawing ports symbol-use",
+        "type density patterns color routing symbols geometry proof proofing delivery",
     ),
     "semantic": ("work review", "frontends query hardware abstraction trace choices"),
     "visual": (
@@ -71,10 +71,8 @@ def reading(role, solo=False):
     first, extra = (topics.split() for topics in ROLES[role])
     if solo:
         if role == "architecture":
-            first = ["frontends", "abstraction"]
-            extra = [k for k in extra if k not in {"abstraction", "ir-example"}] + [
-                "single"
-            ]
+            first = [k for k in first if k not in {"work", "architecture"}]
+            extra = [k for k in extra if k != "ir-example"] + ["single"]
         elif role == "illustration":
             first = [k for k in first if k not in {"work", "draw-task", "ids"}] + [
                 "proof"

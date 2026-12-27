@@ -86,7 +86,16 @@ class Boundaries(unittest.TestCase):
             ),
         )
         for solo in (True, False):
+            first = guides.reading("architecture", solo)["read_first"]
+            self.assertLess(
+                first.index(guides.TOPICS["abstraction"]),
+                first.index(guides.TOPICS["frontends"]),
+            )
             first = guides.reading("illustration", solo)["read_first"]
+            for topic in ("composition", "hierarchy"):
+                self.assertLess(
+                    first.index(guides.TOPICS[topic]), first.index(guides.TOPICS["zoom"])
+                )
             for topic in ("examples", "symbol-use", "ports", "zoom"):
                 self.assertIn(guides.TOPICS[topic], first)
         for role in ("architecture", "illustration"):
