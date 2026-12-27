@@ -13,6 +13,7 @@ import unittest
 from test_structure import ROOT
 from hdl2diagram.validation.architecture import validate
 from hdl2diagram.validation.coverage import check_coverage
+from hdl2diagram.common.svg import safe_root
 from hdl2diagram.hdl.snapshot import snapshot
 
 SCRIPTS = ROOT / "scripts"
@@ -77,7 +78,7 @@ class ArchitectureTest(unittest.TestCase):
         validate(self.view, self.request, self.sources)
 
     def test_concepts_must_appear_on_the_drawing(self):
-        check_coverage(self.view, SVG)
+        check_coverage(self.view, safe_root(SVG.read_bytes()))
         with tempfile.TemporaryDirectory() as work:
             f = Path(work) / "bad.svg"
             for old, new in [
@@ -90,7 +91,7 @@ class ArchitectureTest(unittest.TestCase):
             ]:
                 with self.subTest(new=new), self.assertRaises(ValueError):
                     f.write_text(SVG.read_text().replace(old, new))
-                    check_coverage(self.view, f)
+                    check_coverage(self.view, safe_root(f.read_bytes()))
 
 
 class CollaborationTest(unittest.TestCase):

@@ -50,6 +50,6 @@ flowchart LR
 ## 开发与验证
 
 - `references/` 按 HDL、架构抽象和绘图组织。
-- `scripts/hdl2diagram/` 中，`hdl/` 解析源码，`svg/` 提供绘图工具，二者共用 `ir/` 和 `common/`。`validation/` 校验架构和成图，`collaboration/` 管理协作流程。
+- `scripts/hdl2diagram/` 中，`hdl/` 解析源码，`svg/` 提供绘图工具，二者共用 `ir/` 和 `common/`。`validation/` 校验架构、成图和审查报告，`collaboration/` 管理协作和交付。内部模块直接调用 Python 接口，命令行入口供 Agent 和外部工具使用。
 - `assets/figures/` 存放参考图，`assets/symbols/` 的分类 SVG 定义符号、尺寸和锚点。命令行和 Python 共用这些定义。
 - 在仓库根目录运行 `python3 tests/run_tests.py`，外部工程可用 `HDL2DIAGRAM_CASES` 指定。实际成图另按[评测说明](evals/README.md)进行 blind review。

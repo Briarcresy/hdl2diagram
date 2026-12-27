@@ -13,7 +13,7 @@ python3 "$SKILL_DIR/scripts/cli.py" svg symbols mux --inputs 3 --id result_selec
 python3 "$SKILL_DIR/scripts/cli.py" svg symbols "sync fifo" --x 120 --y 80 --scale 1.2 --id fifo_a --info
 ```
 
-用 Python 生成 SVG 时，将 `SKILL_DIR/scripts` 加入 `PYTHONPATH`，直接调用同一接口（每个实例分配唯一 `ident`）：
+批量绘图时，将 `SKILL_DIR/scripts` 加入 `PYTHONPATH`，在同一 Python 进程中调用 `symbol()`。这样所有符号和比较器变体共用一次图集加载。每个实例使用唯一的 `ident`。自定义图集可通过 `--library` 指定分类 SVG 文件或目录。
 
 ```python
 from hdl2diagram.svg.symbols import symbol

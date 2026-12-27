@@ -38,48 +38,11 @@ ALIASES = {
     "移位器": "left shift",
     "lshift": "left shift",
     "rshift": "right shift",
-    "adder": "adder",
     "add": "adder",
-    "mac": "mac",
-    "pe": "pe",
-    "regfile": "regfile",
     "fifo": "sync fifo",
     "xbar": "crossbar",
-    "sram": "sram",
     "buffer": "buf",
 }
-
-
-def _legacy(path):
-    """解析符号库，返回 [(标题, 简称, 分节说明, SVG, 符号说明)]。"""
-    text = path.read_text(encoding="utf-8")
-    sections = re.split(r"^## ", text, flags=re.M)[1:]
-    items = []
-    for sec in sections:
-        head, _, body = sec.partition("\n")
-        parts = re.split(r"^### ", body, flags=re.M)
-        intro = parts[0].strip()
-        for part in parts[1:]:
-            title, _, rest = part.partition("\n")
-            svg = re.search(r"```svg\n(.*?)```", rest, re.S)
-            if not svg:
-                continue
-            note = rest.replace(svg.group(0), "").strip()
-            items.append(
-                (
-                    title.strip(),
-                    title.split("·")[0].strip(),
-                    head.strip(),
-                    svg.group(1).rstrip(),
-                    intro,
-                    note,
-                )
-            )
-    notes = {item[1]: item[-1] for item in items}
-    shared = {"Sync FIFO": "Async FIFO", "Left Shift": "Right Shift"}
-    return [
-        (*item[:-1], item[-1] or notes.get(shared.get(item[1]), "")) for item in items
-    ]
 
 
 def find(items, query):
@@ -117,27 +80,45 @@ def _ports(group):
     return "，".join(fields)
 
 
-def load(path=LIBRARY, variant=None):
-    """从分类 SVG 读取图元。显式指定旧版 Markdown 时仍支持原格式。"""
-    if path.suffix == ".md":
-        return _legacy(path)
-    items = []
-    for section, group in _assets(path):
+@lru_cache(maxsize=16)
+def _catalog(path):
+    """一次读取全部分类和变体，后续只按名称和变体查表。"""
+    if path.suffix.lower() == ".md" and not path.is_dir():
+        raise ValueError("请使用 SVG 符号文件或分类目录")
+    entries = {}
+    for section, group in sorted(
+        _assets(path), key=lambda pair: int(pair[0].split(".")[0])
+    ):
         name = group.attrib["data-name"]
-        if group.get("data-variant") != (variant if name == "Comparator" else None):
-            continue
         title = name + " · " + group.attrib["data-name-zh"]
-        size = f"{group.attrib['data-width']} × {group.attrib['data-height']}"
+        width, height = (group.attrib["data-" + k] for k in ("width", "height"))
         svg = ET.tostring(group[0], encoding="unicode").strip()
-        items.append((title, name, section, svg, size, _ports(group)))
-    if not items:
+        item = (title, name, section, svg, f"{width} × {height}", _ports(group))
+        anchors = {
+            key: tuple(
+                tuple(map(float, xy.split(",")))
+                for xy in group.get("data-" + key, "").split(";")
+                if xy
+            )
+            for key in ("inputs", "outputs", "control")
+        }
+        entries[name, group.get("data-variant")] = (
+            item,
+            float(width),
+            float(height),
+            anchors,
+        )
+    if not entries:
         raise ValueError(f"未找到图元：{path}")
-    return sorted(items, key=lambda item: int(item[2].split(".")[0]))
+    return entries
 
 
-def comparator_variant(svg, mode):
-    """兼容已有的图集生成调用。"""
-    return find(load(variant=mode), "cmp")[3]
+def load(path=LIBRARY, variant=None):
+    return [
+        entry[0]
+        for (name, kind), entry in _catalog(path).items()
+        if kind == (variant if name == "Comparator" else None)
+    ]
 
 
 def render(svg, x, y, scale, color, ident):
@@ -152,27 +133,10 @@ def render(svg, x, y, scale, color, ident):
 @dataclass(frozen=True)
 class Symbol:
     svg: str
-    width: float | None
-    height: float | None
+    width: float
+    height: float
     anchors: dict
     info: str
-
-
-@lru_cache(maxsize=16)
-def _catalog(path, variant):
-    return load(path, variant)
-
-
-@lru_cache(maxsize=16)
-def _groups(path, variant):
-    if path.suffix == ".md":
-        return {}
-    return {
-        g.attrib["data-name"]: g
-        for _, g in _assets(path)
-        if g.get("data-variant")
-        == (variant if g.get("data-name") == "Comparator" else None)
-    }
 
 
 def symbol(
@@ -188,7 +152,7 @@ def symbol(
     outputs=None,
     library=LIBRARY,
 ):
-    """按画布坐标返回图元、缩放后的尺寸及端口。旧 Markdown 图集仅支持片段。"""
+    """按画布坐标返回图元、缩放后的尺寸及端口。"""
     if compare is not None and compare not in (*RELATIONS, "multi", "selectable"):
         raise ValueError("不支持的比较器类型")
     if any(type(n) is not int for n in (inputs, outputs) if n is not None):
@@ -203,34 +167,19 @@ def symbol(
         raise ValueError("请使用颜色名、十六进制或 RGB 颜色")
     if scale <= 0:
         raise ValueError("缩放比例必须为正")
-    items = _catalog(library, compare)
-    title, name, sec, svg, intro, note = find(items, query)
-    group = _groups(library, compare).get(name)
-    anchors = {}
-    width = height = None
-    if group is not None:
-        width, height = (
-            float(group.attrib["data-" + key]) * scale for key in ("width", "height")
-        )
-        for key in ("inputs", "outputs", "control"):
-            anchors[key] = [
-                tuple(map(float, xy.split(",")))
-                for xy in group.get("data-" + key, "").split(";")
-                if xy
-            ]
-    if compare:
-        if name != "Comparator":
-            raise ValueError("--compare 仅用于比较器")
-        if library.suffix == ".md":
-            _, _, _, svg, intro, note = find(load(variant=compare), "cmp")
+    title, name, sec, svg, intro, note = find(load(library, compare), query)
+    if compare and name != "Comparator":
+        raise ValueError("--compare 仅用于比较器")
+    _, width, height, ports = _catalog(library)[name, compare]
+    anchors = ports.copy()
     if inputs is not None and (name != "MUX" or inputs < 2):
         raise ValueError("--inputs 仅用于 MUX，输入数至少为 2")
     if outputs is not None and (name != "DEMUX" or outputs < 2):
         raise ValueError("--outputs 仅用于 DEMUX，输出数至少为 2")
     if name in ("MUX", "DEMUX"):
         mux = name == "MUX"
-        legacy = query.strip().lower() in ("mux n", "mux n:1", "demux 1:n")
-        n = (inputs if mux else outputs) or (4 if legacy else 2)
+        four_way = query.strip().lower() in ("mux n", "mux n:1", "demux 1:n")
+        n = (inputs if mux else outputs) or (4 if four_way else 2)
         if n != 2:
             template = "M0 {:g} H17" if mux else "M47 {:g} H64"
             baseline = template.format(20) + " " + template.format(60)
@@ -242,11 +191,8 @@ def symbol(
                 (0 if mux else 64, float(y)) for y in ys
             ]
             leads = " ".join(template.format(float(y)) for y in ys)
-            if library.suffix != ".md":
-                side = "输入" if mux else "输出"
-                note = re.sub(
-                    side + r" [^，]+", side + "端纵坐标 " + "、".join(ys), note
-                )
+            side = "输入" if mux else "输出"
+            note = re.sub(side + r" [^，]+", side + "端纵坐标 " + "、".join(ys), note)
             if baseline not in svg:
                 raise ValueError("当前符号库缺少可调整的多路端口")
             svg = svg.replace(baseline, leads)
@@ -259,16 +205,21 @@ def symbol(
         note += " 梯形内留白，文字和箭头放在外部。"
         note += f" 本次生成 {n} 路{'输入' if mux else '输出'}。"
     fragment = render(svg, x, y, scale, color, ident)
-    if group is not None:
-        fragment = fragment.replace(
-            "<g ", f'<g data-source="library" data-library-symbol={quoteattr(name)} ', 1
-        )
+    fragment = fragment.replace(
+        "<g ", f'<g data-source="library" data-library-symbol={quoteattr(name)} ', 1
+    )
     ET.fromstring(fragment)
     points = {
         key: tuple((x + px * scale, y + py * scale) for px, py in coords)
         for key, coords in anchors.items()
     }
-    return Symbol(fragment, width, height, points, f"{title}（{sec}）\n{intro}\n{note}")
+    return Symbol(
+        fragment,
+        width * scale,
+        height * scale,
+        points,
+        f"{title}（{sec}）\n{intro}\n{note}",
+    )
 
 
 def main(argv=None, *, prog=None):
@@ -292,7 +243,7 @@ def main(argv=None, *, prog=None):
     ap.add_argument("--scale", type=float, default=1)
     ap.add_argument("--color", help="线条与文字颜色（设置外层 color）")
     ap.add_argument("--id", dest="ident", help="外层 <g> 的 id，须全图唯一")
-    ap.add_argument("--library", type=Path, default=LIBRARY)
+    ap.add_argument("--library", type=Path, default=LIBRARY, help="分类 SVG 文件或目录")
     args = ap.parse_args(argv)
     try:
         if args.list:

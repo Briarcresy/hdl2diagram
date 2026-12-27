@@ -1,7 +1,8 @@
 import math
 import re
 
-from .svg_rules import WHITE, local, num
+from .svg_rules import WHITE
+from ..common.svg import local, num
 
 NUMBER = r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
 

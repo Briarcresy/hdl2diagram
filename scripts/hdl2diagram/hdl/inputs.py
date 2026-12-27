@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 import os
 import re
 import shlex
@@ -10,30 +11,6 @@ from .static.python_hdl import is_hdl_python_file
 from .static.scala import detect_scala_hdl_lang
 
 HDL_EXTENSIONS = {".v", ".sv"}
-
-
-def collect_files(inputs: list[str]) -> list[Path]:
-    """收集输入路径下的所有 .v / .sv 文件。"""
-    files: list[Path] = []
-    for raw in inputs:
-        p = Path(raw)
-        if not p.exists():
-            raise FileNotFoundError(f"输入路径不存在：{p}")
-        if p.is_file():
-            files.append(p.resolve())
-        else:
-            files.extend(
-                order_files(
-                    sorted(
-                        f.resolve()
-                        for f in p.rglob("*")
-                        if f.suffix.lower() in HDL_EXTENSIONS
-                    )
-                )
-            )
-    if not files:
-        raise ValueError("未在输入路径中找到任何 .v 或 .sv 文件。")
-    return files
 
 
 def order_files(files: list[Path]) -> list[Path]:
@@ -139,26 +116,56 @@ def expand_lists(tokens, lists, stack=(), snapshot_root=None):
 EXT = {".vhd", ".vhdl", ".scala", ".py", ".bsv"} | HDL_EXTENSIONS
 
 
+@dataclass
+class Sources:
+    files: list[Path]
+    sv_groups: list[list[Path]]
+    header_dirs: list[Path]
+
+    def ordered_sv(self):
+        """仅对目录内部推断包依赖，显式文件保留输入顺序。"""
+        return list(
+            dict.fromkeys(
+                f
+                for group in self.sv_groups
+                for f in (order_files(group) if len(group) > 1 else group)
+            )
+        )
+
+
 def collect(inputs):
-    files = {}
+    files, groups, headers = {}, [], []
     for name in inputs:
         p = Path(name)
         if not p.exists():
             raise FileNotFoundError(p)
-        for f in sorted(p.rglob("*")) if p.is_dir() else [p]:
-            if not f.is_file() or f.suffix.lower() not in EXT:
+        directory = p.is_dir()
+        sv, includes = [], []
+        for f in sorted(p.rglob("*")) if directory else [p]:
+            ext = f.suffix.lower()
+            if ext not in EXT:
+                if directory and ext in {".vh", ".svh"} and f.is_file():
+                    includes.append(f.parent.resolve())
                 continue
-            if f.suffix.lower() == ".py" and not is_hdl_python_file(f):
+            if not f.is_file():
+                continue
+            if ext == ".py" and not is_hdl_python_file(f):
                 continue
             if (
-                f.suffix.lower() == ".scala"
-                and p.is_dir()
+                ext == ".scala"
+                and directory
                 and not detect_scala_hdl_lang(
                     f.read_text(encoding="utf-8", errors="replace")
                 )
             ):
                 continue
-            files[f.resolve()] = None
+            source = f.resolve()
+            files[source] = None
+            if ext in HDL_EXTENSIONS:
+                sv.append(source)
+        if sv:
+            groups.append(sorted(sv))
+        headers.extend(sorted(set(includes)))
     if not files:
         raise ValueError("没有识别到支持的 HDL 文件")
-    return list(files)
+    return Sources(list(files), groups, headers)

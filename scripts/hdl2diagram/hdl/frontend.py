@@ -17,7 +17,8 @@ def analyze(args):
         snapshot = snapshot.resolve()
         require_inside(snapshot, [*args.inputs, *args.incdir])
         key, _ = read_snapshot(snapshot)
-    files = inputs.collect(args.inputs)
+    sources = inputs.collect(args.inputs)
+    files = sources.files
     args.sources = set(files)
     root = Path(os.path.commonpath([f.parent for f in files]))
     sv = [f for f in files if f.suffix.lower() in inputs.HDL_EXTENSIONS]
@@ -49,16 +50,16 @@ def analyze(args):
         if not sv:
             raise ValueError("该后端需要 Verilog/SystemVerilog")
         if backend == "verilator":
-            sources = [
-                p
-                for p in args.inputs
-                if Path(p).is_dir() or Path(p).suffix.lower() in inputs.HDL_EXTENSIONS
-            ]
-            raw = verilator.build_ir_raw(
-                sources, args.top, args.verilator, args.incdir, args.define
+            sv = sources.ordered_sv()
+            raw = verilator.build(
+                sv,
+                sources.header_dirs,
+                args.top,
+                args.verilator,
+                args.incdir,
+                args.define,
+                snapshot,
             )
-            base = Path(os.path.commonpath([f.parent for f in sv]))
-            sv = [base / name for name in raw["source_files"]]
         else:
             try:
                 raw = pyslang.build(sv, args)
@@ -88,6 +89,8 @@ def analyze(args):
     raw["parser"]["backend"] = backend
     raw["raw_digest"] = compute_canonical_digest(raw)
     if snapshot:
+        if read_snapshot(snapshot)[0] != key:
+            raise ValueError("解析期间 RTL 快照发生变化，请重新解析")
         raw["snapshot"] = snapshot_binding(
             raw, key, root.relative_to(snapshot).as_posix()
         )

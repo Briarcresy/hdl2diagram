@@ -1,11 +1,5 @@
 import re
-from ..common.svg import (
-    local,
-    num as num,
-    safe_root as safe_root,
-    viewbox as viewbox,
-    unsafe as unsafe,
-)
+from ..common.svg import local, num
 
 CJK = re.compile(
     r"[\u3001-\u30ff\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff\U00020000-\U000323af]"
@@ -31,6 +25,27 @@ def non_rendered(el):
         )
         is not None
     )
+
+
+HAN = re.compile(r"[\u3400-\u9fff\uf900-\ufaff\U00020000-\U000323af]")
+
+
+def check_chinese(root):
+    """英文由 SVG 检查器核对。中文版至少要有汉字，标点和隐藏注释不计。"""
+
+    def has_han(el, in_text=False):
+        if non_rendered(el):
+            return False
+        in_text = in_text or local(el.tag) == "text"
+        if in_text and HAN.search(el.text or ""):
+            return True
+        return any(
+            has_han(child, in_text) or (in_text and HAN.search(child.tail or ""))
+            for child in el
+        )
+
+    if not has_han(root):
+        raise ValueError("中文版缺少中文标注，请核对译文")
 
 
 def parse_font_size(value):

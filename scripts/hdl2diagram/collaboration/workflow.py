@@ -6,15 +6,12 @@ import json
 from pathlib import Path
 import secrets
 import subprocess
-from types import SimpleNamespace
 import xml.etree.ElementTree as ET
 
-from ..ir import architecture as architecture_ir
-from ..validation.coverage import check_coverage
+from ..validation.review import STAGES, REVIEWS, read_review
 from . import packets as team_packets
-from ..validation import svg_check
+from ..validation.svg_check import validate_svg
 from ..validation.architecture import validate
-from .delivery import check_languages
 from ..common.io import read_json
 from ..ir.scope import resolve
 from ..hdl.snapshot import snapshot_binding, digest, key_for, snapshot
@@ -32,8 +29,6 @@ FAILURES = (
     RecursionError,
 )
 ISOLATION = ("strict", "worktree", "logical")
-STAGES = ("inputs", "architecture", "illustration")
-REVIEWS = {"semantic": ("normal", "corner"), "visual": ("overview", "detail")}
 
 
 def init(args, source_key, sources):
@@ -121,47 +116,8 @@ def load_job(team, source_key):
     return req
 
 
-def check_drawing(request, view, path, lang):
-    args = SimpleNamespace(
-        svg=path,
-        bbox_check=True,
-        english_only=lang == "en",
-        warn_instance_names=request["warn_instance_names"],
-    )
-    errors, warnings, info = [], [], []
-    svg_check.inspect(args, errors, warnings, info)
-    if errors or warnings:
-        raise ValueError("；".join(errors + warnings))
-    check_coverage(view, path)
-    return info
-
-
 def task(role, inputs, output, **fields):
     return dict(role=role, inputs=["request.json", *inputs], output=output, **fields)
-
-
-def read_review(path, role, revision, sources):
-    report = read_json(path)
-    if report.get("revision") != revision or report.get("role") != role:
-        raise ValueError(f"{role} 审查报告与当前版本或角色不符")
-    verdict = report.get("verdict")
-    if verdict not in ("pass", "revise", "partial"):
-        raise ValueError(f"{role} 审查结论须为 pass、revise 或 partial")
-    for field in REVIEWS[role]:
-        architecture_ir.required_text(report, field)
-    if role == "semantic" and (verdict != "partial" or report.get("rtl")):
-        architecture_ir.evidence(report, sources)
-    findings = report.get("findings")
-    if not isinstance(findings, list) or bool(findings) != (verdict == "revise"):
-        raise ValueError(f"{role} 仅 revise 时 findings 必须非空，其他结论填写 []")
-    for item in findings:
-        if item.get("stage") not in STAGES:
-            raise ValueError("返工阶段须为 inputs、architecture 或 illustration")
-        for field in ("at", "issue", "expected"):
-            architecture_ir.required_text(item, field)
-    if verdict == "partial":
-        architecture_ir.required_text(report, "reason")
-    return report
 
 
 def repair(team, assignment, feedback, previous=False):
@@ -189,9 +145,7 @@ def review(team, languages, revision, inputs, candidate, issues, records, source
             pending.append(assignment)
             continue
         try:
-            report = read_review(path, role, revision, sources)
-            if len(languages) > 1 and report.get("languages") != languages:
-                raise ValueError("双语报告须确认两版均已核对，languages 应与请求一致")
+            report = read_review(path, role, revision, sources, languages)
             agents = team_packets.authors(records, output, digest(path.read_bytes()))
         except FAILURES as exc:
             errors.append(f"{role}：{exc}")
@@ -258,14 +212,21 @@ def progress(team, req, sources, records):
     content = team_packets.fingerprint(path)
     try:
         team_packets.authors(records, candidate, content)
-        paths = {
-            lang: path / f"diagram.{lang}.svg" if bilingual else path
-            for lang in languages
-        }
         issues = list(view["unknowns"])
-        for lang, svg in paths.items():
-            issues.extend(check_drawing(req, view, svg, lang))
-        check_languages(paths)
+        for lang in languages:
+            svg = path / f"diagram.{lang}.svg" if bilingual else path
+            result = validate_svg(
+                svg,
+                language=lang,
+                view=view,
+                bbox_check=True,
+                warn_instance_names=req["warn_instance_names"],
+            )
+            if result["errors"] or result["warnings"]:
+                raise ValueError(
+                    f"{lang}：" + "；".join(result["errors"] + result["warnings"])
+                )
+            issues.extend(result["info"])
     except FAILURES as exc:
         return dict(
             status="revise",

@@ -12,7 +12,7 @@ from ..common import platform as tools
 from ..ir.hardware import build_elaborated, compute_canonical_digest
 from .expressions import expression, local_logic, walk
 from .snapshot import require_inside, snapshot, snapshot_binding
-from .inputs import collect_files
+from .inputs import collect
 
 
 def get_verilator_version(verilator_bin: str) -> str:
@@ -295,31 +295,49 @@ def build_ir_raw(
     snapshot_root=None,
 ) -> dict[str, Any]:
     """执行完整解析流程并返回 ir_raw 字典。"""
+    if snapshot_root is not None:
+        snapshot_root = Path(snapshot_root).resolve()
+        require_inside(snapshot_root, [*inputs, *incdirs])
+        source_key, _ = snapshot(snapshot_root)
+    sources = collect(inputs)
+    files = sources.ordered_sv()
+    ir_raw = build(
+        files,
+        sources.header_dirs,
+        top_override,
+        verilator_bin,
+        incdirs,
+        defines,
+        snapshot_root,
+    )
+    if snapshot_root is not None:
+        if snapshot(snapshot_root)[0] != source_key:
+            raise ValueError("解析期间 RTL 快照发生变化，请重新解析")
+        root = Path(os.path.commonpath([f.parent for f in files]))
+        ir_raw["snapshot"] = snapshot_binding(
+            ir_raw, source_key, root.relative_to(snapshot_root).as_posix()
+        )
+    return ir_raw
+
+
+def build(
+    files, header_dirs, top_override, verilator_bin, incdirs, defines, snapshot_root
+):
+    """仅编译输入层给出的有序清单，不重新遍历目录。"""
+    if not files:
+        raise ValueError("未在输入路径中找到任何 .v 或 .sv 文件。")
     resolved = tools.executable(verilator_bin)
     if resolved is None:
         raise RuntimeError(f"未找到 Verilator 可执行文件：{verilator_bin}")
 
     verilator_bin = resolved
-    if snapshot_root is not None:
-        snapshot_root = Path(snapshot_root).resolve()
-        require_inside(snapshot_root, [*inputs, *incdirs])
-        source_key, _ = snapshot(snapshot_root)
-    files = list(dict.fromkeys(collect_files(inputs)))
     # 显式目录优先，随后按稳定顺序搜索源文件和头文件目录。
     search = [Path(d).resolve() for d in incdirs]
     for directory in search:
         if not directory.is_dir():
             raise ValueError(f"包含目录不存在：{directory}")
     search.extend(f.parent for f in files)
-    for directory in map(Path, inputs):
-        if directory.is_dir():
-            search.extend(
-                sorted(
-                    p.parent.resolve()
-                    for p in directory.rglob("*")
-                    if p.suffix.lower() in {".vh", ".svh"}
-                )
-            )
+    search.extend(header_dirs)
     root = Path(os.path.commonpath([f.parent for f in files]))
     verilator_ver = get_verilator_version(verilator_bin)
     ast = run_verilator_json(
@@ -330,8 +348,6 @@ def build_ir_raw(
             snapshot_root,
             (p for p in ast.get("source_map", {}).values() if not p.startswith("<")),
         )
-        if snapshot(snapshot_root)[0] != source_key:
-            raise ValueError("解析期间 RTL 快照发生变化，请重新解析")
     type_map = build_type_map(ast)
     warnings: list[str] = list(ast["frontend_warnings"])
 
@@ -612,8 +628,4 @@ def build_ir_raw(
         root=root,
     )
     ir_raw["raw_digest"] = compute_canonical_digest(ir_raw)
-    if snapshot_root is not None:
-        ir_raw["snapshot"] = snapshot_binding(
-            ir_raw, source_key, root.relative_to(snapshot_root).as_posix()
-        )
     return ir_raw

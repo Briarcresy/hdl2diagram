@@ -1,12 +1,10 @@
-import xml.etree.ElementTree as ET
-
 from .svg_rules import non_rendered
 
 WIRE = frozenset("path line polyline polygon use".split())
 SHAPE = WIRE | {"rect", "circle", "ellipse", "text"}
 
 
-def check_coverage(view, svg):
+def check_coverage(view, root):
     """图面以 id 对应主要概念，坐标、造型、配色以及附加细节均由绘图者选择。"""
     objects = {}
 
@@ -21,7 +19,7 @@ def check_coverage(view, svg):
             objects[el.get("id")] = (el, shapes)
         return shapes
 
-    visit(ET.parse(svg).getroot())
+    visit(root)
     missing = [
         item["id"]
         for item in view["blocks"] + view["links"]

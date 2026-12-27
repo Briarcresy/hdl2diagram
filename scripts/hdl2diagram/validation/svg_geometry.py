@@ -8,7 +8,7 @@ from pathlib import Path
 
 from ..common import platform as tools
 from .svg_routing import check_routes, check_selectors
-from .svg_rules import local, num
+from ..common.svg import local, num
 
 
 def luminance(color):

@@ -12,8 +12,9 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 S = ROOT / "scripts"
 sys.path.insert(0, str(S))
-from hdl2diagram.validation import svg_check  # noqa: E402
-from hdl2diagram.collaboration.delivery import check_languages  # noqa: E402
+from hdl2diagram.common.svg import safe_root  # noqa: E402
+from hdl2diagram.validation.svg_geometry import approximate  # noqa: E402
+from hdl2diagram.validation.svg_rules import check_chinese  # noqa: E402
 from hdl2diagram.ir.scope import resolve  # noqa: E402
 
 SAMPLES = {
@@ -70,9 +71,7 @@ class HDL(unittest.TestCase):
         summary = self.cmd("hdl query", "ir.json", "--summary")
         self.assertEqual(json.loads(summary.stdout)["top"], "Top")
         self.cmd("hdl query", "ir.json", "--trace", "a", success=False)
-        guide = self.cmd(
-            "guide", "--role", "architecture", "--topic", "abstraction"
-        )
+        guide = self.cmd("guide", "--role", "architecture", "--topic", "abstraction")
         self.assertIn("abstraction.md#scope", guide.stdout)
         self.assertNotIn("ir.md", guide.stdout)
         self.assertEqual(guide.stdout.count("【references/"), 1)
@@ -97,16 +96,12 @@ class HDL(unittest.TestCase):
                         "md",
                     ).stdout,
                 )
-                self.cmd(
-                    "hdl parse", "--backend", "static", f, "-o", f, success=False
-                )
+                self.cmd("hdl parse", "--backend", "static", f, "-o", f, success=False)
                 self.assertEqual(f.read_text(encoding="utf8"), src)
 
     def test_snapshot(self):
         f = self.write("top.scala", SAMPLES["counter.scala"][1])
-        self.cmd(
-            "hdl parse", f, "--snapshot-root", self.folder, "-o", "../raw.json"
-        )
+        self.cmd("hdl parse", f, "--snapshot-root", self.folder, "-o", "../raw.json")
         self.assertIn(
             "snapshot",
             json.loads((self.folder.parent / "raw.json").read_text(encoding="utf8")),
@@ -147,17 +142,17 @@ endmodule""",
 
     def test_approx(self):
         errors = []
-        root = svg_check.safe_root(
+        root = safe_root(
             '<svg viewBox="0 0 40 40"><text x="20" y="20">测试</text></svg>'.encode()
         )
-        svg_check.approximate(root, (0, 0, 40, 40), errors)
+        approximate(root, (0, 0, 40, 40), errors)
         self.assertTrue(errors)
         for src in (
             b"<svg><script/></svg>",
             b'<svg><image href="http://example.org"/></svg>',
         ):
             with self.assertRaises(ValueError):
-                svg_check.safe_root(src)
+                safe_root(src)
 
     @unittest.skipUnless(os.getenv("HDL2DIAGRAM_TEST_BROWSER"), "按需验证真实浏览器")
     def test_browser(self):
@@ -177,16 +172,9 @@ endmodule""",
                 '<text>PC<tspan style="visibility:hidden">取指</tspan></text>',
             )
         ):
-            path = self.write(f"hidden{i}.svg", f"<svg>{markup}</svg>")
-            with self.assertRaisesRegex(ValueError, "中文"):
-                check_languages({"zh": path})
-        check_languages(
-            {
-                "zh": self.write(
-                    "valid.svg", "<svg><text><tspan>取指</tspan></text></svg>"
-                )
-            }
-        )
+            with self.subTest(i=i), self.assertRaisesRegex(ValueError, "中文"):
+                check_chinese(safe_root(f"<svg>{markup}</svg>".encode()))
+        check_chinese(safe_root("<svg><text><tspan>取指</tspan></text></svg>".encode()))
 
     def test_bilingual_guard(self):
         svg = (ROOT / "tests/fixtures/good.svg").read_text(encoding="utf8")
