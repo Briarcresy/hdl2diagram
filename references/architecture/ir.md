@@ -38,7 +38,7 @@ Multi-Agent 协作时，`architecture` 按[抽象原则](abstraction.md#scope)�
 
 需要生成完整 Hardware IR 时，在 `project/` 下运行 `python3 "$SKILL_DIR/scripts/cli.py" hdl parse --snapshot-root . --top TOP -f files.f -o "$TMP/hardware.json"`（替换实际顶层和 filelist，`TMP` 放在快照外的私有临时目录）。
 
-按目标阅读尺寸提炼主路径、资源归属、共享条件、暂存与反馈。默认采用“总览 + zoom-in 局部放大”，只有当设计仅有一个有效层级或放大没有新增信息时才用单幅图；具体布局留给 `illustration`。最终提交一份符合[示例格式](#example)的 `out/architecture.json`（版本 `architecture/1`），供中英文两版共用。
+按目标阅读尺寸提炼主路径、资源归属、共享条件、暂存与反馈。`architecture` 明确哪些机制必须展开、哪些细节可以合并。面板数量、分区和布局由 `illustration` 根据实际拓扑决定。最终提交一份符合[示例格式](#example)的 `out/architecture.json`（版本 `architecture/1`），供中英文两版共用。
 
 - 从 `in/request.json` 复制 `job` 和已指定的 `scope`；`scope` 为 `null` 时填核实后的顶层名，`config` 为 `null` 时必须在 IR 中写明生效配置（如“默认参数，无额外宏”）。配置与需求冲突或存在实质歧义时，先交 `coordinator` 确认。
 - `focus` 概括读者应看懂的核心机制；`label` 是建议的图面术语，其余说明供下游角色参考。

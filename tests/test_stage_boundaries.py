@@ -76,7 +76,7 @@ class Boundaries(unittest.TestCase):
             for field, value in plan.items():
                 self.assertEqual(task[field], value)
         first = guides.reading("architecture")["read_first"]
-        for topic in ("frontends", "architecture"):
+        for topic in ("abstraction", "architecture"):
             self.assertIn(guides.TOPICS[topic], first)
         self.assertNotIn(
             "flowchart",
@@ -86,18 +86,21 @@ class Boundaries(unittest.TestCase):
             ),
         )
         for solo in (True, False):
+            for role, optional in (("architecture", "frontends"), ("illustration", "zoom")):
+                plan = guides.reading(role, solo)
+                self.assertNotIn(guides.TOPICS[optional], plan["read_first"])
+                self.assertEqual(plan["read_on_demand"][optional], guides.TOPICS[optional])
             first = guides.reading("architecture", solo)["read_first"]
-            self.assertLess(
-                first.index(guides.TOPICS["abstraction"]),
-                first.index(guides.TOPICS["frontends"]),
-            )
+            self.assertIn(guides.TOPICS["abstraction"], first)
             first = guides.reading("illustration", solo)["read_first"]
+            for topic in ("composition", "hierarchy", "examples", "symbol-use", "ports", "drawing"):
+                self.assertIn(guides.TOPICS[topic], first)
             for topic in ("composition", "hierarchy"):
                 self.assertLess(
-                    first.index(guides.TOPICS[topic]), first.index(guides.TOPICS["zoom"])
+                    first.index(guides.TOPICS[topic]), first.index(guides.TOPICS["examples"])
                 )
-            for topic in ("examples", "symbol-use", "ports", "zoom"):
-                self.assertIn(guides.TOPICS[topic], first)
+            if not solo:
+                self.assertIn(guides.TOPICS["ids"], first)
         for role in ("architecture", "illustration"):
             for ref in guides.reading(role, True)["read_first"]:
                 self.assertNotIn("collaboration.md", ref)

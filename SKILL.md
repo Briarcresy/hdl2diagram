@@ -30,7 +30,7 @@ description: 阅读 HDL/RTL 源码，提炼硬件架构与核心机制，绘制�
 
 根据架构分析结果，明确读者看图十秒内应能回答的问题，把主要版面留给核心机制。绘图前逐张打开并查看[全部参考图](references/illustration/examples.md)，根据[实际拓扑](references/architecture/patterns.md#layout)试排输入、关键决策点与输出。
 
-默认用[总览与 zoom-in](references/architecture/patterns.md#zoom-plan)分别交代系统位置和内部机制。设计只有一个有效层级，或放大不能提供新信息时，采用单幅图。
+根据表达重点选择或组合构图方式。可沿主路径连续展开、按共享关系分区，或为多次回访的路径编号。需要同时展示系统位置与内部机制时，可用[局部放大](references/architecture/patterns.md#zoom-plan)。每个面板都应提供新的架构信息。
 
 <a id="svg-rules"></a>
 #### 绘制 SVG

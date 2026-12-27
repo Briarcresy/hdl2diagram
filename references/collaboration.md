@@ -100,8 +100,8 @@ python3 "$S" team next --team "$TEAM" --rtl "$RTL" --packets "$RUN/round2"
 <a id="review"></a>
 ## 独立审查
 
-- `semantic`：先只看图推演一次正常操作和一个 corner case，再回查 `project/` 源码与生效配置。核对资源数量、共享关系、方向、时序、遗漏与中英文译文，结合 Architecture IR 定位偏差，独立写明图上位置和源码证据，提交 `out/semantic.json`。
-- `visual`：实际渲染并检查目标尺寸下的全图和高清局部，判断主路径、资源归属和关键机制是否一目了然。提交 `out/visual.json`（把下例中的 `normal`、`corner` 和 `rtl` 换成 `overview` 和 `detail`）。
+- `semantic`：先只看图推演一次正常操作和一个 corner case，再回查 `project/` 源码与生效配置。核对资源数量、共享关系、方向、时序、遗漏与中英文译文。特别留意抽象造成的失真，例如把时分复用画成并行硬件，或省略决定路径的选择条件。结合 Architecture IR 定位偏差，独立写明图上位置和源码证据，提交 `out/semantic.json`。
+- `visual`：实际渲染并检查目标尺寸下的全图和高清局部，判断主路径、资源归属和关键机制是否一目了然。检查外围信息是否淹没重点、面板是否重复，以及位置或连线是否暗示了错误的归属与流向。提交 `out/visual.json`（把下例中的 `normal`、`corner` 和 `rtl` 换成 `overview` 和 `detail`）。
 
 从 `task.json` 原样复制 `role` 和 `revision`。双语任务必须逐版核查并写明 `"languages": ["zh", "en"]`。
 - 通过填 `pass`；条件不足、没法完整核查时填 `partial` 并在 `reason` 里写明原因（两者的 `findings` 均填 `[]`）。找不到对应源码证据时，`semantic` 只能报 `partial`。

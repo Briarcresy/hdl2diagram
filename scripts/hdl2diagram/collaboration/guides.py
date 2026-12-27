@@ -52,12 +52,12 @@ ROLES = {
         "team review delivery",
     ),
     "architecture": (
-        "work abstraction frontends architecture",
-        "options diagnostics hardware query generators trace choices patterns ir-example",
+        "work abstraction architecture",
+        "frontends options diagnostics hardware query generators trace choices patterns ir-example",
     ),
     "illustration": (
-        "work draw-task composition hierarchy examples zoom ids drawing ports symbol-use",
-        "type density patterns color routing symbols geometry proof proofing delivery",
+        "work draw-task composition hierarchy examples ids drawing ports symbol-use",
+        "zoom type density patterns color routing symbols geometry proof proofing delivery",
     ),
     "semantic": ("work review", "frontends query hardware abstraction trace choices"),
     "visual": (
